@@ -206,10 +206,29 @@ for rv in rivers:
 # draws every river's line on top. The traced courses (atlas.rivers) are laid in first, as atlas_rivers.py does after the cut.
 # Each hex the water touches rolls d6 + 6 x (the share of the hex the water covers, rounded down): 1-2 no change, 3-4 marsh
 # (bog), 5 or more water ("lake", Lake or river). The water is the river's line at its true width (RIVER_FT, as atlas.html
-# draws it); where two rivers touch one hex the larger share counts. The die is seeded by the hex, so every build agrees.
+# draws it, along the same smoothed curve: drawn()); where two rivers touch one hex the larger share counts. The die is seeded by the hex, so every build agrees.
 # Sea and lakes stay as they are. Painted Marches are baked too; their PNGs in the module stay as painted.
 RIVER_FT = [0, 15, 30, 60, 120, 200]  # a river's true width by class, as atlas.html draws it
 HEX_R = 100 / math.sqrt(3)  # feet: a 100-ft hex's outer radius (flat-top: corners east and west)
+def drawn(r, step=25):
+    """A river's line as atlas.html draws it (curve(): moving average +-2 with the ends pinned, then centripetal Catmull-Rom),
+    sampled about every `step` feet, so the baked water lies under the drawn line, not under the raw points."""
+    n = len(r)
+    p = [r[k] if k in (0, n - 1) else [sum(r[t][i] for t in range(max(0, k - 2), min(n, k + 3))) / (min(n, k + 3) - max(0, k - 2)) for i in (0, 1)] for k in range(n)]
+    out = [p[0]]
+    for q in range(n - 1):
+        A, B, C, E = p[max(0, q - 1)], p[q], p[q + 1], p[min(n - 1, q + 2)]
+        if q == 0: A = [2 * B[0] - C[0], 2 * B[1] - C[1]]
+        if q + 2 > n - 1: E = [2 * C[0] - B[0], 2 * C[1] - B[1]]
+        t = lambda u, v: max(1e-6, math.hypot(v[0] - u[0], v[1] - u[1]) ** .5); t1, t2, t3 = t(A, B), t(B, C), t(C, E)
+        m1 = [(C[k] - B[k]) / t2 - (C[k] - A[k]) / (t1 + t2) + (B[k] - A[k]) / t1 for k in (0, 1)]
+        m2 = [(C[k] - B[k]) / t2 - (E[k] - B[k]) / (t2 + t3) + (E[k] - C[k]) / t3 for k in (0, 1)]
+        c1 = [B[k] + m1[k] * t2 / 3 for k in (0, 1)]; c2 = [C[k] - m2[k] * t2 / 3 for k in (0, 1)]
+        m = max(1, int(math.hypot(C[0] - B[0], C[1] - B[1]) // step))
+        for s in range(1, m + 1):
+            u = s / m; v = 1 - u
+            out.append([v ** 3 * B[k] + 3 * v * v * u * c1[k] + 3 * v * u * u * c2[k] + u ** 3 * C[k] for k in (0, 1)])
+    return out
 if A.get('bake_rivers', True):
     import shapely
     from shapely.geometry import LineString
@@ -218,7 +237,7 @@ if A.get('bake_rivers', True):
     ANG = np.radians(np.arange(7) * 60.0); HC, HS = HEX_R * np.cos(ANG), HEX_R * np.sin(ANG)
     hits = []
     for rv in rivers:
-        P = rv['points']; hw = RIVER_FT[rv['class']] / 2; reach = hw + HEX_R
+        P = drawn(rv['points']); hw = RIVER_FT[rv['class']] / 2; reach = hw + HEX_R
         for k in range(0, len(P) - 1, 16):  # a few hundred feet of river at a time, so each box of hexes stays small
             seg = P[max(0, k - 2):k + 19]  # with a little overlap, so a hex at a piece's end sees all the water near it
             if len(seg) < 2: continue

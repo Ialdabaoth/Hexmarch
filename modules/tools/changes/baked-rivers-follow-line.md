@@ -1,0 +1,1 @@
+Baked rivers follow the drawn line (Heph 2026-11-29). The bake now lays its water along the same smoothed curve the Atlas draws: a moving average over five points, then a centripetal Catmull-Rom curve. Before, it used the raw river points. Those are about 900 ft apart on generated rivers, so on bends the baked water could sit a few hexes to one side of the drawn river.
