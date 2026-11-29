@@ -35,12 +35,9 @@ def densify(pts, step=STEP):
     return out
 
 
-def main(modp, adir):
-    MOD = json.load(open(modp, encoding='utf-8')); A = MOD['atlas']; traced = A.get('rivers') or []
-    if not traced: return 0
-    if not isinstance(traced, list): sys.exit('module.json atlas.rivers: a list of {name?, class?, via: [[lat, lon], ...]}')
-    mp = os.path.join(adir, 'map.json'); J = json.load(open(mp, encoding='utf-8')); rivers = J.get('rivers') or []
-    face = Face(*A['centroid'][1:3])
+def splice(rivers, traced, face):
+    """Lay each traced course into `rivers` (map.json form, points in feet) and return them. atlas_convert.py calls this too,
+    so a module that bakes its rivers into the 100-ft hexes (atlas.bake_rivers) bakes the traced courses."""
     for n, t in enumerate(traced):
         nm = t.get('name') if isinstance(t, dict) else None; label = f'module.json atlas.rivers {nm or n}'
         via = t.get('via') if isinstance(t, dict) else None
@@ -66,7 +63,15 @@ def main(modp, adir):
         if nm and not rv.get('name'): rv['name'] = nm
         if cls: rv['class'] = cls
         print(f'{label}: spliced into river {rv.get("name", r)} in place of {ib - ia + 1} points')
-    J['rivers'] = rivers
+    return rivers
+
+
+def main(modp, adir):
+    MOD = json.load(open(modp, encoding='utf-8')); A = MOD['atlas']; traced = A.get('rivers') or []
+    if not traced: return 0
+    if not isinstance(traced, list): sys.exit('module.json atlas.rivers: a list of {name?, class?, via: [[lat, lon], ...]}')
+    mp = os.path.join(adir, 'map.json'); J = json.load(open(mp, encoding='utf-8'))
+    J['rivers'] = splice(J.get('rivers') or [], traced, Face(*A['centroid'][1:3]))
     json.dump(J, open(mp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     return 0
 

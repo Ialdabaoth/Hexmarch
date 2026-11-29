@@ -181,23 +181,6 @@ for (i, j) in marches:  # pass 1: each March's own hexes, and terrain counts per
         for k, c in zip(map(tuple, keys.tolist()), cnt): CNT[N][k] = CNT[N].get(k, 0) + c
 def top(c):  # most common terrain, not counting "none"
     c = c.copy(); c[0] = 0; return int(c.argmax()) if c.any() else 0
-MJ = []
-for (i, j) in marches:  # pass 2: summaries in the dead corners, then save
-    Cm, Rm = centre(i, j, 1200); img, own = IMG[i, j], OWN.get((i, j))
-    for N, (bx, by, bw, bh, du, dv) in ((150, (2, 2, 11, 9, 5, 4)), (25, (1533, 1149, 65, 49, 32, 24))):
-        if (i, j) in MASTER: break  # a master keeps its own (perhaps hand-painted) summaries
-        img[0, 0] = top(np.bincount(img[own], minlength=256))
-        ci, cj = (int(v) for v in nearest(np.array(Cm), np.array(Rm), N))
-        for v in range(bh):
-            for u in range(bw):
-                k = (ci - du + u, cj - dv + v); kc = centre(*k, N)
-                mine = tuple(int(q) for q in nearest(np.array(kc[0]), np.array(kc[1]), 1200)) == (i, j)
-                img[by + v, bx + u] = top(CNT[N][k]) if mine and k in CNT[N] else 0
-    mid = label(i - M0[0]) + label(j - M0[1])
-    im = Image.fromarray(img, 'P'); im.putpalette(PAL); im.save(f'{OUT}/terrain/{mid}.png', optimize=True)
-    MJ.append(dict(id=mid, i=i, j=j, png=f'terrain/{mid}.png'))
-    print('March', mid, (i, j), f'{os.path.getsize(f"{OUT}/terrain/{mid}.png") // 1024} KB')
-
 def to_ft(lat, lon):
     x, y = face.forward(lat, lon); return np.round(x).astype(int), np.round(y).astype(int)
 
@@ -218,6 +201,68 @@ for nm, (la, lo) in labels.items():
     if best: rivers[best[1]]['name'] = nm
 for rv in rivers:
     if rv['name'] is None: del rv['name']
+
+# baked rivers (Heph 2026-11-29, module.json atlas.bake_rivers: true): the 100-ft hexes take the rivers in, and the Atlas still
+# draws every river's line on top. The traced courses (atlas.rivers) are laid in first, as atlas_rivers.py does after the cut.
+# Each hex the water touches rolls d6 + 6 x (the share of the hex the water covers, rounded down): 1-2 no change, 3-4 marsh
+# (bog), 5 or more water ("lake", Lake or river). The water is the river's line at its true width (RIVER_FT, as atlas.html
+# draws it); where two rivers touch one hex the larger share counts. The die is seeded by the hex, so every build agrees.
+# Sea and lakes stay as they are. Painted Marches are baked too; their PNGs in the module stay as painted.
+RIVER_FT = [0, 15, 30, 60, 120, 200]  # a river's true width by class, as atlas.html draws it
+HEX_R = 100 / math.sqrt(3)  # feet: a 100-ft hex's outer radius (flat-top: corners east and west)
+if A.get('bake_rivers'):
+    import shapely
+    from shapely.geometry import LineString
+    from atlas_rivers import splice
+    if A.get('rivers'): rivers = splice(rivers, A['rivers'], face)
+    ANG = np.radians(np.arange(7) * 60.0); HC, HS = HEX_R * np.cos(ANG), HEX_R * np.sin(ANG)
+    hits = []
+    for rv in rivers:
+        P = rv['points']; hw = RIVER_FT[rv['class']] / 2; reach = hw + HEX_R
+        for k in range(0, len(P) - 1, 16):  # a few hundred feet of river at a time, so each box of hexes stays small
+            seg = P[max(0, k - 2):k + 19]  # with a little overlap, so a hex at a piece's end sees all the water near it
+            if len(seg) < 2: continue
+            core = LineString(P[k:k + 17]); water = LineString(seg).buffer(hw)
+            x0, y0, x1, y1 = core.bounds
+            C, R = np.meshgrid(np.arange(math.floor((x0 - reach) / CW) - 1, math.ceil((x1 + reach) / CW) + 2),
+                               np.arange(math.floor((y0 - reach) / 100) - 1, math.ceil((y1 + reach) / 100) + 2))
+            C, R = C.ravel(), R.ravel(); hx, hy = ft(C, R)
+            near = shapely.distance(core, shapely.points(hx, hy)) < reach; C, R, hx, hy = C[near], R[near], hx[near], hy[near]
+            if not len(C): continue
+            hexes = shapely.polygons(np.stack([hx[:, None] + HC, hy[:, None] + HS], -1))
+            share = shapely.area(shapely.intersection(hexes, water)) / (1.5 * math.sqrt(3) * HEX_R ** 2)
+            on = share > 0; hits.append(np.stack([C[on], R[on], share[on]], 1))
+    H = np.concatenate(hits) if hits else np.zeros((0, 3))
+    o = np.lexsort((-H[:, 2], H[:, 1], H[:, 0])); H = H[o]  # one row per hex, its largest share
+    first = np.ones(len(H), bool); first[1:] = (H[1:, 0] != H[:-1, 0]) | (H[1:, 1] != H[:-1, 1]); H = H[first]
+    C, R = H[:, 0].astype(np.int64), H[:, 1].astype(np.int64)
+    roll = 1 + np.floor(_hash(C, R, 61) * 6).astype(int) + np.floor(6 * np.minimum(H[:, 2], 1) + 1e-9).astype(int)
+    new = np.where(roll >= 5, TID['lake'], np.where(roll >= 3, TID['bog'], 0))
+    mi, mj = nearest(C, R, 1200); n = {'lake': 0, 'bog': 0}
+    for key in set(zip(mi.tolist(), mj.tolist())):
+        if key not in IMG: continue
+        img = IMG[key]; sel = (mi == key[0]) & (mj == key[1]) & (new > 0); Cm, Rm = centre(*key, 1200)
+        px, py = C[sel] - Cm + 800, R[sel] - Rm + 600; t = img[py, px]; nv = new[sel]
+        ok = (t != TID['sea']) & (t != TID['lake']) & (t != 0) & (t != nv)  # open water stays water
+        img[py[ok], px[ok]] = nv[ok]; n['lake'] += int((ok & (nv == TID['lake'])).sum()); n['bog'] += int((ok & (nv == TID['bog'])).sum())
+    print(f"baked rivers: {len(H)} hexes touched by water; {n['lake']} became Lake or river, {n['bog']} became bog")
+
+MJ = []
+for (i, j) in marches:  # pass 2: summaries in the dead corners, then save
+    Cm, Rm = centre(i, j, 1200); img, own = IMG[i, j], OWN.get((i, j))
+    for N, (bx, by, bw, bh, du, dv) in ((150, (2, 2, 11, 9, 5, 4)), (25, (1533, 1149, 65, 49, 32, 24))):
+        if (i, j) in MASTER: break  # a master keeps its own (perhaps hand-painted) summaries
+        img[0, 0] = top(np.bincount(img[own], minlength=256))
+        ci, cj = (int(v) for v in nearest(np.array(Cm), np.array(Rm), N))
+        for v in range(bh):
+            for u in range(bw):
+                k = (ci - du + u, cj - dv + v); kc = centre(*k, N)
+                mine = tuple(int(q) for q in nearest(np.array(kc[0]), np.array(kc[1]), 1200)) == (i, j)
+                img[by + v, bx + u] = top(CNT[N][k]) if mine and k in CNT[N] else 0
+    mid = label(i - M0[0]) + label(j - M0[1])
+    im = Image.fromarray(img, 'P'); im.putpalette(PAL); im.save(f'{OUT}/terrain/{mid}.png', optimize=True)
+    MJ.append(dict(id=mid, i=i, j=j, png=f'terrain/{mid}.png'))
+    print('March', mid, (i, j), f'{os.path.getsize(f"{OUT}/terrain/{mid}.png") // 1024} KB')
 
 # regions: the module's counties
 adm = json.load(open(os.path.normpath(os.path.join(MDIR, MOD['admin']))))
