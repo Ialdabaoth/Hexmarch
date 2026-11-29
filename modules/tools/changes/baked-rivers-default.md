@@ -1,0 +1,1 @@
+Baked rivers are now the default for every module's Atlas build (Heph 2026-11-29: "the procedure going forward for all our map conversions"). A module opts out with `"bake_rivers": false` in module.json `atlas`. Modules that build Atlas Marches redraw them once.

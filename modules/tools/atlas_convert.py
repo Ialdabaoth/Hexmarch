@@ -202,7 +202,7 @@ for nm, (la, lo) in labels.items():
 for rv in rivers:
     if rv['name'] is None: del rv['name']
 
-# baked rivers (Heph 2026-11-29, module.json atlas.bake_rivers: true): the 100-ft hexes take the rivers in, and the Atlas still
+# baked rivers (Heph 2026-11-29: the procedure for every map conversion, so on unless module.json says atlas.bake_rivers: false): the 100-ft hexes take the rivers in, and the Atlas still
 # draws every river's line on top. The traced courses (atlas.rivers) are laid in first, as atlas_rivers.py does after the cut.
 # Each hex the water touches rolls d6 + 6 x (the share of the hex the water covers, rounded down): 1-2 no change, 3-4 marsh
 # (bog), 5 or more water ("lake", Lake or river). The water is the river's line at its true width (RIVER_FT, as atlas.html
@@ -210,7 +210,7 @@ for rv in rivers:
 # Sea and lakes stay as they are. Painted Marches are baked too; their PNGs in the module stay as painted.
 RIVER_FT = [0, 15, 30, 60, 120, 200]  # a river's true width by class, as atlas.html draws it
 HEX_R = 100 / math.sqrt(3)  # feet: a 100-ft hex's outer radius (flat-top: corners east and west)
-if A.get('bake_rivers'):
+if A.get('bake_rivers', True):
     import shapely
     from shapely.geometry import LineString
     from atlas_rivers import splice
