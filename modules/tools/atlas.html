@@ -362,7 +362,7 @@ function draw() {
       ctx.globalAlpha = 1;
     }
     if (EDGES && r > 3) { hexPath(sx, sy, r); ctx.strokeStyle = '#8a7f66'; ctx.lineWidth = .6; ctx.stroke(); }
-    if (T_ICON[t] && r > 5) top.push([T_ICON[t], sx, sy]);
+    if (T_ICON[t] && r > 5) top.push([T_ICON[t], sx, sy, hash2(i, j, 17 + N) < .5]);  // mirrored left-right in about half the hexes, by the hex's own hash (Heph 2026-11-30), so the same hex always looks the same
   }
   // rivers: realistic width in feet once zoomed in, never thinner than a map line
   ctx.save(); ctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (W / 2 - cam.x * cam.s), dpr * (H / 2 - cam.y * cam.s)); ctx.lineCap = ctx.lineJoin = 'round';
@@ -372,7 +372,9 @@ function draw() {
     ctx.beginPath(); for (const [B, c1, c2, C] of rv.segs) { ctx.moveTo(B[0], B[1]); ctx.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], C[0], C[1]); } ctx.stroke();
   }
   ctx.restore();
-  for (const [n, sx, sy] of top) { const im = tile(n); if (im) ctx.drawImage(im, sx - bw * .39, sy - hh * .39, bw * .78, hh * .78); }
+  for (const [n, sx, sy, flip] of top) { const im = tile(n); if (!im) continue;
+    if (flip) { ctx.save(); ctx.translate(sx, sy); ctx.scale(-1, 1); ctx.drawImage(im, -bw * .39, -hh * .39, bw * .78, hh * .78); ctx.restore(); }
+    else ctx.drawImage(im, sx - bw * .39, sy - hh * .39, bw * .78, hh * .78); }
   drawRoads();
   // county lines and names
   ctx.setLineDash([7, 4]); ctx.strokeStyle = '#7a2e2e'; ctx.lineWidth = 2;

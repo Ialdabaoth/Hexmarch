@@ -1,0 +1,1 @@
+Mirrored terrain icons (Heph 2026-11-30, a trial). About half the hexes with a terrain icon draw it mirrored left to right: light woods, forest, hills, mountains and bog. The hex's own address picks which half, so a hex always looks the same at every visit. It breaks up the repeated look of large forests and bogs.
