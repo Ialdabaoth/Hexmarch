@@ -35,6 +35,50 @@ def densify(pts, step=STEP):
     return out
 
 
+def drawn(r, step=25):
+    """A river's line as atlas.html draws it (curve(): moving average +-2 with the ends pinned, then centripetal Catmull-Rom),
+    sampled about every `step` feet, so the baked water lies under the drawn line, not under the raw points."""
+    n = len(r)
+    p = [r[k] if k in (0, n - 1) else [sum(r[t][i] for t in range(max(0, k - 2), min(n, k + 3))) / (min(n, k + 3) - max(0, k - 2)) for i in (0, 1)] for k in range(n)]
+    out = [p[0]]
+    for q in range(n - 1):
+        A, B, C, E = p[max(0, q - 1)], p[q], p[q + 1], p[min(n - 1, q + 2)]
+        if q == 0: A = [2 * B[0] - C[0], 2 * B[1] - C[1]]
+        if q + 2 > n - 1: E = [2 * C[0] - B[0], 2 * C[1] - B[1]]
+        t = lambda u, v: max(1e-6, math.hypot(v[0] - u[0], v[1] - u[1]) ** .5); t1, t2, t3 = t(A, B), t(B, C), t(C, E)
+        m1 = [(C[k] - B[k]) / t2 - (C[k] - A[k]) / (t1 + t2) + (B[k] - A[k]) / t1 for k in (0, 1)]
+        m2 = [(C[k] - B[k]) / t2 - (E[k] - B[k]) / (t2 + t3) + (E[k] - C[k]) / t3 for k in (0, 1)]
+        c1 = [B[k] + m1[k] * t2 / 3 for k in (0, 1)]; c2 = [C[k] - m2[k] * t2 / 3 for k in (0, 1)]
+        m = max(1, int(math.hypot(C[0] - B[0], C[1] - B[1]) // step))
+        for s in range(1, m + 1):
+            u = s / m; v = 1 - u
+            out.append([v ** 3 * B[k] + 3 * v * v * u * c1[k] + 3 * v * u * u * c2[k] + u ** 3 * C[k] for k in (0, 1)])
+    return out
+
+def anchor(rivers, tol=1):
+    """Tributaries stay joined to the river they flow into (Heph 2026-11-29). A generated tributary ends on one of its parent's
+    points, but the Atlas draws every river smoothed (drawn()), so the parent's line can pass 500-1700 ft from that point and
+    the tributary stops short of it or crosses it. Each river end that lies on an inner point of another river (within `tol`
+    feet) moves to the nearest point of that river's drawn line. Bigger rivers go first, so a parent is settled before its
+    tributaries. An end already moved lies off the raw points, so running this twice changes nothing."""
+    from shapely.geometry import LineString, Point
+    order = sorted(range(len(rivers)), key=lambda k: (-rivers[k]['class'], -len(rivers[k]['points'])))
+    for k in order:
+        P = rivers[k]['points']
+        for e in (0, -1):
+            x, y = P[e]; best = None
+            for j, rv in enumerate(rivers):
+                if j == k: continue
+                Q = rv['points']
+                for q in range(1, len(Q) - 1):
+                    d = math.hypot(Q[q][0] - x, Q[q][1] - y)
+                    if d <= tol and (best is None or d < best[0]): best = (d, j)
+            if best is None: continue
+            line = LineString(drawn(rivers[best[1]]['points'])); p = line.interpolate(line.project(Point(x, y)))
+            P[e] = [int(round(p.x)), int(round(p.y))]
+    return rivers
+
+
 def splice(rivers, traced, face):
     """Lay each traced course into `rivers` (map.json form, points in feet) and return them. atlas_convert.py calls this too,
     so a module that bakes its rivers into the 100-ft hexes (atlas.bake_rivers) bakes the traced courses."""
@@ -68,10 +112,9 @@ def splice(rivers, traced, face):
 
 def main(modp, adir):
     MOD = json.load(open(modp, encoding='utf-8')); A = MOD['atlas']; traced = A.get('rivers') or []
-    if not traced: return 0
-    if not isinstance(traced, list): sys.exit('module.json atlas.rivers: a list of {name?, class?, via: [[lat, lon], ...]}')
+    if traced and not isinstance(traced, list): sys.exit('module.json atlas.rivers: a list of {name?, class?, via: [[lat, lon], ...]}')
     mp = os.path.join(adir, 'map.json'); J = json.load(open(mp, encoding='utf-8'))
-    J['rivers'] = splice(J.get('rivers') or [], traced, Face(*A['centroid'][1:3]))
+    J['rivers'] = anchor(splice(J.get('rivers') or [], traced, Face(*A['centroid'][1:3])))
     json.dump(J, open(mp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     return 0
 
