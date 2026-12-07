@@ -1,0 +1,1 @@
+Materia Mundi second edition is built on E9: its rules add origins and classes (druid, dweomersmith) to E9's, and dwarves, elves, gnomes and beastfolk take combined classes (elves three at once). "E9 for Materia Mundi" (e9mm) is retired.

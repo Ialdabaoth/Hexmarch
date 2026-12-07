@@ -8,7 +8,7 @@ import { rulesFor } from '../rules/rules';
 
 const mm = rulesFor('mm');
 const a = { con: 0, str: 2, dex: 1, int: 0, wis: 0, cha: 0 };
-const warrior = () => createSheet({ name: 'W', origin: 'human', classId: 'warrior', abilities: a, talentBase: defaultTalents(a) });
+const warrior = () => createSheet({ name: 'W', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
 const live = (s: ReturnType<typeof warrior>) => new Character(s, freshState());
 
 describe('magic item effects', () => {
@@ -115,42 +115,24 @@ describe('magic item effects', () => {
     expect(damageLine(hit)).toBe('4 piercing + 4 thunder');
   });
 
-  it("gives e9mm's magic weapons dice by size, uncommon only", () => {
-    const e9mm = rulesFor('e9mm');
-    const s = createSheet({ rules: 'e9mm', name: 'D', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
+  it('gives a magic weapon its fixed rarity\'s dice (2E)', () => {
+    const s = createSheet({ rules: 'mm', name: 'D', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
     const sword = s.inventory.weapons.find((w) => w.type === 'Longsword')!;
-    // An older sheet points at the Compendium's Flametongue; it moves to e9mm's.
+    s.inventory.wielded = [sword.id, ''];
+    // A sheet that still names a rarity gets the file's fixed one back.
     sword.enchantment = { ref: 'mm:flametongue', name: 'Flametongue', rarity: 'legendary' };
     const back = readSheet(JSON.parse(JSON.stringify(s)));
-    expect(back.inventory.weapons.find((w) => w.id === sword.id)!.enchantment).toEqual({ ref: 'e9mm:flametongue', name: 'Flametongue' });
-    expect(e9mm.equipment.findMagic('Flametongue', 'dweomer')?.rarity).toBe('uncommon');
+    expect(back.inventory.weapons.find((w) => w.id === sword.id)!.enchantment).toEqual({ ref: 'mm:flametongue', name: 'Flametongue' });
+    expect(rulesFor('mm').equipment.findMagic('Flametongue', 'dweomer')?.rarity).toBe('uncommon');
     sword.enchantment = back.inventory.weapons.find((w) => w.id === sword.id)!.enchantment;
-    const g = equipment(live(s));
-    expect(g.damage).toBe('d6+2+2d6');
-    expect(g.damageTypes).toBe('slashing, 2d6 fire');
-    // The Compendium's version is unchanged for Materia Mundi characters.
-    expect(rulesFor('mm').equipment.findMagic('Flametongue', 'dweomer')?.ref).toBe('mm:flametongue');
-
-    // Keen blade: more dice of the weapon's own kind.
-    sword.enchantment = { ref: 'e9mm:keen-blade', name: 'Keen Blade' };
-    const keen = equipment(live(s)).damageParts;
-    expect(keen).toEqual([{ expression: 'd6+2', type: 'slashing' }, { expression: '2d6', type: 'slashing', bonus: true }]);
-    // Bonus dice are marked so they show apart; same-type amounts add up.
-    const hit = damageRoll({ who: 'D', label: 'Damage', parts: keen }, () => 0);
-    expect(hit.parts).toEqual([{ amount: 5, type: 'slashing' }]);
-    expect(hit.dice?.map((d) => d.tint)).toEqual([undefined, 'slashing', 'slashing']);
-
-    // A quiver charges ammunition by the bow's size.
-    const bow = newWeapon(e9mm, 'Longbow');
-    s.inventory.weapons.push(bow);
-    s.inventory.wielded = [bow.id, bow.id];
-    s.inventory.items.push({ id: itemId(), name: 'Quiver', qty: 1, enchantment: { ref: 'e9mm:quiver-of-elemental-bolts', name: 'Quiver', element: 'cold' } });
-    const q = equipment(live(s));
-    expect(q.damageTypes).toBe(`piercing, ${bow.size === 'heavy' ? 3 : 2}d6 cold`);
+    expect(equipment(live(s)).damageTypes).toBe('slashing, 2d6 fire');
   });
 
   it('turns damage into another type', () => {
     const s = warrior();
+    const spear = newWeapon(rulesFor('mm'), 'Spear');
+    s.inventory.weapons = [spear];
+    s.inventory.wielded = [spear.id, spear.id];
     s.inventory.weapons[0].enchantment = { ref: 'mm:aetheric-blade', name: 'Aetheric Blade' };
     expect(equipment(live(s)).damageTypes).toBe('piercing or aetheric');
   });

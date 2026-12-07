@@ -19,7 +19,7 @@ describe('gear', () => {
   });
 
   it('starts a warrior in armor with sword and shield', () => {
-    const s = createSheet({ name: 'W', origin: 'human', classId: 'warrior', abilities: a, talentBase: defaultTalents(a) });
+    const s = createSheet({ name: 'W', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
     const g = equipment(new Character(s, freshState()));
     expect(g.worn?.type).toBe('heavy');
     expect(g.defense).toBe(3);
@@ -64,7 +64,7 @@ describe('gear', () => {
   it('counts armor, heavy weapons, shields and polearms toward the load', () => {
     const kit = parseKit(mm, 'Halberd, medium armor, shield, dagger');
     expect(gearLoad(kit.armor, kit.weapons)).toBe(2 + 2 + 1);
-    const s = createSheet({ name: 'W', origin: 'human', classId: 'warrior', abilities: a, talentBase: defaultTalents(a) });
+    const s = createSheet({ name: 'W', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
     const carry = carrying(new Character(s, freshState()));
     expect(carry).toMatchObject({ capacity: 8, threshold: 4, load: 4, encumbered: false, dash: 20 });
   });
@@ -85,7 +85,7 @@ describe('gear', () => {
   });
 
   it('upgrades version 1 armor and weapons', () => {
-    const s = createSheet({ name: 'Old', origin: 'human', classId: 'warrior', abilities: a, talentBase: defaultTalents(a) });
+    const s = createSheet({ name: 'Old', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
     const v1 = JSON.parse(JSON.stringify(s));
     v1.version = 1;
     v1.inventory.armor = { rating: 2, worn: 'Chain shirt' };
@@ -104,7 +104,7 @@ describe('gear', () => {
   });
 
   it('round-trips worn and wielded items', () => {
-    const s = createSheet({ name: 'W', origin: 'human', classId: 'warrior', abilities: a, talentBase: defaultTalents(a) });
+    const s = createSheet({ name: 'W', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
     expect(readSheet(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
 });

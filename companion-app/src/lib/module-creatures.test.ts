@@ -19,7 +19,7 @@ const files: Record<string, unknown> = {
   'https://example.org/site/modules/isle-of-mists/encounters.json': {
     encounters: {
       creatures: {
-        guard: { name: 'Guard', kind: 'npc', is: 'warrior', troupe: { keep: 50 }, lair: { site: 'baile-atha-troim' } },
+        guard: { name: 'Guard', kind: 'npc', is: 'fighter', troupe: { keep: 50 }, lair: { site: 'baile-atha-troim' } },
         sergeant: { name: 'Sergeant-at-Arms', kind: 'npc', lair: { site: 'baile-atha-troim' } },
         ghost: { name: 'Grey Lady', kind: 'monster' }
       }
@@ -42,7 +42,7 @@ describe('module creatures', () => {
     const cs = await loadModuleCreatures(mod, 'mm', fetcher);
     expect(cs.map((c) => c.name)).toEqual(['Grey Lady', 'Guard', 'Sergeant-at-Arms']);
     const guard = cs.find((c) => c.id === 'guard')!;
-    expect(guard).toMatchObject({ key: 'isle-of-mists/guard', kind: 'npc', is: 'warrior', home: 'Baile Átha Troim', moduleTitle: 'Beyond the Pale' });
+    expect(guard).toMatchObject({ key: 'isle-of-mists/guard', kind: 'npc', is: 'fighter', home: 'Baile Átha Troim', moduleTitle: 'Beyond the Pale' });
     expect(usualCount(guard)).toBe(50);
     expect(cs.find((c) => c.id === 'ghost')!.template).toBeUndefined();
   });
@@ -62,6 +62,6 @@ describe('module creatures', () => {
     expect(c.stats.armor).toBe('3');
     expect(c.stats.abilities.str).toBe(1);
     expect(c.stats.attacks[0]).toMatchObject({ name: 'Spear', damage: '2d6' });
-    expect(creatureNotes(cs.find((x) => x.id === 'guard')!)).toBe('Warrior. Lives at Baile Átha Troim. From Beyond the Pale.');
+    expect(creatureNotes(cs.find((x) => x.id === 'guard')!)).toBe('Fighter. Lives at Baile Átha Troim. From Beyond the Pale.');
   });
 });

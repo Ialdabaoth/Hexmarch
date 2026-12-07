@@ -485,7 +485,7 @@ function readEnchantment(rules: Ruleset, v: unknown): Enchantment | undefined {
     const match = rules.equipment.findMagic(written, 'dweomer');
     if (match) [entry, ref] = [match, match.ref];
   }
-  // A built-in dweomer this ruleset replaces with its own (e9mm's magic weapons) moves to it.
+  // A built-in dweomer this ruleset replaces with its own (a later file's entry of the same name) moves to it.
   if (entry && isBuiltIn(ref.split(':')[0])) {
     const own = rules.equipment.findMagic(entry.name, entry.system);
     if (own && own.ref !== ref && isBuiltIn(own.ref.split(':')[0])) [entry, ref] = [own, own.ref];

@@ -8,7 +8,7 @@ describe('bestiary', () => {
   it('finds entries by reference, with their page', () => {
     const wolf = BESTIARY.get('mm:wolf-mastiff');
     expect(wolf?.name).toBe('Wolf / Mastiff');
-    expect(wolf?.page).toBe(146);
+    expect(wolf?.page).toBe(142);
     expect(wolf?.saves?.death).toBe(11);
     expect(BESTIARY.get('mm:not-a-monster')).toBeUndefined();
   });

@@ -19,7 +19,7 @@ import { pointer, snapshot } from '../../../engine/publish';
 
 const abilities = { con: 0, str: 1, dex: 0, int: 0, wis: 0, cha: 0 };
 const fighter = () =>
-  createSheet({ name: 'Brand', origin: 'human', classId: 'warrior', abilities, talentBase: defaultTalents(abilities) });
+  createSheet({ name: 'Brand', origin: 'human', classId: 'fighter', abilities, talentBase: defaultTalents(abilities) });
 
 function localFile(): EquipmentFileData {
   return {
@@ -118,7 +118,7 @@ describe('campaigns', () => {
   });
 
   it('remembers which campaign a character was made for', () => {
-    const s = createSheet({ name: 'Ada', campaign: 'pale', origin: 'human', classId: 'warrior', abilities, talentBase: defaultTalents(abilities) });
+    const s = createSheet({ name: 'Ada', campaign: 'pale', origin: 'human', classId: 'fighter', abilities, talentBase: defaultTalents(abilities) });
     expect(readSheet(JSON.parse(JSON.stringify(s))).campaign).toBe('pale');
     expect(() => readSheet({ ...s, rules: 'norse-rules', campaign: 'norse' })).toThrow(/campaign "norse"/);
   });
@@ -126,7 +126,7 @@ describe('campaigns', () => {
 
 describe('campaigns made in Scribe', () => {
   const saved = {
-    format: 'hexmarch-scribe-campaign', version: 1, id: 'kells-1422', site: 'https://example.org/data/', ruleset: 'e9mm',
+    format: 'hexmarch-scribe-campaign', version: 1, id: 'kells-1422', site: 'https://example.org/data/', ruleset: 'mm',
     manifest: { id: 'kells-1422', title: 'Kells 1422', kind: 'campaign', requires: { 'mm-core': '^0.1.0' } }, lock: {}, saved: '2026-11-08T23:00:00.000Z'
   };
 
@@ -135,7 +135,7 @@ describe('campaigns made in Scribe', () => {
     expect(c.url).toBe('scribe:kells-1422');
     expect(c.campaign.id).toBe('kells-1422');
     expect(c.campaign.name).toBe('Kells 1422');
-    expect(campaignRulesId(c)).toBe('e9mm');
+    expect(campaignRulesId(c)).toBe('mm');
     expect(c.campaign.equipment.length).toBeGreaterThan(0);
     expect(c.scribe?.site).toBe('https://example.org/data/');
     expect(isScribeLink(c.url)).toBe(true);
@@ -159,7 +159,7 @@ describe('opening a Scribe campaign by its link', () => {
 
 describe('published campaigns', () => {
   const services = { folder: 'https://example.org/kells/', read: 'https://example.org/kells/snapshot.json', post: '', pointer: 'https://example.org/kells/campaign.json' };
-  const record = { format: 'hexmarch-scribe-campaign', version: 1, id: 'kells-1422', site: 'https://example.org/data/', ruleset: 'e9mm', manifest: { title: 'Kells 1422' }, lock: {}, saved: '2026-11-09T00:00:00Z' };
+  const record = { format: 'hexmarch-scribe-campaign', version: 1, id: 'kells-1422', site: 'https://example.org/data/', ruleset: 'mm', manifest: { title: 'Kells 1422' }, lock: {}, saved: '2026-11-09T00:00:00Z' };
   const state = { format: 'hexmarch-campaign-state', version: 1, campaign: 'kells-1422', revision: 7, characters: [{ id: 'holly', name: 'Holly', player: 'Ann', hp: 3 }], private: { secret: 1 } };
   afterEach(() => vi.unstubAllGlobals());
 
@@ -170,7 +170,7 @@ describe('published campaigns', () => {
   });
 
   it('opens an invitation by its pointer, then the snapshot it names', async () => {
-    const snap = snapshot({ campaign: 'kells-1422', ruleset: 'e9mm', site: record.site, module: record.manifest, lock: {}, state, knowledge: { holly: [{ hex: 'world:0101:0101' }] } });
+    const snap = snapshot({ campaign: 'kells-1422', ruleset: 'mm', site: record.site, module: record.manifest, lock: {}, state, knowledge: { holly: [{ hex: 'world:0101:0101' }] } });
     const files: Record<string, unknown> = { [services.pointer]: pointer('kells-1422', 'Kells 1422', services), [services.read]: snap };
     const fetched: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
@@ -182,7 +182,7 @@ describe('published campaigns', () => {
     expect(c.url).toBe(services.pointer);
     expect(c.campaign.id).toBe('kells-1422');
     expect(c.campaign.name).toBe('Kells 1422');
-    expect(campaignRulesId(c)).toBe('e9mm');
+    expect(campaignRulesId(c)).toBe('mm');
     expect(c.scribe?.site).toBe(record.site);
     expect(c.published?.revision).toBe(1);
     expect(c.published?.snapshot?.state.characters).toEqual([{ id: 'holly', name: 'Holly', player: 'Ann' }]);
@@ -202,7 +202,7 @@ describe('published campaigns', () => {
   it("says so when the snapshot isn't the pointer's campaign", async () => {
     const files: Record<string, unknown> = {
       [services.pointer]: pointer('kells-1422', 'Kells 1422', services),
-      [services.read]: snapshot({ campaign: 'other', ruleset: 'e9mm', site: '', module: {}, lock: {}, state: {} })
+      [services.read]: snapshot({ campaign: 'other', ruleset: 'mm', site: '', module: {}, lock: {}, state: {} })
     };
     vi.stubGlobal('fetch', async (url: string) => ({ ok: true, json: async () => files[url] }));
     await expect(fetchCampaign(services.pointer)).rejects.toThrow(CampaignError);

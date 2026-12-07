@@ -6,8 +6,8 @@ import mmBestiary from '../../../modules/mm-core/bestiary.json';
 describe('wiki links', () => {
   it('links equipment, magic, classes and creatures', () => {
     expect(wikiForEntry('mm:dagger')).toBe(`${WIKI_BASE}Weapons#dagger`);
-    expect(wikiForClass('mm', 'warrior')).toBe(`${WIKI_BASE}Warrior`);
-    expect(wikiForClass('e9mm', 'druid')).toBe(`${WIKI_BASE}Druid`);
+    expect(wikiForClass('mm', 'fighter')).toBe(`${WIKI_BASE}E9-Fighter`);
+    expect(wikiForClass('mm', 'druid')).toBe(`${WIKI_BASE}Druid`);
     expect(wikiForMonster('mm:giant-rat')).toBe(`${WIKI_BASE}Bestiary-Animals#giant-rat`);
   });
 

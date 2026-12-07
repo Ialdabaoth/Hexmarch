@@ -53,13 +53,16 @@ an origin and a random class from that origin's list.
 
 Edit the files to change them (a test checks that every id they mention exists and that each
 roll table covers every face of its die). The engine that reads them is `src/rules/rules.ts`.
-A third file, `modules/mm-core/e9/rules.json` ("E9 for Materia Mundi", the MM module's E9 option, was `e9mm-options.json`), uses E9's rules with Materia
-Mundi's origins as race-as-class. An origin whose class list holds one combined class, like
-`"classes": ["fighter+dweomersmith"]`, always takes all of those classes at once. A combined
-class levels every part together on one XP track. It gets the best hit die bonus, every
-part's features, talent training and feats, the first part's magic and proficiencies, and
-the worst prime for experience. Classes borrowed from the Compendium carry `"book": "Compendium"`
-so page numbers point to the right book.
+Materia Mundi (second edition) is built on E9: `modules/mm-core/rules.json` says `"extends": "e9"`
+and holds only what it adds. The app starts from E9's rules and lays Materia Mundi's on top
+(`extendRules` in `src/rules/rules.ts`): its origin roll, mechanics and new classes, with an
+origin or class of the same id replacing E9's. An origin whose class list holds one combined
+class, like `"classes": ["fighter+dweomersmith"]` or the elf's `"fighter+expert+druid"`, always
+takes all of those classes at once. A combined class levels every part together on one XP
+track (twice or three times the experience). It gets the best hit die bonus, every part's
+features, skill training and feats, the first part's magic and proficiencies, and the worst
+prime for experience. Classes from the Compendium carry `"book"` so page numbers point to the
+right book.
 
 Every character records its ruleset in `"rules"` (`"mm"` or `"e9"`), and the character
 builder asks which one to use.
@@ -67,8 +70,8 @@ builder asks which one to use.
 The origin roll is a chain of tables: each result either names an origin or sends you to roll
 on another table (`"table": "fey"`), so a campaign can, say, make 1-4 human and drop the fey
 roll by editing only the JSON.
-When the revised edition arrives, add a new options file with its own id (say `mm2`) and
-register it in `RULESETS`, instead of editing the old one, so existing characters keep their rules.
+Until the private alpha (0.8) only Heph and Claude use the app, so a new edition replaces the
+old rules files outright, with no migration (second edition, December 2026).
 
 ## Equipment data
 
@@ -76,8 +79,8 @@ Armor, weapons, gear, mounts, services and magic live in equipment files in
 `src/equipment/` and the MM module: `modules/mm-core/equipment.json` (Compendium, with prices in silver, and its 48
 spells, 56 miracles, 40 glamours and 120 dweomers, each with a one-line summary and
 page number) and the E9 module's `modules/e9-core/equipment.json` (E9 arms and armor, no prices). Each ruleset names
-its files in `"equipment"`; `e9` and `e9mm` use E9's arms and armor with the
-Compendium's gear and magic (E9 has no spell list of its own).
+its files in `"equipment"`: `e9` uses E9's arms and armor with the Compendium's gear and magic
+(E9 has no spell list of its own), and `mm` uses the Compendium's file first, then E9's.
 Sheets point at entries with references like `"mm:longsword"` and save only what's
 unique to each item (name, bonus, enchantment, quantity).
 `src/equipment/equipment.ts` loads them, and a test checks every entry.

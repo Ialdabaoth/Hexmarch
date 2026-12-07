@@ -1,6 +1,6 @@
 // The core rules modules (modules/<id>-core/module.json, format hexmarch-rules/1) the app is built with:
-// e9-core, and mm-core with its "e9" option (Materia Mundi for E9). Each built-in ruleset id
-// ("e9", "mm", "e9mm") belongs to one module, or to one option inside it. The rules files themselves
+// e9-core, and mm-core, which extends it. Each built-in ruleset id
+// ("e9", "mm") belongs to one module, or to one option inside it. The rules files themselves
 // are compiled in through rules.ts and equipment.ts; this only reads who provides which ruleset.
 // "private": true on a module hides its own rules from the pickers (Settings, new characters); on an option,
 // that option. Sheets and campaigns that already use a private ruleset still open.

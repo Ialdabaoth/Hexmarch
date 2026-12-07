@@ -1,13 +1,12 @@
 // The rules engine shared by Materia Mundi and E9: abilities, talents, throws,
 // attitudes. Each ruleset's origins, classes, origin roll tables and the few
-// mechanics that differ live in JSON in the rules modules: modules/mm-core/rules.json,
-// its E9 option modules/mm-core/e9/rules.json, and modules/e9-core/rules.json. A sheet records which ruleset built it.
+// mechanics that differ live in JSON in the rules modules: modules/e9-core/rules.json, and
+// modules/mm-core/rules.json, which "extends" E9 with its own origins and classes (see extendRules).
+// A sheet records which ruleset built it.
 // Page numbers in comments refer to the Materia Mundi Compendium unless noted.
 
 import mmOptions from '../../../modules/mm-core/rules.json';
-import { secondEdition } from './second-edition';
 import e9Options from '../../../modules/e9-core/rules.json';
-import e9mmOptions from '../../../modules/mm-core/e9/rules.json';
 import { CORE_RULES } from './core-modules';
 import { catalogFor, type Catalog, type MagicSystem } from '../equipment/equipment';
 
@@ -277,6 +276,29 @@ export interface RulesetOptions {
   // Classes taken out of this ruleset and what replaces them on older sheets.
   renamedClasses?: Record<string, ClassId>;
   quickNpc?: { die: string; page?: number; note?: string; results: QuickNpcRow[] };
+  // The ruleset this one adds to ("e9"): see extendRules.
+  extends?: string;
+}
+
+// A ruleset that "extends" another holds only what it adds. It gets everything of the base, then
+// its own name, origin roll and mechanics on top; an origin or class with a base one's id replaces
+// it, and new ones are added after. Its own equipment file comes before the base's.
+export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> & { id: string; name: string }): RulesetOptions {
+  const byId = <T extends { id: string }>(a: T[], b: T[] = []) => [
+    ...a.map((x) => b.find((y) => y.id === x.id) ?? x),
+    ...b.filter((y) => !a.some((x) => x.id === y.id))
+  ];
+  const ids = (e: string | string[] | undefined) => (e === undefined ? [] : Array.isArray(e) ? e : [e]);
+  return {
+    ...base,
+    ...add,
+    mechanics: { ...base.mechanics, ...add.mechanics },
+    originRoll: add.originRoll ?? base.originRoll,
+    origins: byId(base.origins, add.origins),
+    classes: byId(base.classes, add.classes),
+    renamedClasses: { ...base.renamedClasses, ...add.renamedClasses },
+    equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
+  };
 }
 
 export class Ruleset {
@@ -406,10 +428,12 @@ function dieSides(die: string): number {
   return Number(die.replace(/^d/, ''));
 }
 
+const E9 = e9Options as RulesetOptions;
+const MM = mmOptions as unknown as RulesetOptions;
+
 export const RULESETS: Ruleset[] = [
-  new Ruleset(secondEdition(mmOptions) as RulesetOptions),
-  new Ruleset(e9Options as RulesetOptions),
-  new Ruleset(secondEdition(e9mmOptions) as RulesetOptions)
+  new Ruleset(MM.extends === E9.id ? extendRules(E9, MM) : MM),
+  new Ruleset(E9)
 ];
 
 const BUILT_IN_RULES = new Set(RULESETS.map((r) => r.id));

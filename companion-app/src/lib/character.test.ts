@@ -21,7 +21,7 @@ const hollySheet = () =>
   createSheet({
     name: 'Holly',
     origin: 'human',
-    classId: 'scout',
+    classId: 'expert',
     abilities: hollyAbilities,
     talentBase: defaultTalents(hollyAbilities),
     firstTraining: 'stealth'
@@ -35,12 +35,12 @@ describe('rules', () => {
   it('rolls origins', () => {
     const origin = (...rolls: number[]) => mm.rollOrigin(() => rolls.shift()!).origin;
     expect(origin(2)).toBe('human');
-    expect(origin(4)).toBe('barbarian');
+    expect(origin(4)).toBe('human');
     expect(origin(5)).toBe('dwarf');
     expect(origin(6, 2)).toBe('elf');
     expect(origin(6, 5)).toBe('gnome');
     expect(origin(6, 6)).toBe('beastfolk');
-    expect(mm.rollOrigin(() => 6).steps.map((s) => s.table)).toEqual(['Origin', 'Fey type']);
+    expect(mm.rollOrigin(() => 6).steps.map((s) => s.table)).toEqual(['Origin', 'Fey origin']);
   });
 
   it('matches the example sheet', () => {
@@ -55,8 +55,8 @@ describe('rules', () => {
   });
 
   it('gives fighters their hit die bonus', () => {
-    expect(mm.startingHp('warrior', 0)).toBe(8);
-    expect(mm.startingHp('delver', -1)).toBe(6);
+    expect(mm.startingHp('fighter', 0)).toBe(8);
+    expect(mm.startingHp('expert', -1)).toBe(5);
     expect(mm.startingHp('wizard', -3)).toBe(3);
   });
 
@@ -84,7 +84,8 @@ describe('rules', () => {
     expect(c.level).toBe(2);
     expect(c.hpMax).toBe(8);
     expect(talentThreshold(c, 'stealth')).toBe(3);
-    expect(attackThresholds(c).ranged).toBe(11);
+    // Only fighters' attack throws improve with level (2E p. 9).
+    expect(attackThresholds(c).ranged).toBe(12);
     expect(sheet.class.xp).toBe(1); // Dex +2 prime restarts XP at one
   });
 
@@ -125,7 +126,7 @@ describe('rules', () => {
   it('follows the follower table', () => {
     expect([6, 5, 4, 3, 2].map(maxFollowers)).toEqual([1, 2, 3, 4, 5]);
     const f = quickFollower(mm, seq([1, 1, 1, 2, 3], 20));
-    expect(f.classId).toBe('warrior');
+    expect(f.classId).toBe('fighter');
     expect(f.abilities.str).toBe(1);
   });
 });
@@ -166,8 +167,7 @@ describe('E9 rules', () => {
 
   it('lets experts train any talent at any level (p. 15)', () => {
     expect(e9.trainableAt(e9.getClass('expert'), 1)).toHaveLength(12);
-    expect(mm.trainableAt(mm.getClass('scout'), 2)).toHaveLength(4);
-    expect(mm.trainableAt(mm.getClass('scout'), 5)).toHaveLength(12);
+    expect(mm.trainableAt(mm.getClass('expert'), 2)).toHaveLength(12);
   });
 
   it('rolls followers from the origin and class lists', () => {
@@ -182,30 +182,22 @@ describe('E9 rules', () => {
   });
 });
 
-describe('combined classes (E9 for Materia Mundi)', () => {
-  const e9mm = rulesFor('e9mm');
+describe('combined classes (Materia Mundi origins)', () => {
+  const mm2 = rulesFor('mm');
   const a = { con: 1, str: 1, dex: 0, int: 1, wis: 1, cha: -1 };
   const dwarf = () =>
-    createSheet({ rules: 'e9mm', name: 'Durin', origin: 'dwarf', classId: 'fighter+dweomersmith', abilities: a, talentBase: defaultTalents(a) });
+    createSheet({ rules: 'mm', name: 'Durin', origin: 'dwarf', classId: 'fighter+dweomersmith', abilities: a, talentBase: defaultTalents(a) });
 
   it('gives each origin its fixed class bundle', () => {
-    expect(e9mm.getOrigin('dwarf').classes).toEqual(['fighter+dweomersmith']);
-    expect(e9mm.getClass('fighter+expert+druid').name).toBe('Fighter / Expert / Druid');
-    expect(e9mm.hasClass('expert+druid')).toBe(true);
-    expect(e9mm.hasClass('expert+wizardry')).toBe(false);
-  });
-
-  it('turns the old hunter and bard parts into experts', () => {
-    expect(e9mm.getClass('hunter+druid').id).toBe('expert+druid');
-    const old = createSheet({ rules: 'e9mm', name: 'Ael', origin: 'elf', classId: 'fighter+expert+druid', abilities: a, talentBase: defaultTalents(a) });
-    expect(readSheet({ ...JSON.parse(JSON.stringify(old)), class: { ...old.class, name: 'champion+bard+druid' } }).class.name).toBe('fighter+expert+druid');
-    expect(e9mm.getClass('champion+druid').id).toBe('fighter+druid');
-    expect(e9mm.getOrigin('elf').feats?.['2']).toEqual(['Battle-Trance: Mystic initiation']);
+    expect(mm2.getOrigin('dwarf').classes).toEqual(['fighter+dweomersmith']);
+    expect(mm2.getClass('fighter+expert+druid').name).toBe('Fighter / Expert / Druid');
+    expect(mm2.hasClass('expert+druid')).toBe(true);
+    expect(mm2.hasClass('expert+wizardry')).toBe(false);
   });
 
   it('levels every part together', () => {
     const s = dwarf();
-    const cls = e9mm.getClass('fighter+dweomersmith');
+    const cls = mm2.getClass('fighter+dweomersmith');
     expect(cls.hitDieBonus).toBe(2);
     expect(cls.magic).toBeDefined();
     levelUp(s, { hpRoll: 4, feat: 'Cleave' });
@@ -218,20 +210,20 @@ describe('combined classes (E9 for Materia Mundi)', () => {
 
   it('uses the worst prime for experience', () => {
     const elfA = { ...zeroAbilities(), str: 1, dex: -1, wis: 1 };
-    const s = createSheet({ rules: 'e9mm', name: 'Ael', origin: 'elf', classId: 'fighter+expert+druid', abilities: elfA, talentBase: defaultTalents(elfA), firstTraining: 'lore' });
+    const s = createSheet({ rules: 'mm', name: 'Ael', origin: 'elf', classId: 'fighter+expert+druid', abilities: elfA, talentBase: defaultTalents(elfA), firstTraining: 'lore' });
     // Level 2 costs 2 + 1 for Dex -1, paid once for each of the three classes.
     expect(xpToNext(new Character(s, freshState()))).toBe(9);
   });
 
   it('costs twice the experience for two classes', () => {
     const gnomeA = { ...zeroAbilities(), wis: 1, int: 1 };
-    const s = createSheet({ rules: 'e9mm', name: 'Pip', origin: 'gnome', classId: 'expert+druid', abilities: gnomeA, talentBase: defaultTalents(gnomeA), firstTraining: 'alertness' });
+    const s = createSheet({ rules: 'mm', name: 'Pip', origin: 'gnome', classId: 'expert+druid', abilities: gnomeA, talentBase: defaultTalents(gnomeA), firstTraining: 'alertness' });
     expect(xpToNext(new Character(s, freshState()))).toBe(4);
   });
 
   it('keeps both trainings when two classes train the same talent', () => {
     const gnomeA = { ...zeroAbilities(), wis: 1, int: 1 };
-    const s = createSheet({ rules: 'e9mm', name: 'Pip', origin: 'gnome', classId: 'expert+druid', abilities: gnomeA, talentBase: defaultTalents(gnomeA), firstTraining: 'alertness' });
+    const s = createSheet({ rules: 'mm', name: 'Pip', origin: 'gnome', classId: 'expert+druid', abilities: gnomeA, talentBase: defaultTalents(gnomeA), firstTraining: 'alertness' });
     levelUp(s, { training: 'agility', hpRoll: 3 });
     levelUp(s, { training: 'agility', hpRoll: 3 });
     const before = new Character(s, freshState()).talents.survival;

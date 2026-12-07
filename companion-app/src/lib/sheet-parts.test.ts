@@ -4,7 +4,7 @@ import { createSheet, importFile, isInParts, mergeKnowledge, partsIn, readSheet,
 
 const abilities = { con: -1, str: 0, dex: 2, int: 0, wis: -1, cha: 1 };
 const holly = () => {
-  const s = createSheet({ name: 'Holly', origin: 'human', classId: 'scout', abilities, talentBase: defaultTalents(abilities), firstTraining: 'stealth' });
+  const s = createSheet({ name: 'Holly', origin: 'human', classId: 'expert', abilities, talentBase: defaultTalents(abilities), firstTraining: 'stealth' });
   s.notes = 'Owes the abbot';
   s.knowledge = [{ session: 3, module: 'isle-of-mists', place: 'crom-cave-g', how: 'scouted alone' }];
   return s;
