@@ -1,0 +1,22 @@
+<!-- E9 character record sheet, page 2, on Heph's art (page-2.svg). The art's magic item slots map to the
+     Companion's worn slots: Right Hand = right ring, Left Hand = left ring, Body = belt, Head = crown,
+     Neck = amulet, Feet = boots. Whatever doesn't fit carries on to page 3. -->
+<div class="form">
+  <div class="lines x-slots">
+    <div class="row"><hexmarch-value key="d.worn.ringR"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="d.worn.ringL"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="d.worn.belt"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="d.worn.crown"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="d.worn.amulet"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="d.worn.boots"></hexmarch-value></div>
+  </div>
+  <div class="lines x-hirelings">
+    <hexmarch-each list="d.followers" as="f" max="6"><div class="row"><b><hexmarch-value key="f.name"></hexmarch-value></b>, <hexmarch-value key="f.kind"></hexmarch-value>, HP <hexmarch-value key="f.hpMax"></hexmarch-value><hexmarch-if key="f.attitude">, <hexmarch-value key="f.attitude"></hexmarch-value></hexmarch-if><hexmarch-if key="f.notes"><span class="note">. <hexmarch-value key="f.notes"></hexmarch-value></span></hexmarch-if></div></hexmarch-each>
+  </div>
+  <div class="lines x-book">
+    <hexmarch-each list="d.book" as="b" max="17"><div class="row"><span class="tag"><hexmarch-value key="b.circle"></hexmarch-value></span> <hexmarch-value key="b.magic"></hexmarch-value></div></hexmarch-each>
+  </div>
+  <div class="lines x-pack">
+    <hexmarch-each list="d.items" as="i" max="17"><div class="row"><hexmarch-value key="i.label"></hexmarch-value></div></hexmarch-each>
+  </div>
+</div>

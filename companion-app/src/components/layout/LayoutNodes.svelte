@@ -33,6 +33,7 @@
   function items(n: Extract<LNode, { t: 'each' }>): unknown[] {
     const v = lookup(scope, n.list);
     let list = Array.isArray(v) ? v : [];
+    if (n.from !== undefined) list = list.slice(n.from);
     if (n.max !== undefined) list = list.slice(0, n.max);
     if (n.min !== undefined && list.length < n.min) list = [...list, ...Array.from({ length: n.min - list.length }, () => ({ blank: true }))];
     return list;
@@ -61,7 +62,8 @@
   {:else if n.t === 'each'}
     {#each items(n) as item, i (i)}<Self nodes={n.children} scope={within(n.as, item)} {frame} />{/each}
   {:else if n.t === 'if'}
-    {#if truthy(lookup(scope, n.key)) !== n.not}<Self nodes={n.children} {scope} {frame} />{/if}
+    {@const v = lookup(scope, n.key)}
+    {#if (n.over !== undefined ? Array.isArray(v) && v.length > n.over : truthy(v)) !== n.not}<Self nodes={n.children} {scope} {frame} />{/if}
   {:else if n.t === 'portrait'}
     {@render frame.portrait?.(classes(n))}
   {:else if n.t === 'ref'}

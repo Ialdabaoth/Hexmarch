@@ -1,0 +1,16 @@
+<!-- E9 full sheet, page 3: only what didn't fit on the form's lines. Prints only when something overflows. -->
+<hexmarch-if key="d.items" over="17">
+  <section class="pg sec"><h2 class="h2">Backpack <small>(continued)</small></h2>
+    <ul class="list items"><hexmarch-each list="d.items" as="i" from="17"><li><hexmarch-value key="i.label"></hexmarch-value></li></hexmarch-each></ul>
+  </section>
+</hexmarch-if>
+<hexmarch-if key="d.book" over="17">
+  <section class="pg sec"><h2 class="h2">Spellbook <small>(continued)</small></h2>
+    <ul class="list"><hexmarch-each list="d.book" as="b" from="17"><li><hexmarch-value key="b.circle"></hexmarch-value> <hexmarch-value key="b.magic"></hexmarch-value></li></hexmarch-each></ul>
+  </section>
+</hexmarch-if>
+<hexmarch-if key="d.followers" over="6">
+  <section class="pg sec"><h2 class="h2">Hirelings <small>(continued)</small></h2>
+    <ul class="list"><hexmarch-each list="d.followers" as="f" from="6"><li><b><hexmarch-value key="f.name"></hexmarch-value></b>, <hexmarch-value key="f.kind"></hexmarch-value>, HP <hexmarch-value key="f.hpMax"></hexmarch-value><hexmarch-if key="f.attitude">, <hexmarch-value key="f.attitude"></hexmarch-value></hexmarch-if><hexmarch-if key="f.notes">. <hexmarch-value key="f.notes"></hexmarch-value></hexmarch-if></li></hexmarch-each></ul>
+  </section>
+</hexmarch-if>

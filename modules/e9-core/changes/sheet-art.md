@@ -1,0 +1,1 @@
+The full page sheet now prints on Heph's two-page E9 character sheet art: name, origin, class and level, attacks, armor, hit points, ability scores and saves, skills, arms, prepared magic, magic item slots, hirelings, spellbook and backpack each fill their own boxes, and a third page continues any list that runs past its box.

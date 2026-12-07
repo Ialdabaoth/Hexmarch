@@ -42,6 +42,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const d = {
     name: v.c.name,
     title: v.title,
+    origin: rules.getOrigin(v.c.origin).name,
+    level: v.c.level,
     brand: rules.id === 'mm' ? 'Materia Mundi' : rules.name,
     rulesName: rules.name,
     appName: `${__SUITE_NAME__} Companion`,
@@ -61,6 +63,9 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     damage: g.damage,
     // What a damage roll on the card rolls: the main hand's weapon.
     mainDamage: 'main',
+    // The same, by id, for a form that puts each ability or talent in its own place (d.ab.con.save, d.tal.lore.threshold).
+    ab: Object.fromEntries(v.abilities.map((a) => [a.id, { name: a.name, score: a.score, save: a.save, threshold: a.threshold }])),
+    tal: Object.fromEntries(v.talents.map((t) => [t.id, { name: t.name, threshold: t.threshold, expert: !!t.expert }])),
     abilities: v.abilities.map((a) => ({ id: a.id, name: a.name, short: a.short, score: a.score, save: a.save, threshold: a.threshold })),
     talents: v.talents.map((t) => ({ id: t.id, name: t.name, label: t.name + (t.expert ? '*' : ''), threshold: t.threshold, use: t.use, ability: t.ability })),
     talentColumns: v.abilities
@@ -85,6 +90,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     prepMore: prepLines.length > prepShown ? `+${prepLines.length - prepShown} more` : '',
     cardItems: inv.items.slice(0, 5).map((i) => ({ label: itemLabel(i) })),
     cardItemsMore: inv.items.length > 5 ? `+${inv.items.length - 5} more` : '',
+    // What each worn slot holds, by slot id (d.worn.ringR).
+    worn: Object.fromEntries(WORN_SLOTS.map((s) => [s.id, inv.items.find((i) => i.id === inv.equipped?.[s.id])?.name ?? ''])),
     equipped: WORN_SLOTS.map((s) => ({ id: s.id, label: s.label, name: inv.items.find((i) => i.id === inv.equipped?.[s.id])?.name ?? '' })),
     weapons: inv.weapons.map((w) => ({
       label: w.name + (held(w) ? ` (${held(w)})` : ''),
