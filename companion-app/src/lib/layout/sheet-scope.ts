@@ -54,7 +54,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     defense: g.defense || '—',
     wornName: g.worn?.name ?? '',
     attacks: v.attacks,
-    carry: { load: v.carry.load, capacity: v.carry.capacity, threshold: v.carry.threshold, encumbered: v.carry.encumbered },
+    // E9 run speed (Heph 2026-12-07): 20, or 10 while encumbered.
+    carry: { load: v.carry.load, capacity: v.carry.capacity, threshold: v.carry.threshold, encumbered: v.carry.encumbered, run: v.carry.encumbered ? 10 : 20 },
     mainName: g.main?.name ?? (v.live ? 'Empty' : ''),
     mainHeavy: g.main?.size === 'heavy',
     bothHands: g.bothHands,
