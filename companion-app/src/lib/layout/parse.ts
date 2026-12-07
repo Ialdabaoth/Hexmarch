@@ -20,8 +20,10 @@ export type LNode =
   | ({ t: 'value'; key: string; format?: 'signed'; fallback?: string } & Common)
   | ({ t: 'roll'; check: Check; key: string; label?: string; min?: number; children: LNode[] } & Common)
   | ({ t: 'action'; do: Action; key?: string; off?: string; children: LNode[] } & Common)
-  | ({ t: 'each'; list: string; as: string; max?: number; min?: number; more?: string; children: LNode[] } & Common)
-  | ({ t: 'if'; key: string; not: boolean; children: LNode[] } & Common)
+  // from: start at that entry (0-based), so a later page can carry on where a fixed form ran out of lines.
+  | ({ t: 'each'; list: string; as: string; from?: number; max?: number; min?: number; more?: string; children: LNode[] } & Common)
+  // over: true when the list has more than that many entries (a fixed form overflowing).
+  | ({ t: 'if'; key: string; not: boolean; over?: number; children: LNode[] } & Common)
   | ({ t: 'portrait' } & Common)
   | ({ t: 'ref'; ref: string; children: LNode[] } & Common);
 
@@ -140,14 +142,15 @@ function node(tag: Tag, children: LNode[]): LNode {
       const more = tag.attrs.more;
       return {
         t: 'each', list: key(tag, 'list'), as, children,
+        ...(count(tag, 'from') !== undefined ? { from: count(tag, 'from') } : {}),
         ...(count(tag, 'max') !== undefined ? { max: count(tag, 'max') } : {}),
         ...(count(tag, 'min') !== undefined ? { min: count(tag, 'min') } : {}),
         ...(more !== undefined ? { more } : {}),
-        ...common(tag, ['list', 'as', 'max', 'min', 'more'])
+        ...common(tag, ['list', 'as', 'from', 'max', 'min', 'more'])
       };
     }
     case 'hexmarch-if':
-      return { t: 'if', key: key(tag, 'key'), not: 'not' in tag.attrs, children, ...common(tag, ['key', 'not']) };
+      return { t: 'if', key: key(tag, 'key'), not: 'not' in tag.attrs, ...(count(tag, 'over') !== undefined ? { over: count(tag, 'over') } : {}), children, ...common(tag, ['key', 'not', 'over']) };
     case 'hexmarch-portrait':
       return { t: 'portrait', ...common(tag, []) };
     case 'hexmarch-page-ref': {

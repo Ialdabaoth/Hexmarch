@@ -103,6 +103,26 @@ describe('the E9 layout', () => {
     }
   });
 
+  it('prints its pages on the art, which holds no scripts, links or embedded files', () => {
+    const e9 = LAYOUTS['e9-core'];
+    expect(Object.keys(e9.art).sort()).toEqual(['page-1', 'page-2']);
+    const files = import.meta.glob<string>('../../../../modules/*/layout/*.svg', { eager: true, query: '?raw', import: 'default' });
+    expect(Object.keys(files).length).toBeGreaterThan(0);
+    for (const [name, svg] of Object.entries(files)) {
+      expect(svg, name).not.toMatch(/<script|<foreignObject|<image|\bon[a-z]+\s*=|href\s*=\s*["'](?!#)/i);
+      expect(svg, `${name}: text should be converted to curves`).not.toMatch(/<text/);
+    }
+  });
+
+  it('carries a full form onto the next page', () => {
+    const many = createSheet({ name: 'Pack', origin: 'human', classId: 'scout', abilities, talentBase: defaultTalents(abilities) });
+    many.inventory.items.push(...Array.from({ length: 20 }, (_, i) => ({ id: `x${i}`, name: `Thing ${i}`, qty: 1 })));
+    const scope = sheetScope(sheetView(many), { live: false, edit: false });
+    const nodes = parseLayout('<hexmarch-if key="d.items" over="17"><hexmarch-each list="d.items" as="i" from="17"><b><hexmarch-value key="i.label"></hexmarch-value></b></hexmarch-each></hexmarch-if>');
+    expect(nodes[0]).toMatchObject({ t: 'if', over: 17, children: [{ t: 'each', from: 17 }] });
+    expect((scope.d as { items: unknown[] }).items.length).toBeGreaterThan(17);
+  });
+
   it('reports a broken layout instead of failing', () => {
     const l = buildLayout('x', { 'card-front.html': '<script></script>', 'cover.html': '' }, '.a { background: url(x) }');
     expect(l.problems).toHaveLength(3);

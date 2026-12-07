@@ -1,0 +1,1 @@
+Full page print: when a rules module ships page art, the printed sheet is that art with your character's values written into its boxes, one letter page per art page, and an extra page carries whatever overflows (a long backpack, spellbook or hireling list).

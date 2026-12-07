@@ -3,15 +3,18 @@
   import { sheetView } from '../lib/render';
   import Postcard from './Postcard.svelte';
   import PageSheet from './PageSheet.svelte';
+  import { layoutFor } from '../lib/layout/layouts';
 
   let { id, mode }: { id: string; mode: RenderMode } = $props();
 
   let data = $derived(app.sheets.find((s) => s.id === id));
   let view = $derived(data ? sheetView(data) : undefined);
 
-  // The PDF's page size follows the mode: a 5×3 in card, or US letter.
+  // The PDF's page size follows the mode: a 5×3 in card, or US letter. A page drawn as art carries its
+  // own margins, so it prints edge to edge.
+  let artPages = $derived(!!view && !!layoutFor(view.c.rules.id)?.art['page-1']);
   let pageCss = $derived(
-    mode === 'postcard' ? '@page { size: 5in 3in; margin: 0; }' : '@page { size: letter; margin: 0.5in; }'
+    mode === 'postcard' ? '@page { size: 5in 3in; margin: 0; }' : `@page { size: letter; margin: ${artPages ? 0 : '0.5in'}; }`
   );
 
   function setMode(m: RenderMode) {
