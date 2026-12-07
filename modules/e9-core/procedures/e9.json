@@ -5,7 +5,7 @@
   "e9mm",
   "mm"
  ],
- "_comment": "E9's generic procedures (EVENTS_FORMAT.md section 7). sight-range answers by the hex's view grade, move times a hex by the party's speed; terrain traits (ATLAS_FORMAT.md) replace travel multipliers. mm uses this file until mm-core has its own. The rolls along the way (footing, lost, forced-march) and their clock triggers belong to the E9 thread.",
+ "_comment": "E9's generic procedures (EVENTS_FORMAT.md section 7): sight-range by the hex's view grade, move by the party's speed, and the travel actions of the E9 System Reference Handbook, Second Edition, pp. 12-15 (navigate, pathfind, sneak, forced march, the third watch, bogged down). mm uses this file until mm-core has its own.",
  "procedures": {
   "sight-range": {
    "params": [
@@ -40,6 +40,9 @@
    "steps": [
     {
      "walk": "move",
+     "then": [
+      "sneak"
+     ],
      "stop": "queued"
     }
    ]
@@ -62,11 +65,51 @@
     "speed",
     "modes"
    ],
-   "about": "Time for one hex: distance over the party's speed (slowest member's slowest mode, with the hex's traverse grade already applied by the Atlas from rules.json movement). Roll-free, so the Atlas can dry-run it for estimates; the rolls (orient, traverse, hide) run as their own procedures.",
+   "about": "Time for one hex: distance over the party's speed (the slowest member's slowest action, with the traverse grade applied by the Atlas from rules.json movement: a league of difficult (hard) ground counts as two). On difficult ground anyone on Pathfind rolls Survival against the traverse grade; if anyone passes, the party crosses it at normal speed (p. 13). Nobody on Pathfind means no roll, so the Atlas's dry runs (estimates, previews) assume the slow way.",
    "steps": [
     {
-     "effect": "clock",
-     "hours": "{mi} / ({mph} * {speed})"
+     "call": "difficult",
+     "with": {
+      "traverse": "{traverse}"
+     },
+     "as": "dg"
+    },
+    {
+     "branch": "dg",
+     "pass": [
+      {
+       "each": "pathfind",
+       "roll": "survival",
+       "vs": "{traverse}",
+       "combine": "any",
+       "as": "pf",
+       "label": "Pathfind: Survival vs traverse"
+      },
+      {
+       "branch": "pf",
+       "pass": [
+        {
+         "text": "Pathfind: an easier way through ({pf.passed})."
+        },
+        {
+         "effect": "clock",
+         "hours": "{mi} / ({mph} * {speed} * 2)"
+        }
+       ],
+       "fail": [
+        {
+         "effect": "clock",
+         "hours": "{mi} / ({mph} * {speed})"
+        }
+       ]
+      }
+     ],
+     "fail": [
+      {
+       "effect": "clock",
+       "hours": "{mi} / ({mph} * {speed})"
+      }
+     ]
     },
     {
      "effect": "move",
@@ -346,42 +389,256 @@
     }
    ]
   },
-  "footing": {
+  "difficult": {
    "params": [
-    "traverse",
-    "to"
+    "traverse"
    ],
-   "about": "Rolls along the way (movement.md), each shift after Navigate: everyone rolls Agility at the hex's traverse grade, one step easier on a found path and with Help on Climb/Swim/Maneuver (never past easy). Each member who fails chooses: stuck (lose an hour; the party waits or splits) or injured (1d6, keep pace).",
+   "about": "Is this difficult terrain (p. 12)? Under E9 that is ground graded hard for traverse (Heph 2026-12-07).",
    "steps": [
     {
-     "each": "*",
-     "roll": "agility",
-     "vs": "{traverse}",
-     "ease": "maneuver",
-     "easier": "flags.path",
-     "combine": "each",
-     "as": "r",
-     "label": "Footing: Agility vs traverse"
+     "result": {
+      "by": "traverse",
+      "of": {
+       "hard": {
+        "pass": true
+       }
+      },
+      "else": {
+       "pass": false
+      }
+     }
+    }
+   ]
+  },
+  "e9-save": {
+   "params": [
+    "vs",
+    "who"
+   ],
+   "about": "An E9 saving throw at a difficulty grade (p. 7): automatic passes, easy rolls 2d20 and keeps the better, normal rolls 1d20, hard rolls 2d20 and keeps the worse, impossible fails. The threshold is 14+ (ability +0, level 1) until the Atlas reads characters' saves (Heph 2026-12-07).",
+   "steps": [
+    {
+     "call": "e9-grade",
+     "with": {
+      "vs": "{vs}"
+     },
+     "as": "g"
     },
     {
-     "effect": "choose",
-     "for": "r.failed",
-     "options": [
+     "branch": "g",
+     "ranges": [
       {
-       "label": "Stuck (lose an hour)",
-       "effects": [
+       "roll": [
+        1,
+        1
+       ],
+       "steps": [
         {
-         "effect": "clock",
-         "hours": 1
+         "result": {
+          "pass": true
+         }
         }
        ]
       },
       {
-       "label": "Injured (1d6)",
-       "effects": [
+       "roll": [
+        2,
+        2
+       ],
+       "steps": [
         {
-         "effect": "damage",
-         "amount": "1d6"
+         "roll": "1d20",
+         "as": "a"
+        },
+        {
+         "branch": "a",
+         "ranges": [
+          {
+           "roll": [
+            14,
+            20
+           ],
+           "steps": [
+            {
+             "result": {
+              "pass": true
+             }
+            }
+           ]
+          },
+          {
+           "roll": [
+            1,
+            13
+           ],
+           "steps": [
+            {
+             "roll": "1d20",
+             "as": "b"
+            },
+            {
+             "branch": "b",
+             "ranges": [
+              {
+               "roll": [
+                14,
+                20
+               ],
+               "steps": [
+                {
+                 "result": {
+                  "pass": true
+                 }
+                }
+               ]
+              },
+              {
+               "roll": [
+                1,
+                13
+               ],
+               "steps": [
+                {
+                 "result": {
+                  "pass": false
+                 }
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "roll": [
+        3,
+        3
+       ],
+       "steps": [
+        {
+         "roll": "1d20",
+         "as": "a"
+        },
+        {
+         "branch": "a",
+         "ranges": [
+          {
+           "roll": [
+            14,
+            20
+           ],
+           "steps": [
+            {
+             "result": {
+              "pass": true
+             }
+            }
+           ]
+          },
+          {
+           "roll": [
+            1,
+            13
+           ],
+           "steps": [
+            {
+             "result": {
+              "pass": false
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "roll": [
+        4,
+        4
+       ],
+       "steps": [
+        {
+         "roll": "1d20",
+         "as": "a"
+        },
+        {
+         "branch": "a",
+         "ranges": [
+          {
+           "roll": [
+            14,
+            20
+           ],
+           "steps": [
+            {
+             "roll": "1d20",
+             "as": "b"
+            },
+            {
+             "branch": "b",
+             "ranges": [
+              {
+               "roll": [
+                14,
+                20
+               ],
+               "steps": [
+                {
+                 "result": {
+                  "pass": true
+                 }
+                }
+               ]
+              },
+              {
+               "roll": [
+                1,
+                13
+               ],
+               "steps": [
+                {
+                 "result": {
+                  "pass": false
+                 }
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "roll": [
+            1,
+            13
+           ],
+           "steps": [
+            {
+             "result": {
+              "pass": false
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "roll": [
+        5,
+        5
+       ],
+       "steps": [
+        {
+         "result": {
+          "pass": false
+         }
         }
        ]
       }
@@ -394,7 +651,7 @@
     "orient",
     "to"
    ],
-   "about": "Rolls along the way (movement.md), first each shift: everyone on Navigate rolls Survival at the hex's orient grade, in secret. If anyone passes, any drift ends. If nobody passes, the party is lost and drifts off course, still walking.",
+   "about": "Navigate (p. 13), at the start of each watch: the referee rolls Survival in secret for everyone navigating, against the hex's orient grade. If anyone passes, the party is on its way (and navigators who split disagree about the way). If nobody passes, the party is lost: its next league goes to a d6-chosen neighbour, then it carries on from there without knowing (Heph 2026-12-07).",
    "steps": [
     {
      "each": "navigate",
@@ -409,100 +666,231 @@
      "branch": "r",
      "pass": [
       {
-       "text": "On course."
-      },
-      {
        "effect": "drift",
        "dir": 0
+      },
+      {
+       "branch": "r.failed",
+       "pass": [
+        {
+         "text": "The navigators disagree about the way: {r.failed} would go another way."
+        }
+       ]
       }
      ],
      "fail": [
       {
-       "text": "Lost: the party drifts off course ({orient})."
+       "text": "Lost: the party strays into a neighbouring league ({orient})."
       },
       {
        "effect": "drift",
        "dir": "1d6"
+      },
+      {
+       "effect": "flag",
+       "name": "lost",
+       "value": true,
+       "until": "watch"
       }
      ]
     }
    ]
   },
-  "march-grade": {
-   "params": [
-    "road"
-   ],
-   "about": "The Forced March roll's grade by road class (rules.json movement.roads): Roman and local roads easy, trails and open ground normal.",
+  "straighten": {
+   "about": "A lost party strays for one league (about an hour) and then carries on from wherever it is (Heph 2026-12-07).",
    "steps": [
     {
-     "result": {
-      "by": "road",
-      "of": {
-       "roman": "easy",
-       "local": "easy",
-       "trail": "normal"
+     "branch": "flags.lost",
+     "pass": [
+      {
+       "effect": "drift",
+       "dir": 0
       },
-      "else": "normal"
-     }
+      {
+       "effect": "flag",
+       "name": "lost",
+       "value": false
+      }
+     ]
+    }
+   ]
+  },
+  "sneak": {
+   "params": [
+    "hide",
+    "to"
+   ],
+   "about": "Sneak (p. 13), each league: everyone sneaking rolls Stealth against the hex's hide grade. If all of them pass, the party surprises any encounter it stumbles into there.",
+   "steps": [
+    {
+     "each": "sneak",
+     "roll": "stealth",
+     "vs": "{hide}",
+     "combine": "all",
+     "as": "r",
+     "label": "Sneak: Stealth vs hide"
+    },
+    {
+     "branch": "r.n",
+     "pass": [
+      {
+       "branch": "r",
+       "pass": [
+        {
+         "effect": "flag",
+         "name": "unseen",
+         "value": true,
+         "until": "hour"
+        }
+       ],
+       "fail": [
+        {
+         "text": "{r.failed} gave the party away."
+        },
+        {
+         "effect": "flag",
+         "name": "unseen",
+         "value": false
+        }
+       ]
+      }
+     ]
     }
    ]
   },
   "forced-march": {
-   "params": [
-    "road",
-    "to"
-   ],
-   "about": "Rolls along the way (movement.md): each hour of Forced March, every marcher rolls Agility at the road's grade; each one who fails takes 1d6 damage. One step easier on a found path.",
+   "about": "Forced March (p. 13), each watch: everyone on Forced March saves vs Death, one step harder after the first watch of forced march in a day; each who fails takes damage equal to their level (1 until the Atlas reads levels).",
    "steps": [
     {
-     "call": "march-grade",
-     "with": {
-      "road": "{road}"
-     },
-     "as": "g"
+     "branch": "flags.marched",
+     "pass": [
+      {
+       "call": "march-save",
+       "with": {
+        "vs": "hard"
+       }
+      }
+     ],
+     "fail": [
+      {
+       "call": "march-save",
+       "with": {
+        "vs": "normal"
+       }
+      }
+     ]
     },
     {
+     "effect": "flag",
+     "name": "marched",
+     "value": true,
+     "until": "day"
+    }
+   ]
+  },
+  "march-save": {
+   "params": [
+    "vs"
+   ],
+   "steps": [
+    {
      "each": "forced-march",
-     "roll": "agility",
-     "vs": "{g}",
+     "roll": "death",
+     "vs": "{vs}",
      "combine": "each",
      "as": "r",
-     "label": "Forced March: Agility vs road",
-     "easier": "flags.path"
+     "label": "Forced March: save vs Death"
     },
     {
      "effect": "damage",
      "for": "r.failed",
-     "amount": "1d6"
+     "amount": "1"
     }
    ]
   },
-  "pathfind": {
-   "params": [
-    "traverse",
-    "to"
-   ],
-   "about": "Rolls along the way (movement.md), each shift after Navigate: everyone on Pathfinding rolls Survival at the hex's traverse grade. If anyone passes, the party has found a path until the next shift: every Agility and Stealth roll along the way is one step easier (never past easy).",
+  "day-watches": {
+   "about": "Counts the watches walked in a day (p. 12): a party may march two watches safely; a third costs everyone a save vs Death or damage equal to half their level (round up; 1 until the Atlas reads levels).",
    "steps": [
     {
-     "each": "pathfind",
-     "roll": "survival",
-     "vs": "{traverse}",
-     "combine": "any",
+     "branch": "flags.walked2",
+     "pass": [
+      {
+       "call": "third-watch"
+      }
+     ],
+     "fail": [
+      {
+       "branch": "flags.walked1",
+       "pass": [
+        {
+         "effect": "flag",
+         "name": "walked2",
+         "value": true,
+         "until": "day"
+        }
+       ],
+       "fail": [
+        {
+         "effect": "flag",
+         "name": "walked1",
+         "value": true,
+         "until": "day"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "third-watch": {
+   "about": "A third watch of travel in a day (p. 12): everyone saves vs Death or takes damage equal to half their level (round up). The party then needs a day of rest.",
+   "steps": [
+    {
+     "each": "*",
+     "roll": "death",
+     "vs": "normal",
+     "combine": "each",
      "as": "r",
-     "label": "Pathfinding: Survival vs traverse"
+     "label": "Third watch: save vs Death"
+    },
+    {
+     "effect": "damage",
+     "for": "r.failed",
+     "amount": "1"
+    },
+    {
+     "text": "A third watch today: the party needs a day of rest before it goes on."
+    }
+   ]
+  },
+  "bogged-down": {
+   "params": [
+    "traverse"
+   ],
+   "about": "Bogged down (p. 12), the referee's call (difficult ground, heavy burdens, bad weather): everyone rolls Agility or Survival, and all must pass to go on; otherwise the party loses an hour and tries again (Heph 2026-12-07).",
+   "steps": [
+    {
+     "each": "*",
+     "roll": "agility",
+     "vs": "{traverse}",
+     "combine": "all",
+     "as": "r",
+     "label": "Bogged down: Agility or Survival"
     },
     {
      "branch": "r",
      "pass": [
       {
-       "text": "A path found."
+       "text": "The party works free and goes on."
+      }
+     ],
+     "fail": [
+      {
+       "text": "Still bogged down: {r.failed} could not get through. An hour lost; try again."
       },
       {
-       "effect": "flag",
-       "name": "path",
-       "value": true,
-       "until": "shift"
+       "effect": "clock",
+       "hours": 1
       }
      ]
     }
@@ -511,12 +899,26 @@
  },
  "triggers": [
   {
-   "id": "lost-shift",
-   "name": "Navigate (each shift)",
+   "id": "straighten-hour",
+   "name": "Lost: back to the way",
    "on": "clock",
    "every": {
     "n": 1,
-    "unit": "shift"
+    "unit": "hour"
+   },
+   "while": "walking",
+   "auto": true,
+   "run": {
+    "call": "straighten"
+   }
+  },
+  {
+   "id": "navigate-watch",
+   "name": "Navigate (each watch)",
+   "on": "clock",
+   "every": {
+    "n": 1,
+    "unit": "watch"
    },
    "while": "walking",
    "auto": true,
@@ -525,40 +927,12 @@
    }
   },
   {
-   "id": "pathfind-shift",
-   "name": "Pathfinding (each shift)",
+   "id": "forced-march-watch",
+   "name": "Forced March (each watch)",
    "on": "clock",
    "every": {
     "n": 1,
-    "unit": "shift"
-   },
-   "while": "walking",
-   "auto": true,
-   "run": {
-    "call": "pathfind"
-   }
-  },
-  {
-   "id": "footing-shift",
-   "name": "Footing (each shift)",
-   "on": "clock",
-   "every": {
-    "n": 1,
-    "unit": "shift"
-   },
-   "while": "walking",
-   "auto": true,
-   "run": {
-    "call": "footing"
-   }
-  },
-  {
-   "id": "forced-march-hour",
-   "name": "Forced March hour",
-   "on": "clock",
-   "every": {
-    "n": 1,
-    "unit": "hour"
+    "unit": "watch"
    },
    "while": "walking",
    "if": {
@@ -568,12 +942,35 @@
    "run": {
     "call": "forced-march"
    }
+  },
+  {
+   "id": "day-watches",
+   "name": "Watches walked today",
+   "on": "clock",
+   "every": {
+    "n": 1,
+    "unit": "watch"
+   },
+   "while": "walking",
+   "auto": true,
+   "run": {
+    "call": "day-watches"
+   }
+  },
+  {
+   "id": "bogged-down",
+   "label": "Bogged down",
+   "on": "manual",
+   "run": {
+    "call": "bogged-down"
+   }
   }
  ],
  "aliases": {
   "survival": "e9-check",
   "agility": "e9-check",
   "stealth": "e9-check",
-  "alertness": "e9-check"
+  "alertness": "e9-check",
+  "death": "e9-save"
  }
 }

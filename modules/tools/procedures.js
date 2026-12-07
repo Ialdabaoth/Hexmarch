@@ -141,7 +141,7 @@
         let pick;
         if (Array.isArray(s.ranges)) { const n = r && typeof r.total === 'number' ? r.total : NaN; pick = (s.ranges.find(x => Array.isArray(x.roll) && n >= x.roll[0] && n <= (x.roll[1] ?? x.roll[0])) || {}).steps; }
         else if (r && typeof r.pass === 'boolean') pick = r.pass ? s.pass : s.fail;
-        else if (!isObj(r) && (r !== undefined || String(s.branch).includes('.'))) pick = r ? s.pass : s.fail;  // a flag or other plain value: set or not ("flags.on-course")
+        else if (!isObj(r) && (r !== undefined || String(s.branch).includes('.'))) pick = (Array.isArray(r) ? r.length : r) ? s.pass : s.fail;  // a flag or other plain value: set or not ("flags.on-course"); a list (r.failed): any names in it
         else { entry.warnings.push(`can't tell how "${s.branch}" went; neither branch ran`); continue; }
         result = steps(lib, pick || [], vars, ctx, entry, depth) ?? result; continue;
       }

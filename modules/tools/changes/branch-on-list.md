@@ -1,0 +1,1 @@
+- Procedures: a branch on a list (such as `r.failed`) takes the pass branch only when the list has names in it.
