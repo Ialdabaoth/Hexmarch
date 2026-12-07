@@ -1,1 +1,2 @@
 Second edition rules: Science is now Craft, the Constitution save Doom is now Death, and talents are called skills everywhere in the app. Carrying capacity and dash speed come from the ruleset (the full sheet's Run Speed box shows the dash speed).
+Starting kits can name armor as the rules' equipment does ("Leather", "Chainmail", "Plate armor"), and the character starts wearing it instead of carrying it.
