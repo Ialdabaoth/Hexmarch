@@ -170,7 +170,7 @@ A dweomer's `effects` is a list; each effect has exactly one of these keys:
 | `text` | `{ "text": "..." }` | anything else worth showing |
 
 - **Targets**: `defense`, `damage`, `hp`, `range`, `save` (all saves),
-  `save:doom` (one save by name), `ability:str`, `talent:stealth`.
+  `save:death` (one save by name), `ability:str`, `talent:stealth`.
 - **Amounts**: a number, `"rarity"` (the rarity bonus: common 0, uncommon 1, rare 2,
   legendary 3, the 1st edition table) or `"level"` (common 1 to legendary 4).
   `times` multiplies it (Windbow range: `"level"` × 10).

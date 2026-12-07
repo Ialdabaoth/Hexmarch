@@ -1,0 +1,8 @@
+- **Second edition.** e9-core now follows the E9 System Reference Handbook, Second Edition (2027). Page numbers are the 2E handbook's.
+  - Skills replace talents, and Craft replaces Science: the wizard trains Lore and Craft, and the sheet's Craft box reads `craft`. The Death save replaces Doom; that is a Companion engine change.
+  - New `mechanics`: `dash` (20 paces, 10 encumbered), `move` (5 paces, 3 slowed) and `encumbrance` (capacity 6 + Str, encumbered past half).
+  - The Fighter has Toughness, Martial Training and Improved Critical Hits. Fighter feats leave e9-core: in 2E they are an optional rule in the Materia Mundi Compendium.
+  - The Expert has Skill Training and Sneak Attack. Climb Sheer Surface and Pick Lock are gone in 2E.
+  - The wizard and priest come from the 2E Materia Mundi Compendium (p. 15; each has a `book`), because the handbook names them but doesn't print them.
+  - Human is the only origin. Dwarves, elves, gnomes and beastfolk come with Materia Mundi (mm-core), since their 2E classes need druid or dweomersmith.
+  - Recommended gear follows 2E (plate armor for fighters, leather for experts, chainmail for priests).

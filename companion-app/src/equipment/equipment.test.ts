@@ -93,6 +93,6 @@ describe('mm magic', () => {
 describe('E9 magic', () => {
   it('uses the Compendium spells until E9 has its own list', () => {
     expect(rulesFor('e9').equipment.findMagic('Fireball', 'arcane')?.ref).toBe('mm:fireball');
-    expect(rulesFor('e9').gear.weapons.find((w) => w.type === 'Dagger')?.properties).toContain('Thrown 3/6/9');
+    expect(rulesFor('e9').gear.weapons.find((w) => w.type === 'Dagger')?.properties).toContain('Thrown 2/4/6');
   });
 });

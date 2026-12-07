@@ -248,8 +248,12 @@ export function parseKit(rules: Ruleset, kit: string) {
     const count = m ? counts[m[1].toLowerCase()] : 1;
     const name = m ? m[2] : raw;
     const armorType = name.match(/^(light|medium|heavy) armou?r$/i)?.[1].toLowerCase() as ArmorType | undefined;
+    // Armor can also be named as the equipment file names it ("Leather", "Plate armor").
+    const armorEntry = armorType ? undefined : (rules.equipment.findItem(name, ['armor']) ?? rules.equipment.findItem(name.replace(/\s+armou?r$/i, ''), ['armor']));
     if (armorType) {
       armor.push(newArmor(rules, armorType));
+    } else if (armorEntry?.armorType && !armorEntry.barding) {
+      armor.push(newArmor(rules, armorEntry.armorType, armorEntry.name));
     } else if (rules.weaponKind(name)) {
       for (let i = 0; i < count; i++) weapons.push(newWeapon(rules, name));
     } else {

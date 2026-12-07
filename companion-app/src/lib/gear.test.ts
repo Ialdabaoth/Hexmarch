@@ -66,7 +66,16 @@ describe('gear', () => {
     expect(gearLoad(kit.armor, kit.weapons)).toBe(2 + 2 + 1);
     const s = createSheet({ name: 'W', origin: 'human', classId: 'warrior', abilities: a, talentBase: defaultTalents(a) });
     const carry = carrying(new Character(s, freshState()));
-    expect(carry).toMatchObject({ capacity: 8, threshold: 4, load: 4, encumbered: false });
+    expect(carry).toMatchObject({ capacity: 8, threshold: 4, load: 4, encumbered: false, dash: 20 });
+  });
+
+  it('reads armor named as the equipment file names it (E9 2E kits)', () => {
+    const e9 = rulesFor('e9');
+    for (const [kit, type, name] of [['Plate armor', 'heavy', 'Plate Armor'], ['Leather', 'light', 'Leather'], ['Chainmail', 'medium', 'Chainmail']]) {
+      const k = parseKit(e9, kit);
+      expect(k.armor.map((x) => [x.type, x.name]), kit).toEqual([[type, name]]);
+      expect(k.items, kit).toEqual([]);
+    }
   });
 
   it('prefers a melee weapon in the main hand', () => {

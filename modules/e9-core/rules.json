@@ -1,7 +1,7 @@
 {
   "id": "e9",
   "name": "E9",
-  "source": "E9 System Reference Handbook (revised, 2026), CC BY-SA 4.0. Page numbers are the handbook's printed page numbers.",
+  "source": "E9 System Reference Handbook, Second Edition (2027), CC BY-SA 4.0. Page numbers are the handbook's printed page numbers. Wizard and priest point to the Materia Mundi Compendium, Second Edition (their \"book\"): the handbook names them (p. 8) but does not print them.",
   "mechanics": {
     "attackProgression": "fighters",
     "throwMin": 5,
@@ -10,7 +10,10 @@
       { "from": 3, "threshold": 4 },
       { "from": 6, "threshold": 3 },
       { "from": 9, "threshold": 2 }
-    ]
+    ],
+    "dash": { "paces": 20, "encumbered": 10, "page": 26 },
+    "move": { "paces": 5, "slowed": 3, "page": 26 },
+    "encumbrance": { "capacity": "6+str", "encumberedAt": "half", "roundDown": true, "page": 32, "note": "Past half your capacity (round down) you are encumbered: dash 10, no evade. Past your capacity you are burdened: 3 paces a round, slow actions, no dash or evade." }
   },
   "time": { "round": 0.1, "turn": 10, "hour": 60, "shift": 240 },
   "movement": {
@@ -83,27 +86,12 @@
       "origin": {
         "name": "Origin",
         "die": "d6",
-        "page": 6,
+        "page": 2,
         "results": [
           {
             "min": 1,
-            "max": 3,
-            "origin": "human"
-          },
-          {
-            "min": 4,
-            "max": 4,
-            "origin": "elf"
-          },
-          {
-            "min": 5,
-            "max": 5,
-            "origin": "dwarf"
-          },
-          {
-            "min": 6,
             "max": 6,
-            "origin": "gnome"
+            "origin": "human"
           }
         ]
       }
@@ -121,61 +109,8 @@
         "expert",
         "wizard",
         "priest"
-      ]
-    },
-    {
-      "id": "elf",
-      "name": "Elf",
-      "height": "3d6+50",
-      "enhanced": [
-        "dex",
-        "wis"
       ],
-      "deficient": [
-        "con"
-      ],
-      "classes": [
-        "fighter",
-        "expert",
-        "wizard",
-        "priest"
-      ]
-    },
-    {
-      "id": "dwarf",
-      "name": "Dwarf",
-      "height": "2d6+40",
-      "enhanced": [
-        "con",
-        "str"
-      ],
-      "deficient": [
-        "dex"
-      ],
-      "classes": [
-        "fighter",
-        "expert",
-        "wizard",
-        "priest"
-      ]
-    },
-    {
-      "id": "gnome",
-      "name": "Gnome",
-      "height": "1d6+30",
-      "enhanced": [
-        "dex",
-        "cha"
-      ],
-      "deficient": [
-        "str"
-      ],
-      "classes": [
-        "fighter",
-        "expert",
-        "wizard",
-        "priest"
-      ]
+      "note": "The handbook lists no other origins; Materia Mundi (mm-core) adds dwarves, elves, gnomes and beastfolk."
     }
   ],
   "classes": [
@@ -183,46 +118,26 @@
       "id": "fighter",
       "name": "Fighter",
       "kind": "fighter",
-      "page": 12,
+      "page": 10,
       "prime": "str",
       "hitDieBonus": 2,
-      "gear": "Longsword, heavy armor, shield, dungeoneer's kit",
+      "gear": "Plate armor, shield, longsword, dungeoneer's kit",
       "improvedCritical": true,
-      "feats": [
-        "Battle-Trance",
-        "Cleave",
-        "Defender",
-        "Deflect Blows",
-        "Leadership",
-        "Mounted Combat",
-        "Talent Training: Agility",
-        "Talent Training: Stealth",
-        "Talent Training: Alertness",
-        "Talent Training: Survival",
-        "Talent Training: Bearing",
-        "Weapon Expertise: Blades",
-        "Weapon Expertise: Axes",
-        "Weapon Expertise: Bludgeons",
-        "Weapon Expertise: Flails",
-        "Weapon Expertise: Spears",
-        "Weapon Expertise: Bows",
-        "Weapon Expertise: Crossbows"
-      ],
       "features": [
         {
-          "name": "Fighter Training",
+          "name": "Toughness",
           "level": 1,
-          "summary": "Melee and ranged attack throws improve by 1 each level."
+          "summary": "+2 to your hit die, so +2 maximum hit points per level."
         },
         {
-          "name": "Critical Hits",
+          "name": "Martial Training",
+          "level": 1,
+          "summary": "Melee and ranged attack throws improve by 1 each level. Plate armor without penalty."
+        },
+        {
+          "name": "Improved Critical Hits",
           "level": 1,
           "summary": "With an attack threshold of 9+ or better, beating it by 10 or more is a critical hit."
-        },
-        {
-          "name": "Fighter Feats",
-          "level": 2,
-          "summary": "Choose a new fighter feat at levels 2, 4, 6 and 8 (p. 13)."
         }
       ]
     },
@@ -230,30 +145,20 @@
       "id": "expert",
       "name": "Expert",
       "kind": "expert",
-      "page": 14,
+      "page": 10,
       "prime": "dex",
       "hitDieBonus": 0,
-      "gear": "Light crossbow, two daggers, light armor, lockpicking tools, dungeoneer's kit",
+      "gear": "Leather, light crossbow, two daggers, lockpicking tools, dungeoneer's kit",
       "features": [
         {
-          "name": "Expertise",
+          "name": "Skill Training",
           "level": 1,
-          "summary": "Train a talent of your choice at every level, including level 1."
-        },
-        {
-          "name": "Climb Sheer Surface",
-          "level": 1,
-          "summary": "Sheer walls are a normal Agility check; normal climbs succeed automatically. Not encumbered, in medium or heavy armor, or with a shield."
-        },
-        {
-          "name": "Pick Lock / Disarm Mechanism",
-          "level": 1,
-          "summary": "Finesse check to pick a lock or disarm a mechanism you know about."
+          "summary": "Train a skill of your choice at level 1 and every level after."
         },
         {
           "name": "Sneak Attack",
           "level": 1,
-          "summary": "Stealth check against an unaware target at the attack's difficulty: on a success the attack hits as a critical."
+          "summary": "Stealth check before attacking an unaware creature: on a success the attack hits as a critical hit. If the target then fails its Death save, it makes no noise and you stay hidden."
         }
       ]
     },
@@ -261,35 +166,84 @@
       "id": "wizard",
       "name": "Wizard",
       "kind": "magic-user",
-      "page": 16,
+      "page": 15,
       "prime": "int",
       "hitDieBonus": 0,
-      "martial": "Light armor costs a first- and second-circle preparation; medium or heavy armor or a shield prevents casting",
-      "gear": "Spellbook, dagger, quarterstaff, robes, potion belt, dungeoneer's kit",
+      "martial": "Leather armor costs one preparation of each circle; chainmail, plate armor or a shield prevents casting prepared spells",
+      "gear": "Dagger, inkbrush, spellbook, potion belt, dungeoneer's kit",
       "trainingSchedule": {
         "2": "lore",
-        "4": "science",
+        "4": "craft",
         "6": "lore",
-        "8": "science"
+        "8": "craft"
       },
       "magic": {
         "system": "arcane",
         "book": "Spellbook",
         "prepared": "Prepared spell",
         "circleWord": "Circle",
-        "slots": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]],
-        "armor": { "light": [1, 1], "blockedBy": ["medium", "heavy", "shield"] }
+        "slots": [
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            2,
+            2,
+            1
+          ],
+          [
+            2,
+            2,
+            2
+          ],
+          [
+            0,
+            3,
+            2,
+            1
+          ],
+          [
+            0,
+            2,
+            2,
+            2
+          ],
+          [
+            0,
+            0,
+            3,
+            2,
+            1
+          ]
+        ],
+        "armor": {
+          "light": [
+            1,
+            1
+          ],
+          "blockedBy": [
+            "medium",
+            "heavy",
+            "shield"
+          ]
+        }
       },
       "features": [
         {
-          "name": "Arcane Spellcasting",
+          "name": "Spellbook",
           "level": 1,
-          "summary": "Start with two first-circle, one second-circle and one third-circle spell. Prepare spells at sunrise or sunset."
-        },
-        {
-          "name": "Preparing During Exploration",
-          "level": 1,
-          "summary": "Fill an empty preparation with Science checks equal to the spell's circle, one exploration turn each."
+          "summary": "Start with a spellbook of spells the referee picks; copy in spells from spellbooks and scrolls you find. Prepare spells at sunrise or sunset; each costs magic ink equal to its circle."
         },
         {
           "name": "Cantrips",
@@ -297,20 +251,26 @@
           "summary": "Each prepared spell gives an at-will cantrip."
         },
         {
-          "name": "Arcane Rituals",
+          "name": "Arcane Magic and Armor",
           "level": 1,
-          "summary": "Cast spells up to half your level (round up) as rituals, one turn and one Science check per circle."
+          "summary": "Leather armor: one fewer preparation of each circle. Chainmail, plate armor or a shield: no prepared spells."
+        },
+        {
+          "name": "Skill Training",
+          "level": 2,
+          "summary": "Lore at levels 2 and 6, Craft at levels 4 and 8. Re-prepare spells during exploration with either: one check and one exploration turn per circle."
         }
-      ]
+      ],
+      "book": "Materia Mundi Compendium, Second Edition"
     },
     {
       "id": "priest",
       "name": "Priest",
       "kind": "magic-user",
-      "page": 18,
+      "page": 15,
       "prime": "cha",
       "hitDieBonus": 0,
-      "gear": "Quarterstaff, medium armor, prayer book, holy symbol, dungeoneer's kit",
+      "gear": "Chainmail, holy symbol, prayer book, dungeoneer's kit",
       "trainingSchedule": {
         "2": "intuition",
         "4": "bearing",
@@ -322,40 +282,80 @@
         "book": "Prayer book",
         "prepared": "Prayer strip",
         "circleWord": "Circle",
-        "slots": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]]
+        "slots": [
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            2,
+            2,
+            1
+          ],
+          [
+            2,
+            2,
+            2
+          ],
+          [
+            0,
+            3,
+            2,
+            1
+          ],
+          [
+            0,
+            2,
+            2,
+            2
+          ],
+          [
+            0,
+            0,
+            3,
+            2,
+            1
+          ]
+        ]
       },
       "features": [
         {
+          "name": "Known Prayers",
+          "level": 1,
+          "summary": "Prepare any miracle from memory into prayer strips at sunrise and sunset; a strip burns to ash when used."
+        },
+        {
           "name": "Domain of Faith",
           "level": 1,
-          "summary": "Perform your domain's miracles and any common miracle with any prayer strip of the same or higher circle."
-        },
-        {
-          "name": "Divine Miracles",
-          "level": 1,
-          "summary": "Prepare miracles into prayer strips at sunrise and sunset; a strip burns to ash when used."
-        },
-        {
-          "name": "Preparing During Exploration",
-          "level": 1,
-          "summary": "Fill an empty preparation with Bearing checks equal to the miracle's circle, one exploration turn each."
+          "summary": "Perform your domain's miracles and common miracles with any prayer strip of the same or higher circle, unless it holds a miracle of the opposing domain."
         },
         {
           "name": "Rebuke the Unholy",
           "level": 1,
-          "summary": "Bearing check to drive back unholy creatures of your level or lower in a 5-pace cone. Destroys 1 HD foes from level 5, 2 HD at level 9."
-        },
-        {
-          "name": "Divine Rituals",
-          "level": 1,
-          "summary": "Perform miracles from any domain up to half your level (round up) as rituals with Bearing checks."
+          "summary": "Bearing check to drive back unholy creatures of your level or lower in a 5-pace cone (or one higher-level creature, harder). From level 5 it destroys level 1 creatures, from level 9 level 2."
         },
         {
           "name": "Sworn Oaths",
           "level": 1,
-          "summary": "A focus blessing can be held by a sworn oath instead; breaking the oath turns it into a curse."
+          "summary": "A blessing that needs focus can be held by a sworn oath instead; breaking the oath turns it into a curse."
+        },
+        {
+          "name": "Skill Training",
+          "level": 2,
+          "summary": "Intuition at levels 2 and 6, Bearing at levels 4 and 8. Re-prepare miracles during exploration with either: one check and one exploration turn per circle."
         }
-      ]
+      ],
+      "book": "Materia Mundi Compendium, Second Edition"
     }
   ]
 }

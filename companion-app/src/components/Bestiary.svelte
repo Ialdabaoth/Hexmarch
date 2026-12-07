@@ -5,7 +5,7 @@
 
   // The printed stat blocks, searchable by name and kind (Bestiary, pp. 143-186).
   const KINDS: MonsterKind[] = ['animal', 'fey beast', 'monster', 'fair folk', 'dragon', 'undead', 'infernal', 'qlippothic', 'huge', 'mortal'];
-  const SAVES: SaveKind[] = ['doom', 'hold', 'blast', 'trick', 'curse', 'fear'];
+  const SAVES: SaveKind[] = ['death', 'hold', 'blast', 'trick', 'curse', 'fear'];
 
   let query = $state('');
   let kind = $state('all');

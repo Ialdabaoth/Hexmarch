@@ -317,7 +317,7 @@
   {@render panel('status', 'Status', status)}
   {@render panel('abilities', 'Abilities and Saves (d20)', abilities)}
   {@render panel('attacks', 'Attacks (d20)', attacks)}
-  {@render panel('talents', 'Talents (d6)', talents)}
+  {@render panel('talents', 'Skills (d6)', talents)}
   {#if cls.magic}{@render panel('magic', 'Magic', magic, 'magic')}{/if}
   {@render panel('features', 'Class features', features)}
   {@render panel('gear', 'Gear', gearPanel, 'inventory')}
