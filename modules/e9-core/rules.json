@@ -12,10 +12,10 @@
       { "from": 9, "threshold": 2 }
     ]
   },
-  "time": { "round": 0.1, "turn": 10, "hour": 60, "shift": 240 },
+  "time": { "round": 0.1, "turn": 10, "hour": 60, "watch": 240 },
   "movement": {
-    "_comment": "Heph 2026-11-15. One speed for every scale: 1x is 5 paces a round = 5 furlongs a turn = 3 miles an hour (5-ft pace, 500-ft furlong, 5000-ft mile). A mode multiplies it; a hex's traverse grade (terrain traits, ATLAS_FORMAT.md) can force a mode or stop travel. See movement.md.",
-    "base": { "paces_per_round": 5, "pace_ft": 5, "furlong_ft": 500, "mph": 3 },
+    "_comment": "E9 2E handbook pp. 12-15 and 26 (Heph 2026-12-07: the Atlas follows the handbook). One speed for every scale: 1x is 5 paces a round = 5 furlongs a turn = a league an hour = 4 leagues a watch (5-ft pace, 500-ft furlong, 5000-ft mile). A travel action multiplies it; a league of difficult (hard) ground counts as two, an encumbered party goes at half speed. See movement.md.",
+    "base": { "paces_per_round": 5, "pace_ft": 5, "furlong_ft": 500, "mph": 3},
     "scales": {
       "encounter": { "step": "round", "unit": "pace" },
       "exploration": { "step": "turn", "unit": "furlong" },
@@ -23,33 +23,32 @@
     },
     "default": { "speed": 1, "roll": null },
     "modes": [
-      { "id": "watch", "name": "On Watch", "about": "You focus on watching for trouble, making an Alertness check to spot ambushes and approaching encounters as you travel.", "talent": "alertness", "speed": 1 },
+      { "id": "watch", "name": "Keep Watch", "about": "You focus on watching for trouble, making an Alertness check to spot ambushes and approaching encounters as you travel.", "talent": "alertness", "speed": 1 },
       { "id": "navigate", "name": "Navigate", "about": "You focus on plotting a course to your destination, making a Survival check to avoid becoming lost.", "talent": "survival", "trait": "orient", "speed": 1 },
-      { "id": "pathfind", "name": "Pathfinding", "about": "You focus on finding a path through the terrain, making a Survival check to avoid hazards and obstacles.", "talent": "survival", "trait": "traverse", "speed": 1, "eases": ["agility", "stealth"] },
-      { "id": "sneak", "name": "Sneak", "about": "You focus on moving silently, staying unseen, and covering your tracks, making a Stealth check as you travel to avoid being noticed.", "talent": "stealth", "trait": "hide", "speed": 0.5 },
-      { "id": "maneuver", "name": "Climb/Swim/Maneuver", "about": "You focus on traversing difficult terrain, making an Agility check to avoid getting stuck or injured.", "talent": "agility", "trait": "traverse", "speed": 0.5, "traverse": ["hard"] },
-      { "id": "forced-march", "name": "Forced March", "about": "You focus on moving as quickly as you can, making periodic Agility checks as you travel to avoid fatigue or injury.", "talent": "agility", "speed": 2, "scales": ["exploration", "narration"], "traverse": ["automatic"] },
+      { "id": "pathfind", "name": "Pathfind", "about": "You focus on finding a path through the terrain, making a Survival check to avoid hazards and obstacles.", "talent": "survival", "trait": "traverse", "speed": 1, "difficultOnly": true },
+      { "id": "sneak", "name": "Sneak", "about": "You focus on moving silently, staying unseen, and covering your tracks, making a Stealth check as you travel to avoid being noticed.", "talent": "stealth", "trait": "hide", "speed": 0.5, "freeFor": "expert", "otherwiseHarder": true },
+      { "id": "forced-march", "name": "Forced March", "about": "You focus on moving as quickly as you can, making periodic Agility checks as you travel to avoid fatigue or injury.", "save": "death", "speed": 2, "scales": ["exploration", "narration"] },
       { "id": "dash", "name": "Dash", "talent": "agility", "speed": 4, "scales": ["encounter"], "traverse": ["automatic"] },
-      { "id": "investigate", "name": "Investigate", "about": "You stop to carefully examine a patch of ground about 100 feet across, moving carefully to avoid missing details or setting off traps. An Alertness check will determine if you find what you're looking for.", "talent": "alertness", "trait": "investigate", "speed": 0.04, "scales": ["exploration"] },
-      { "id": "help", "name": "Help", "about": "You use your expertise to aid another member of the party as you travel together.", "speed": 1, "classKind": "expert", "roll": null, "target": "any", "sameMode": false, "grants": { "choose": [ { "modes": 1 }, { "easier": 1, "floor": "easy" } ], "stacks": true } }
+      { "id": "investigate", "name": "Investigate", "about": "You stop to carefully examine a patch of ground about 100 feet across, moving carefully to avoid missing details or setting off traps. An Alertness check will determine if you find what you're looking for.", "talent": "alertness", "trait": "investigate", "speed": 0.2, "speedAt": { "dungeon": 0.04 }, "scales": ["exploration"] },
+      { "id": "help", "name": "Lend Aid", "about": "You use your expertise to aid another member of the party as you travel together.", "speed": 1, "classKind": "expert", "roll": null, "target": "any", "sameMode": false, "grants": { "choose": [{ "modes": 1 }, { "easier": 1, "floor": "easy" }], "stacks": true }, "freeFrom": 5, "targets": [{ "from": 1, "n": 1 }, { "from": 9, "n": 2 }] }
     ],
     "modeTerm": { "one": "exploration action", "many": "exploration actions" },
     "modesAbout": "Most creatures have a normal movement pace of about three miles per hour over even terrain, which is about five 500-foot furlongs per ten-minute exploration turn.\n\nAs you move, you can choose various exploration actions to perform each turn. Experts can perform more than one action at a time, and can even help non-experts with their actions.",
-    "modeSlots": { "default": 1, "classKind": "expert", "byLevel": [ { "from": 1, "slots": 2 }, { "from": 5, "slots": 3 }, { "from": 9, "slots": 4 } ] },
+    "_modeSlots": "p. 13: experts take two travel actions, everyone else one. Lend Aid takes one of an expert's two at levels 1-4; from level 5 it comes on top of two actions, and at level 9 the expert can help two creatures (the help mode's freeFrom and targets).",
+    "modeSlots": { "default": 1, "classKind": "expert", "byLevel": [ { "from": 1, "slots": 2 } ] },
     "combine": "slowest",
     "party": "slowest",
-    "_traits": "What a hex's trait grades mean under E9. Each grade is the difficulty of that trait's talent roll (p. 8: automatic no roll, easy 2 dice keep better, normal 1 die, hard 2 dice keep worse, impossible no roll possible).",
+    "encumbered": { "speed": 0.5, "page": 12, "note": "An encumbered party crosses two leagues a watch instead of four." },
+    "_traits": "What a hex's trait grades mean under E9. Each grade is the difficulty of that trait's skill roll (p. 7: automatic no roll, easy 2 dice keep better, normal 1 die, hard 2 dice keep worse, impossible no roll possible). Hard traverse is the handbook's difficult terrain (deep woods, mountains, swampland; Heph 2026-12-07).",
     "traits": { "orient": "survival", "traverse": "agility", "hide": "stealth", "investigate": "alertness", "view": null },
     "traverse": {
       "automatic": { "speed": 1 },
-      "easy": { "speed": 1, "roll": "agility" },
-      "normal": { "speed": 1, "roll": "agility" },
-      "hard": { "requires": "maneuver", "roll": "agility" },
+      "easy": { "speed": 1 },
+      "normal": { "speed": 1 },
+      "hard": { "speed": 0.5, "difficult": true },
       "impossible": { "speed": 0 }
     },
-    "view_mi": { "automatic": 6, "easy": 3, "normal": 1.5, "hard": 0.5, "impossible": 0 },
-    "_roads": "Heph 2026-11-15: every road is 1x; road quality makes the Forced March roll easier. Off a road, Forced March rolls Agility at normal.",
-    "roads": { "roman": { "forced-march": "easy" }, "local": { "forced-march": "easy" }, "trail": { "forced-march": "normal" } }
+    "view_mi": { "automatic": 6, "easy": 3, "normal": 1.5, "hard": 0.5, "impossible": 0}
   },
   "_terrain": "Heph 2026-11-15: E9's default terrain traits by Atlas terrain id (agreed; view provisional until line of sight is settled). A module's terrain type, then atlas.hex_traits per hex, then the campaign override these (ATLAS_FORMAT.md, Terrain traits). A road makes orient and traverse automatic.",
   "terrain": {

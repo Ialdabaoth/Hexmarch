@@ -49,7 +49,7 @@ test('arithmetic in templates, walk, offers and previews', () => {
   const e = P.run(l, 'navigate', { walk: (name, vars, sub, entry, stop) => { seen.push(stop); for (const mi of [3, 1.5]) seen.push(sub(name, { mi, mph: 3, to: 'x', traverse: 'easy', speed: 1 }).effects[0].hours); } });
   assert.deepStrictEqual(seen, ['queued', 1, 0.5]);
   assert.deepStrictEqual(e.warnings, []);
-  assert.deepStrictEqual(P.rollsOf(l, 'navigate'), []);  // e9's walk rolls nothing per hex; footing and lost run each shift
+  assert.deepStrictEqual(P.rollsOf(l, 'navigate'), ['Pathfind: Survival vs traverse', 'Sneak: Stealth vs hide']);  // per league as it walks; Navigate's lost roll runs each watch
 });
 
 test('e9 movement: move times a hex by the party speed (e9-core movement.md)', () => {
@@ -59,7 +59,7 @@ test('e9 movement: move times a hex by the party speed (e9-core movement.md)', (
   assert.strictEqual(hours({ ...hex, traverse: 'automatic', speed: 1 }), 1);    // a league an hour
   assert.strictEqual(hours({ ...hex, traverse: 'automatic', speed: 2 }), 0.5);  // forced march
   assert.strictEqual(hours({ ...hex, traverse: 'easy', speed: 0.5 }), 2);       // sneaking
-  assert.strictEqual(hours({ ...hex, traverse: 'hard', speed: 0.5 }), 2);       // hard ground forces Climb/Swim/Maneuver
+  assert.strictEqual(hours({ ...hex, traverse: 'hard', speed: 0.5 }), 2);       // difficult ground, nobody on Pathfind
   const e = P.run(l, { id: 'm', run: { call: 'move', with: { ...hex, speed: 1 } } }, { rng: () => 0.5 });
   assert.deepStrictEqual(e.rolls, []);  // roll-free, so the Atlas can dry-run it
 });
@@ -97,59 +97,69 @@ test('walk passes "then" procedures to the map', () => {
   assert.deepStrictEqual(P.rollsOf(l, 'go'), ['lost check']);
 });
 
-test('e9 talent checks by grade, and footing each shift (e9-core movement.md, rolls along the way)', () => {
+test('e9 checks and saves by grade, Pathfind on difficult ground, bogged down and forced march (e9-core movement.md, 2E pp. 12-13)', () => {
   const l = P.load('e9', [E9], null);
   assert.deepStrictEqual(l.report, []);
   const party = [{ id: 'a', name: 'Ann', modes: [] }, { id: 'b', name: 'Bo', modes: [] }];
-  const foot = (traverse, flags, ...xs) => P.run(l, 'footing', { party, vars: { traverse, flags }, rng: seq(...xs) });  // 0.9 -> 6, 0.7 -> 5, 0.5 -> 4, 0.0 -> 1
-  const failed = e => e.effects.filter(f => f.effect === 'choose').map(f => f.target);
-  let e = foot('automatic', {}, 0.0);
-  assert.deepStrictEqual(e.effects, []);                          // no roll needed
-  e = foot('normal', {}, 0.7, 0.5);                               // Ann 5 passes, Bo 4 fails at 5+
-  assert.deepStrictEqual(failed(e), ['Bo']);                      // only Bo chooses: stuck or injured
-  assert.deepStrictEqual(e.effects[0].options.map(o => o.label), ['Stuck (lose an hour)', 'Injured (1d6)']);
-  assert.ok(!e.effects.some(f => f.effect === 'halt'));          // footing never halts the walk now
-  e = foot('easy', {}, 0.5, 0.7, 0.0, 0.9);                       // easy: Ann 4 then 5, Bo 1 then 6: both pass on the better die
-  assert.deepStrictEqual(failed(e), []);
-  e = foot('hard', {}, 0.9, 0.5, 0.9, 0.9);                       // hard: Ann 6 then 4 fails on the worse die, Bo 6 and 6 passes
-  assert.deepStrictEqual(failed(e), ['Ann']);
-  e = foot('normal', { path: true }, 0.5, 0.7, 0.5, 0.5);  // on a found path, normal is easy: Ann 4 then 5 passes, Bo 4 and 4 fails
-  assert.deepStrictEqual(e.rolls.filter(r => r.who).map(r => r.vs), ['easy', 'easy']);
-  assert.deepStrictEqual(failed(e), ['Bo']);
-  e = P.run(l, 'footing', { party: [{ name: 'Cy', modes: [], ease: { maneuver: 1 } }], vars: { traverse: 'hard', flags: { path: true } }, rng: seq(0.9, 0.9) });
-  assert.deepStrictEqual(e.rolls.filter(r => r.who).map(r => r.vs), ['easy']);  // Help and a found path stack: hard to easy
-  e = P.run(l, 'footing', { party: [{ name: 'Cy', modes: [], ease: { maneuver: 2 } }], vars: { traverse: 'normal', flags: { path: true } }, rng: seq(0.9, 0.9) });
-  assert.deepStrictEqual(e.rolls.filter(r => r.who).map(r => r.vs), ['easy']);  // never past easy
+  const bog = (traverse, ...xs) => P.run(l, 'bogged-down', { party, vars: { traverse }, rng: seq(...xs) });  // d6: 0.9 -> 6, 0.7 -> 5, 0.5 -> 4, 0.0 -> 1
+  let e = bog('automatic', 0.0);
+  assert.deepStrictEqual(e.effects, []);                          // no roll needed: everyone works free
+  e = bog('normal', 0.7, 0.5);                                    // Ann 5 passes, Bo 4 fails at 5+: all must pass
+  assert.deepStrictEqual(e.effects, [{ effect: 'clock', hours: 1 }]);
+  assert.ok(/Bo could not get through/.test(e.text.join(' ')));
+  e = bog('easy', 0.5, 0.7, 0.0, 0.9);                            // easy: Ann 4 then 5, Bo 1 then 6: both pass on the better die
+  assert.deepStrictEqual(e.effects, []);
+  e = bog('hard', 0.9, 0.5, 0.9, 0.9);                            // hard: Ann 6 then 4 fails on the worse die
+  assert.deepStrictEqual(e.effects.map(f => f.effect), ['clock']);
+  // Pathfind: on difficult (hard) ground, anyone passing Survival crosses it at normal speed
+  const scouts = [{ name: 'Di', modes: ['pathfind'] }, { name: 'Ed', modes: [] }];
+  const hours = (w, ps, ...xs) => P.run(l, { id: 'm', run: { call: 'move', with: { mi: 3, mph: 3, to: 'x', ...w } } }, { party: ps, rng: seq(...xs) }).effects.find(f => f.effect === 'clock').hours;
+  assert.strictEqual(hours({ traverse: 'hard', speed: 0.5 }, scouts, 0.7), 1);  // Di 5 passes: back to a league an hour
+  assert.strictEqual(hours({ traverse: 'hard', speed: 0.5 }, scouts, 0.5), 2);  // Di 4 fails: the slow way
+  assert.strictEqual(hours({ traverse: 'hard', speed: 0.5 }, [], 0.9), 2);      // nobody on Pathfind
+  e = P.run(l, { id: 'm', run: { call: 'move', with: { mi: 3, mph: 3, to: 'x', traverse: 'normal', speed: 1 } } }, { party: scouts, rng: seq(0.0) });
+  assert.deepStrictEqual(e.rolls, []);                            // not difficult: no Pathfind roll
+  // Forced March: save vs Death each watch (d20: 0.7 -> 15, 0.65 -> 14, 0.6 -> 13), harder after the first watch of the day
+  const marchers = [{ name: 'Bo', modes: ['forced-march'] }, { name: 'Cy', modes: ['forced-march'] }, { name: 'Ed', modes: [] }];
+  e = P.run(l, 'forced-march', { party: marchers, vars: { flags: {} }, rng: seq(0.7, 0.6) });
+  assert.deepStrictEqual(e.rolls.filter(r => r.who).map(r => [r.who, r.vs]), [['Bo', 'normal'], ['Cy', 'normal']]);
+  assert.deepStrictEqual(e.effects.map(f => [f.effect, f.target || f.name]), [['damage', 'Cy'], ['flag', 'marched']]);
+  assert.strictEqual(e.effects[1].until, 'day');
+  e = P.run(l, 'forced-march', { party: marchers, vars: { flags: { marched: true } }, rng: seq(0.65, 0.7, 0.9, 0.6) });
+  assert.deepStrictEqual(e.rolls.filter(r => r.who).map(r => r.vs), ['hard', 'hard']);  // Bo 14 and 15 passes, Cy 19 then 13 fails
+  assert.deepStrictEqual(e.effects.filter(f => f.effect === 'damage').map(f => f.target), ['Cy']);
 });
 
-test('e9 navigate (drift), pathfinding (a found path) each shift and forced march (each hour), with their clock triggers', () => {
+test('e9 navigate (lost each watch), sneak each league, watches in a day, and their clock triggers', () => {
   const l = P.load('e9', [E9], null);
   assert.deepStrictEqual(l.report, []);
-  const party = [{ id: 'a', name: 'Ann', modes: ['navigate'] }, { id: 'b', name: 'Bo', modes: ['navigate', 'forced-march'] }, { id: 'c', name: 'Cy', modes: ['forced-march'] }];
+  const party = [{ id: 'a', name: 'Ann', modes: ['navigate', 'sneak'] }, { id: 'b', name: 'Bo', modes: ['navigate'] }];
   const lost = (orient, ...xs) => P.run(l, 'lost', { party, vars: { orient }, rng: seq(...xs) });
   let e = lost('normal', 0.5, 0.7);                               // Ann 4 fails, Bo 5 passes: anyone on Navigate is enough
   assert.ok(e.rolls.filter(r => r.who).every(r => r.secret));
-  assert.deepStrictEqual(e.effects.map(f => [f.effect, f.dir]), [['drift', 0]]);       // back on course: drift ends
-  e = lost('normal', 0.5, 0.0, 0.5);                              // both fail: drift, rolled 1d6 (4: counter-clockwise), no halt
-  assert.deepStrictEqual(e.text, ['Lost: the party drifts off course (normal).']);
-  assert.deepStrictEqual(e.effects.map(f => [f.effect, f.dir]), [['drift', 4]]);
+  assert.deepStrictEqual(e.effects.map(f => [f.effect, f.dir]), [['drift', 0]]);
+  assert.ok(/disagree/.test(e.text.join(' ')) && /Ann/.test(e.text.join(' ')));   // the navigators split
+  e = lost('normal', 0.7, 0.9);
+  assert.deepStrictEqual(e.text, []);                             // both agree
+  e = lost('normal', 0.5, 0.0, 0.5);                              // both fail: lost, the next league goes to a d6 neighbour (4)
+  assert.deepStrictEqual(e.text, ['Lost: the party strays into a neighbouring league (normal).']);
+  assert.deepStrictEqual(e.effects.map(f => [f.effect, f.dir || f.name]), [['drift', 4], ['flag', 'lost']]);
   assert.deepStrictEqual(lost('automatic').effects.map(f => [f.effect, f.dir]), [['drift', 0]]);
-  const scouts = [{ name: 'Di', modes: ['pathfind'] }, { name: 'Ed', modes: [] }];
-  e = P.run(l, 'pathfind', { party: scouts, vars: { traverse: 'normal' }, rng: seq(0.7) });  // Di 5 passes: a path for the shift
-  assert.deepStrictEqual(e.effects.map(f => [f.effect, f.name, f.value, f.until]), [['flag', 'path', true, 'shift']]);
-  e = P.run(l, 'pathfind', { party: scouts, vars: { traverse: 'normal' }, rng: seq(0.5) });  // Di 4 fails: no path, no ease
-  assert.deepStrictEqual(e.effects, []);
-  assert.deepStrictEqual(P.run(l, 'pathfind', { party: [{ name: 'Ed', modes: [] }], vars: { traverse: 'normal' } }).effects, []);  // nobody pathfinding
-  const march = (road, ...xs) => P.run(l, 'forced-march', { party, vars: { road }, rng: seq(...xs) });
-  e = march('', 0.7, 0.5);                                        // off-road is normal: Bo 5 passes, Cy 4 fails
-  assert.deepStrictEqual(e.effects.map(f => [f.target, f.effect]), [['Cy', 'damage']]);
-  e = march('roman', 0.5, 0.0, 0.0, 0.9);                         // easy on a Roman road: Bo 4 then 1 fails, Cy 1 then 6 passes
-  assert.deepStrictEqual(e.effects.map(f => [f.target, f.effect]), [['Bo', 'damage']]);
-  e = P.run(l, 'forced-march', { party, vars: { road: '', flags: { path: true } }, rng: seq(0.5, 0.7, 0.5, 0.5) });  // a found path makes off-road easy
-  assert.deepStrictEqual(e.rolls.filter(r => r.who).map(r => r.vs), ['easy', 'easy']);
-  e = march('trail', 0.9, 0.9);
-  assert.deepStrictEqual(e.effects, []);
-  assert.deepStrictEqual(E9.triggers.map(t => [t.id, t.every.n, t.every.unit, t.run.call]), [['lost-shift', 1, 'shift', 'lost'], ['pathfind-shift', 1, 'shift', 'pathfind'], ['footing-shift', 1, 'shift', 'footing'], ['forced-march-hour', 1, 'hour', 'forced-march']]);
+  e = P.run(l, 'straighten', { vars: { flags: { lost: true } } });  // a league later it carries on from wherever it is
+  assert.deepStrictEqual(e.effects.map(f => [f.effect, f.dir ?? f.value]), [['drift', 0], ['flag', false]]);
+  assert.deepStrictEqual(P.run(l, 'straighten', { vars: { flags: {} } }).effects, []);
+  const sneak = (...xs) => P.run(l, 'sneak', { party, vars: { hide: 'normal' }, rng: seq(...xs) });
+  assert.deepStrictEqual(sneak(0.7).effects.map(f => [f.name, f.value, f.until]), [['unseen', true, 'hour']]);
+  e = sneak(0.5);
+  assert.deepStrictEqual(e.text, ['Ann gave the party away.']);
+  assert.deepStrictEqual(P.run(l, 'sneak', { party: [{ name: 'Bo', modes: [] }], vars: { hide: 'normal' } }).effects, []);  // nobody sneaking
+  const day = (flags, ...xs) => P.run(l, 'day-watches', { party, vars: { flags }, rng: seq(...xs) });
+  assert.deepStrictEqual(day({}).effects.map(f => [f.name, f.until]), [['walked1', 'day']]);
+  assert.deepStrictEqual(day({ walked1: true }).effects.map(f => [f.name, f.until]), [['walked2', 'day']]);
+  e = day({ walked1: true, walked2: true }, 0.7, 0.6);            // a third watch: everyone saves vs Death, Bo 13 fails
+  assert.deepStrictEqual(e.effects.map(f => [f.effect, f.target]), [['damage', 'Bo']]);
+  assert.ok(/day of rest/.test(e.text.join(' ')));
+  assert.deepStrictEqual(E9.triggers.map(t => [t.id, t.on, t.every && t.every.unit, t.run.call]), [['straighten-hour', 'clock', 'hour', 'straighten'], ['navigate-watch', 'clock', 'watch', 'lost'], ['forced-march-watch', 'clock', 'watch', 'forced-march'], ['day-watches', 'clock', 'watch', 'day-watches'], ['bogged-down', 'manual', undefined, 'bogged-down']]);
 });
 
 test('ruleset triggers load with the procedures, and "ease" picks whose Help counts for everyone', () => {
