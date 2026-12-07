@@ -5,6 +5,7 @@
 // Page numbers in comments refer to the Materia Mundi Compendium unless noted.
 
 import mmOptions from '../../../modules/mm-core/rules.json';
+import { secondEdition } from './second-edition';
 import e9Options from '../../../modules/e9-core/rules.json';
 import e9mmOptions from '../../../modules/mm-core/e9/rules.json';
 import { CORE_RULES } from './core-modules';
@@ -406,9 +407,9 @@ function dieSides(die: string): number {
 }
 
 export const RULESETS: Ruleset[] = [
-  new Ruleset(mmOptions as RulesetOptions),
+  new Ruleset(secondEdition(mmOptions) as RulesetOptions),
   new Ruleset(e9Options as RulesetOptions),
-  new Ruleset(e9mmOptions as RulesetOptions)
+  new Ruleset(secondEdition(e9mmOptions) as RulesetOptions)
 ];
 
 const BUILT_IN_RULES = new Set(RULESETS.map((r) => r.id));

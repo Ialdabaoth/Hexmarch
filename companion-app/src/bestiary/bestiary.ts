@@ -4,6 +4,7 @@
 
 import { roll, type Rng } from '../lib/dice';
 import mmBestiary from '../../../modules/mm-core/bestiary.json';
+import { secondEdition } from '../rules/second-edition';
 
 export type SaveKind = 'death' | 'hold' | 'blast' | 'trick' | 'curse' | 'fear';
 export type AbilityKey = 'con' | 'str' | 'dex' | 'int' | 'wis' | 'cha';
@@ -73,7 +74,7 @@ export class Bestiary {
   }
 }
 
-export const BESTIARY = new Bestiary([mmBestiary as BestiaryFile]);
+export const BESTIARY = new Bestiary([secondEdition(mmBestiary) as BestiaryFile]);
 
 // The level as one number: a range counts from its low end.
 export function levelOf(m: Monster): number | undefined {
