@@ -9,7 +9,7 @@ describe('bestiary', () => {
     const wolf = BESTIARY.get('mm:wolf-mastiff');
     expect(wolf?.name).toBe('Wolf / Mastiff');
     expect(wolf?.page).toBe(146);
-    expect(wolf?.saves?.doom).toBe(11);
+    expect(wolf?.saves?.death).toBe(11);
     expect(BESTIARY.get('mm:not-a-monster')).toBeUndefined();
   });
 

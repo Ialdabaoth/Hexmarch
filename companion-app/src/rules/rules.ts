@@ -5,6 +5,7 @@
 // Page numbers in comments refer to the Materia Mundi Compendium unless noted.
 
 import mmOptions from '../../../modules/mm-core/rules.json';
+import { secondEdition } from './second-edition';
 import e9Options from '../../../modules/e9-core/rules.json';
 import e9mmOptions from '../../../modules/mm-core/e9/rules.json';
 import { CORE_RULES } from './core-modules';
@@ -14,7 +15,7 @@ export type AbilityId = 'con' | 'str' | 'dex' | 'int' | 'wis' | 'cha';
 
 export type TalentId =
   | 'agility' | 'finesse' | 'stealth'
-  | 'lore' | 'medicine' | 'science'
+  | 'lore' | 'medicine' | 'craft'
   | 'alertness' | 'intuition' | 'survival'
   | 'bearing' | 'charm' | 'wit';
 
@@ -34,7 +35,7 @@ export interface Ability {
 
 // Rolled in this order (p. 8).
 export const ABILITIES: Ability[] = [
-  { id: 'con', name: 'Constitution', short: 'Con', save: 'Doom', saveHint: 'disease or poison' },
+  { id: 'con', name: 'Constitution', short: 'Con', save: 'Death', saveHint: 'disease or poison' },
   { id: 'str', name: 'Strength', short: 'Str', save: 'Hold', saveHint: 'knockdown or paralysis' },
   { id: 'dex', name: 'Dexterity', short: 'Dex', save: 'Blast', saveHint: 'a cone, ray, or explosion' },
   { id: 'int', name: 'Intelligence', short: 'Int', save: 'Trick', saveHint: 'illusion or beguilement' },
@@ -56,7 +57,7 @@ export const TALENTS: Talent[] = [
   { id: 'stealth', name: 'Stealth', ability: 'dex', use: 'Move silently, hide, ambush, pick pockets' },
   { id: 'lore', name: 'Lore', ability: 'int', use: 'Languages, codes, history, religion, culture' },
   { id: 'medicine', name: 'Medicine', ability: 'int', use: 'Elixirs and toxins, treat injury or disease' },
-  { id: 'science', name: 'Science', ability: 'int', use: 'Potions, scrolls, magic items, engineering' },
+  { id: 'craft', name: 'Craft', ability: 'int', use: 'Brew potions, enchant or identify scrolls and magic items, sense the supernatural, math and engineering' },
   { id: 'alertness', name: 'Alertness', ability: 'wis', use: 'Spot traps and secret doors, avoid surprise' },
   { id: 'intuition', name: 'Intuition', ability: 'wis', use: 'Read intentions, sense danger' },
   { id: 'survival', name: 'Survival', ability: 'wis', use: 'Navigate, forage, track, make camp' },
@@ -226,6 +227,10 @@ export interface Mechanics {
   throwMin: number;
   // NPC talent thresholds by level band: the last row whose "from" is at or below the level.
   npcTalentThresholds?: { from: number; threshold: number }[];
+  // Dash speed in paces a round, and while encumbered (E9 2E p. 26).
+  dash?: { paces: number; encumbered: number };
+  // Carrying capacity as "<base>+str"; past half of it you're encumbered (E9 2E p. 32).
+  encumbrance?: { capacity: string; encumberedAt: 'half' };
 }
 
 export type ArmorType = 'light' | 'medium' | 'heavy';
@@ -402,9 +407,9 @@ function dieSides(die: string): number {
 }
 
 export const RULESETS: Ruleset[] = [
-  new Ruleset(mmOptions as RulesetOptions),
+  new Ruleset(secondEdition(mmOptions) as RulesetOptions),
   new Ruleset(e9Options as RulesetOptions),
-  new Ruleset(e9mmOptions as RulesetOptions)
+  new Ruleset(secondEdition(e9mmOptions) as RulesetOptions)
 ];
 
 const BUILT_IN_RULES = new Set(RULESETS.map((r) => r.id));

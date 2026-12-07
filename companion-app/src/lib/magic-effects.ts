@@ -71,7 +71,7 @@ export function activeEffects(inv: SheetData['inventory']): ActiveEffect[] {
   ];
 }
 
-// A save is named by its ability ("save:con") or by its name ("save:doom").
+// A save is named by its ability ("save:con") or by its name ("save:death").
 function matches(target: EffectTarget, want: string): boolean {
   if (target === want) return true;
   const [kind, which] = want.split(':');

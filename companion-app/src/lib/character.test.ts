@@ -134,9 +134,8 @@ describe('E9 rules', () => {
   const sheet = (classId: string, a = { con: 0, str: 1, dex: 2, int: 0, wis: 0, cha: 0 }) =>
     createSheet({ rules: 'e9', name: 'Test', origin: 'human', classId, abilities: a, talentBase: defaultTalents(a), firstTraining: 'stealth' });
 
-  it('rolls on the E9 origin table (p. 6)', () => {
-    expect([2, 4, 5, 6].map((n) => e9.rollOrigin(() => n).origin)).toEqual(['human', 'elf', 'dwarf', 'gnome']);
-    expect(e9.getOrigin('dwarf').enhanced).toEqual(['con', 'str']);
+  it('rolls on the E9 origin table: human only in 2E (p. 2)', () => {
+    expect([1, 4, 6].map((n) => e9.rollOrigin(() => n).origin)).toEqual(['human', 'human', 'human']);
   });
 
   it('records the rules on the sheet', () => {

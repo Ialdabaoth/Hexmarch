@@ -4,6 +4,7 @@
 
 import type { ArmorKind, ArmorType, GearCatalog, WeaponKind, WeaponSize } from '../rules/rules';
 import mmEquipment from '../../../modules/mm-core/equipment.json';
+import { secondEdition } from '../rules/second-edition';
 import e9Equipment from '../../../modules/e9-core/equipment.json';
 import e9mmEquipment from '../../../modules/mm-core/e9/equipment.json';
 
@@ -81,7 +82,7 @@ export type DamageKind = DamageType | `physical:${PhysicalSubtype}` | 'elemental
 // (common +0 to legendary +3), "level" the rarity level (common 1 to legendary 4).
 export type Amount = number | 'rarity' | 'level';
 
-// Things a bonus can go to. Saves are named as in the book ("save:doom"); "save" alone
+// Things a bonus can go to. Saves are named as in the book ("save:death"); "save" alone
 // is every save.
 export type EffectTarget =
   | 'defense' | 'damage' | 'hp' | 'range' | 'save'
@@ -236,9 +237,9 @@ export class Catalog {
 
 // The built-in files.
 export const EQUIPMENT: EquipmentFile[] = [
-  new EquipmentFile(mmEquipment as EquipmentFileData),
+  new EquipmentFile(secondEdition(mmEquipment) as EquipmentFileData),
   new EquipmentFile(e9Equipment as EquipmentFileData),
-  new EquipmentFile(e9mmEquipment as EquipmentFileData)
+  new EquipmentFile(secondEdition(e9mmEquipment) as EquipmentFileData)
 ];
 
 // Every file this device knows: the built-in ones, its own custom file ("local"), and

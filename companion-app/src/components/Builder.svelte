@@ -198,12 +198,12 @@
 
   {#if rolled || manual}
     <section class="card">
-      <h3>3. Talents</h3>
-      <p class="small muted">Each point above or below +0 moves one linked talent to 4+ or 6+. At ±1 or ±2 one talent is the odd one out: tap a talent to make it the odd one out.</p>
+      <h3>3. Skills</h3>
+      <p class="small muted">Each point above or below +0 moves one linked skill to 4+ or 6+. At ±1 or ±2 one skill is the odd one out: tap a skill to make it the odd one out.</p>
       {#each ABILITIES.filter((a) => TALENTS.some((t) => t.ability === a.id)) as a}
         {@const v = abilities[a.id]}
         {@const choose = oddChoice(a.id)}
-        <div class="talentrow" role="group" aria-label="{a.name} talents">
+        <div class="talentrow" role="group" aria-label="{a.name} skills">
           <span class="small muted">{a.short} {v > 0 ? '+' : ''}{v}</span>
           {#each TALENTS.filter((t) => t.ability === a.id) as t}
             {@const odd = choose && talentBase[t.id] === oddValues(a.id)[0]}
@@ -212,7 +212,7 @@
           {/each}
         </div>
       {/each}
-      {#if !talentSpreadValid(abilities, talentBase)}<p class="small failure">Pick the right number of talents for each ability.</p>{/if}
+      {#if !talentSpreadValid(abilities, talentBase)}<p class="small failure">Pick the right number of skills for each ability.</p>{/if}
     </section>
 
     <section class="card">
@@ -227,7 +227,7 @@
         {cls.martial ? `${cls.martial}.` : ''} See {cls.book ?? rules.name} <PageRef page={cls.page} href={wikiForClass(rules.id, classId.split('+')[0])} />.
       </p>
       {#if hasKind(cls, 'expert')}
-        <label for="first-training">Level 1 talent training</label>
+        <label for="first-training">Level 1 skill training</label>
         <select id="first-training" bind:value={firstTraining}>
           <option value={undefined}>Choose…</option>
           {#each rules.trainableAt(cls, 1) as t}<option value={t}>{TALENTS.find((x) => x.id === t)!.name}</option>{/each}

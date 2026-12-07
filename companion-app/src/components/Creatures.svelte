@@ -373,14 +373,14 @@
             </select>
           </div>
           <div>
-            <label for="ct-{c.id}">Talent threshold</label>
+            <label for="ct-{c.id}">Skill threshold</label>
             <input id="ct-{c.id}" type="number" min="2" max="6" placeholder="{rules.npcTalentThreshold(lvl(c))} (NPC table)" value={c.stats.talentThreshold ?? ''} onchange={(e) => setThreshold(c, e.currentTarget.value)} />
           </div>
         </div>
         <div class="row chips">
           {#each c.stats.talents as t}<button class="chip" onclick={() => removeTalent(c, t)} aria-label="Remove {talentName(t)}">{talentName(t)} ×</button>{/each}
-          <select aria-label="Add a talent" onchange={(e) => addTalent(c, e.currentTarget)}>
-            <option value="">Add a talent…</option>
+          <select aria-label="Add a skill" onchange={(e) => addTalent(c, e.currentTarget)}>
+            <option value="">Add a skill…</option>
             {#each TALENTS.filter((t) => !c.stats.talents.includes(t.id)) as t}<option value={t.id}>{t.name}</option>{/each}
           </select>
         </div>

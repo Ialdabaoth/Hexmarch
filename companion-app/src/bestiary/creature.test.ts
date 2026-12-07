@@ -28,7 +28,7 @@ describe('templates: start with X, then replace or adjust', () => {
     const s = resolveTemplate({ from: 'mm:wolf-mastiff' });
     expect(s.name).toBe('Wolf / Mastiff');
     expect(s.ref).toBe('mm:wolf-mastiff');
-    expect(s.saves.doom).toBe(11);
+    expect(s.saves.death).toBe(11);
     expect(s.attacks.length).toBeGreaterThan(0);
   });
 
@@ -37,7 +37,7 @@ describe('templates: start with X, then replace or adjust', () => {
     expect(s.name).toBe('Hound of Crom');
     expect(s.level).toBe(4);
     expect(s.saves.fear).toBe(9);
-    expect(s.saves.doom).toBe(11);
+    expect(s.saves.death).toBe(11);
     expect(s.attacks).toEqual([{ name: 'bite', damage: '2d6', note: 'piercing' }]);
   });
 
@@ -117,7 +117,7 @@ describe('NPCs', () => {
     expect(s.level).toBe(4);
     expect(s.hp).toBe('per level');
     // Saves the book doesn't give come from ability + level, as for characters.
-    expect(saveTarget(s, 'doom', mm)).toBe(mm.throw(s.abilities.con + 4));
+    expect(saveTarget(s, 'death', mm)).toBe(mm.throw(s.abilities.con + 4));
     expect(saveTarget(s, 'fear', mm)).toBe(mm.throw(s.abilities.cha + 4));
     const c = newCreature({ from: `npc:${cls.id}`, replace: { level: 3 } }, 1, { rules: mm }, MIN);
     expect(c.kind).toBe('npc');
@@ -134,8 +134,8 @@ describe('NPCs', () => {
 
   it('keeps bestiary saves and gives none it does not know', () => {
     const wolf = resolveTemplate({ from: 'mm:wolf-mastiff' });
-    expect(saveTarget(wolf, 'doom', mm)).toBe(11);
-    expect(saveTarget(resolveTemplate({ from: 'blank' }), 'doom', mm)).toBeUndefined();
+    expect(saveTarget(wolf, 'death', mm)).toBe(11);
+    expect(saveTarget(resolveTemplate({ from: 'blank' }), 'death', mm)).toBeUndefined();
   });
 
   it('rolls a full NPC sheet owned by the referee', () => {
@@ -147,7 +147,7 @@ describe('NPCs', () => {
     const ch = new Character(sheet, freshState());
     const s = resolveTemplate({ from: 'pc', sheet: sheet.id }, { sheet: (id) => (id === sheet.id ? sheetStats(ch) : undefined) });
     expect(s.name).toBe(sheet.name);
-    expect(s.saves.doom).toBe(saveThreshold(ch, 'con'));
+    expect(s.saves.death).toBe(saveThreshold(ch, 'con'));
     expect(() => resolveTemplate({ from: 'pc', sheet: 'gone' }, { sheet: () => undefined })).toThrow(/No character sheet/);
   });
 

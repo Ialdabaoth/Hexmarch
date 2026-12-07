@@ -147,7 +147,7 @@
       "page": 10,
       "prime": "dex",
       "hitDieBonus": 0,
-      "gear": "Leather armor, light crossbow, two daggers, lockpicking tools, dungeoneer's kit",
+      "gear": "Leather, light crossbow, two daggers, lockpicking tools, dungeoneer's kit",
       "features": [
         {
           "name": "Skill Training",
@@ -169,7 +169,7 @@
       "prime": "int",
       "hitDieBonus": 0,
       "martial": "Leather armor costs one preparation of each circle; chainmail, plate armor or a shield prevents casting prepared spells",
-      "gear": "Daggers, inkbrush, spellbook, potion belt, dungeoneer's kit",
+      "gear": "Dagger, inkbrush, spellbook, potion belt, dungeoneer's kit",
       "trainingSchedule": {
         "2": "lore",
         "4": "craft",
