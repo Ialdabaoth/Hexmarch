@@ -158,7 +158,7 @@ describe('magic item effects', () => {
   it('describes effects in words', () => {
     expect(describeEffect({ resist: 'psychic', mode: 'half' }, 0)).toBe('Half psychic damage');
     expect(describeEffect({ damage: '1d6', type: 'elemental', per: 'level' }, 1, 'cold')).toBe('+2d6 cold damage');
-    expect(describeEffect({ easier: 'save:doom', vs: 'poison', lasts: '2d6 rounds' }, 0)).toBe('Easy saves vs. Doom, vs. poison, for 2d6 rounds');
+    expect(describeEffect({ easier: 'save:death', vs: 'poison', lasts: '2d6 rounds' }, 0)).toBe('Easy saves vs. Death, vs. poison, for 2d6 rounds');
     expect(describeEffect({ bonus: 'defense', amount: 'rarity', when: { armor: ['none', 'light'] } }, 2)).toBe('+2 defense (in light armor or none)');
     expect(scaleDice('2d6', 3)).toBe('6d6');
     expect(physicalType(newWeapon(mm, 'Maul'))).toBe('blunt');

@@ -66,7 +66,7 @@ describe('gear', () => {
     expect(gearLoad(kit.armor, kit.weapons)).toBe(2 + 2 + 1);
     const s = createSheet({ name: 'W', origin: 'human', classId: 'warrior', abilities: a, talentBase: defaultTalents(a) });
     const carry = carrying(new Character(s, freshState()));
-    expect(carry).toMatchObject({ capacity: 8, threshold: 4, load: 4, encumbered: false });
+    expect(carry).toMatchObject({ capacity: 8, threshold: 4, load: 4, encumbered: false, dash: 20 });
   });
 
   it('prefers a melee weapon in the main hand', () => {

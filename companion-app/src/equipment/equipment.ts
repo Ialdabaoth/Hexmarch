@@ -81,7 +81,7 @@ export type DamageKind = DamageType | `physical:${PhysicalSubtype}` | 'elemental
 // (common +0 to legendary +3), "level" the rarity level (common 1 to legendary 4).
 export type Amount = number | 'rarity' | 'level';
 
-// Things a bonus can go to. Saves are named as in the book ("save:doom"); "save" alone
+// Things a bonus can go to. Saves are named as in the book ("save:death"); "save" alone
 // is every save.
 export type EffectTarget =
   | 'defense' | 'damage' | 'hp' | 'range' | 'save'

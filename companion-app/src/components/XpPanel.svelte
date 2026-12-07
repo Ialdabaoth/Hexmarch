@@ -55,7 +55,7 @@
     <p class="small">Level {c.level + 1}: {c.rules.mechanics.attackProgression === 'all' || hasKind(cls, 'fighter') ? 'every throw drops' : 'saving throws drop'} by 1 and you roll a hit die ({hitDieLabel(c)}) for more HP.</p>
     {#if hasKind(cls, 'expert')}
       <select bind:value={levelTraining}>
-        <option value={undefined}>Talent to train…</option>
+        <option value={undefined}>Skill to train…</option>
         {#each c.rules.trainableAt(cls, c.level + 1).filter((t) => c.talents[t] > 2) as t}<option value={t}>{TALENTS.find((x) => x.id === t)!.name}</option>{/each}
       </select>
     {/if}

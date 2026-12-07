@@ -5,7 +5,7 @@
 import { roll, type Rng } from '../lib/dice';
 import mmBestiary from '../../../modules/mm-core/bestiary.json';
 
-export type SaveKind = 'doom' | 'hold' | 'blast' | 'trick' | 'curse' | 'fear';
+export type SaveKind = 'death' | 'hold' | 'blast' | 'trick' | 'curse' | 'fear';
 export type AbilityKey = 'con' | 'str' | 'dex' | 'int' | 'wis' | 'cha';
 export type MonsterKind = 'animal' | 'fey beast' | 'monster' | 'fair folk' | 'dragon' | 'undead' | 'infernal' | 'qlippothic' | 'huge' | 'mortal';
 
@@ -22,7 +22,7 @@ export interface Monster {
   // Hit points as printed, e.g. "(3d6+6)x2" or "per hd".
   hp: string;
   attacks: string;
-  // Saving throw targets ("Doom 15+" is 15); missing where the book gives none.
+  // Saving throw targets ("Death 15+" is 15); missing where the book gives none.
   saves?: Partial<Record<SaveKind, number>>;
   // Ability adjustments for animals and fey beasts, as the stat block prints them.
   adjustments?: Partial<Record<AbilityKey, number>>;

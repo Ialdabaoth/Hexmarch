@@ -167,14 +167,19 @@ export function hasExpertise(c: Pick<Character, 'rules' | 'classId'>, talent: Ta
   return c.rules.getClass(c.classId).expertise?.includes(talent) ?? false;
 }
 
-// Carrying capacity is 6 + Str; past half of it you're encumbered, past all of it
-// burdened (p. 51). Load counts armor, heavy weapons, shields and polearms; the rest of
-// the pack is up to the player.
-export function carrying(c: Pick<Character, 'abilities' | 'data'>) {
-  const capacity = 6 + c.abilities.str;
+// Carrying capacity is the ruleset's "<base>+str" (6 + Str unless it says otherwise); past
+// half of it you're encumbered, past all of it burdened. Load counts armor, heavy weapons,
+// shields and polearms; the rest of the pack is up to the player. Dash speed comes from the
+// ruleset too, 20 paces or 10 while encumbered unless it says otherwise.
+export function carrying(c: Pick<Character, 'abilities' | 'data' | 'rules'>) {
+  const m = c.rules.mechanics;
+  const base = Number(/^(\d+)\+str$/.exec(m.encumbrance?.capacity ?? '')?.[1] ?? 6);
+  const capacity = base + c.abilities.str;
   const threshold = Math.floor(capacity / 2);
   const load = gearLoad(c.data.inventory.armor, c.data.inventory.weapons);
-  return { capacity, threshold, load, encumbered: load > threshold, burdened: load > capacity };
+  const encumbered = load > threshold;
+  const dash = encumbered ? (m.dash?.encumbered ?? 10) : (m.dash?.paces ?? 20);
+  return { capacity, threshold, load, encumbered, burdened: load > capacity, dash };
 }
 
 const twice = (expr: string, yes: boolean) => (yes ? `(${expr})×2` : expr);
