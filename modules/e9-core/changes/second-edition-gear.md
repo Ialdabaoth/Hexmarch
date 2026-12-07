@@ -1,0 +1,10 @@
+- **Second-edition arms and armor** (2E handbook pp. 28–31):
+  - Armor is Leather, Chainmail and Plate Armor. Its ids are unchanged.
+  - The Shield's properties now include harder Agility, Finesse and Stealth checks.
+  - Parry is a property on the Shortsword, Rapier, Longsword, Quarterstaff and Greatsword.
+  - The Hammer is a light weapon.
+  - Thrown ranges: Dagger 2, Handaxe 1, Sap 1.
+  - Bow and crossbow ranges: Shortbow 10, Crossbow 15, Longbow 15, Heavy Crossbow 20.
+  - Crossbows need reloading.
+  - The Lance's mounted use is in its properties.
+  - The equipment file adds an Inkbrush for the wizard's kit.
