@@ -99,7 +99,7 @@
 .pg .box { width: 1.2em; }
 .pg .empty th, .pg .empty td, .pg li.empty { border-bottom: 1px solid #c9b896; height: 1.5em; }
 .pg .list { margin: 0; padding: 0; list-style: none; }
-.pg .features li { margin-bottom: 3px; }
+.pg .features li { margin-bottom: 3px; white-space: pre-line; }
 .pg .items { columns: 2; column-gap: 18px; }
 .pg .items li { border-bottom: 1px solid #e2d6bd; padding: 2px 4px; break-inside: avoid; }
 .pg .small { font-size: 0.85em; color: #5b4a36; margin: 4px 0 0; }

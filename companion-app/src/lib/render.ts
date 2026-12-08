@@ -30,7 +30,8 @@ export function sheetView(data: SheetData, live?: LiveState) {
     emptySlots: cls.magic ? emptySlots(checkPreparations(cls.magic.slots, c.level, data.inventory.prepared, armor.penalty)) : [],
     abilities: ABILITIES.map((a) => ({ ...a, score: signed(c.abilities[a.id]), threshold: saveThreshold(c, a.id) })),
     talents: TALENTS.map((t) => ({ ...t, threshold: c.talents[t.id], expert: hasExpertise(c, t.id) })),
-    features: cls.features.filter((f) => f.level <= c.level),
+    // Shared features of the class's kind (every magic-user's) first, then the class's own.
+    features: c.rules.classFeatures(cls).filter((f) => f.level <= c.level),
     levels: c.sheet.levels(),
     signed,
     // Rarities print as C/U/R/L to keep the line short.

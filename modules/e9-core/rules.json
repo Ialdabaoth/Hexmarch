@@ -3,6 +3,19 @@
   "name": "E9",
   "source": "E9 System Reference Handbook, Second Edition (2027), CC BY-SA 4.0. Page numbers are the handbook's printed page numbers. Wizard and priest point to the Materia Mundi Compendium, Second Edition (their \"book\"): the handbook names them (p. 8) but does not print them.",
   "compendium": ["classes", "bestiary", "panoply", "procedures"],
+  "kinds": {
+    "magic-user": {
+      "name": "Magic-User",
+      "page": 11,
+      "features": [
+        {"name": "Prepared Magic", "level": 1, "text": "At first level, a Magic-User chooses a form of magic that they will learn to prepare. Each kind of magic is sufficiently different that a magic-user may only ever learn one kind; thus magic-user characters are often referred to by their type of magic (such as Wizard or Priest) rather than \"magic-users\"."},
+        {"name": "Skill Training", "level": 2, "text": "Each kind of magic-user has two skills that are related to their form of magic. At levels 2 and 6, you gain training in one of these skills; at levels 4 and 8, you gain training in the other. These skills will also allow you to re-prepare magic in the midst of exploring."},
+        {"name": "Preparations per Level", "level": 1, "text": "Magic is divided into five tiers, called 'circles'. All magic-users gain one new preparation per level until level 7, when their preparations begin to increase in circle instead:"},
+        {"name": "Preparing During Exploration", "level": 1, "text": "You can prepare during exploration, if you have an empty preparation of a suitable circle. This takes a number of skill checks equal to the magic’s circle; each roll takes one full exploration turn (10 minutes). You may use either of the two skills from your skill training to prepare your magics. Re-preparing magic requires intense focus; you are automatically surprised if an encounter occurs while you are attempting to re-prepare."},
+        {"name": "Simpler Magics", "level": 1, "text": "A magic-user may choose to prepare any of their magics into a higher-circle slot than necessary. While this does not provide any additional benefit, it is sometimes more useful (and faster) to prepare simpler magics.\n\nEach magic-user also has a set of even simpler magics that they can perform, such as a wizard's cantrips or a priest's rebuke. These magics do not expend a preparation.\n\nMagic-users may also use their preparations to prepare alchemical formulae, creating volatile elixirs, poisons, potions, or tinctures that are sustained by their magic."}
+      ]
+    }
+  },
   "mechanics": {
     "attackProgression": "fighters",
     "throwMin": 5,

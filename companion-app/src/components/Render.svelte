@@ -37,7 +37,7 @@
 {#if view}
   <div class="no-print toolbar">
     <div class="row">
-      <button class="ghost" onclick={() => (app.view = { name: 'sheet', id })}>‹ Sheet</button>
+      <button class="ghost" onclick={() => (app.view = { name: 'list' })}>‹ Back</button>
       <div class="grow"></div>
       <button class="primary" onclick={savePdf}>Save as PDF</button>
     </div>
