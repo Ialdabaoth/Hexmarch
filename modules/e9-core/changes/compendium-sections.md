@@ -1,1 +1,1 @@
-rules.json gains "compendium": the Companion Rules tab foldouts, in order (classes, origins, bestiary, panoply, procedures). Materia Mundi inherits it unless it sets its own.
+rules.json gains "compendium": the Companion Rules tab foldouts, in order. E9 shows classes, bestiary, panoply and procedures; with only humans it has no Origins foldout (Heph 2026-12-08). Materia Mundi sets its own list.
