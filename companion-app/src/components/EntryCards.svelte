@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import type { MagicEntry } from '../equipment/equipment';
   import { layoutFor } from '../lib/layout/layouts';
-  import { magicCardScope, magicIcon } from '../lib/layout/card-scope';
+  import { magicCardScope, magicIconSvg } from '../lib/layout/card-scope';
   import LayoutNodes, { type LayoutFrame } from './layout/LayoutNodes.svelte';
 
   // Index cards, one entry each (Heph 2026-12-08: 3 x 5 in, front only), on the ruleset's module art
@@ -86,7 +86,7 @@
 {#if lay?.surfaces['card-magic']}
   <div class="cards" bind:this={box}>
     {#each cards as c, i (c.key)}
-      {#snippet slot(cls: string)}{#if magicIcon(c.e)}<img class={cls} src={magicIcon(c.e)} alt="" />{/if}{/snippet}
+      {#snippet slot(cls: string)}{#if magicIconSvg(c.e)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e), `i${i}-`)}</span>{/if}{/snippet}
       {@const frame = { actions: {}, portrait: slot } satisfies LayoutFrame}
       <article class="entry-card {lay.scope}" data-key={c.key}>
         <div class="card-face sys-{slug(c.e.system)} {(c.e.tags ?? []).map((t) => `tag-${slug(t)}`).join(' ')}">
@@ -107,6 +107,8 @@
   .entry-card { position: relative; width: 100%; max-width: 3in; aspect-ratio: 3 / 5; background: #fff; color: #231f20; container-type: inline-size; overflow: hidden; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
   .card-face { position: absolute; inset: 0; }
   .card-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .entry-card :global(.icon-svg) { display: block; }
+  .entry-card :global(.icon-svg svg) { display: block; width: 100%; height: 100%; }
   .card-art :global(svg) { display: block; width: 100%; height: 100%; }
   .on-card { position: absolute; inset: 0; }
   @media print {

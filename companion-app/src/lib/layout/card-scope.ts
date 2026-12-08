@@ -52,3 +52,14 @@ export function magicIcon(e: MagicEntry, files: Record<string, string> = icons):
   }
   return '';
 }
+
+// The same icon as SVG source, drawn inline in the card's line colour (Heph 2026-12-08: symbols the colour of the
+// borders): black strokes and fills become var(--card-line).
+const iconSources = import.meta.glob<string>('../../../../modules/*/layout/icons/*.svg', { eager: true, query: '?raw', import: 'default' });
+export function magicIconSvg(e: MagicEntry, files: Record<string, string> = iconSources): string {
+  const src = magicIcon(e, files);
+  return src
+    .replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<!--[^]*?-->/g, '')
+    .replace(/\b(stroke|fill)\s*:\s*(#000(?:000)?|black)\b/gi, '$1:var(--card-line,#231f20)')
+    .trim();
+}
