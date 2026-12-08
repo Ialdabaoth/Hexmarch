@@ -34,8 +34,9 @@
   let tree = $derived.by((): Node[] => {
     const items = catalog.items;
     const magic = catalog.magic;
-    const circles = (system: string, n: number): Node[] =>
-      CIRCLES.slice(0, n).map((c, i) => ({
+    // One list per circle, up to the highest circle the data has for that system.
+    const circles = (system: string): Node[] =>
+      CIRCLES.slice(0, Math.max(0, ...magic.filter((m) => m.system === system).map((m) => m.circle ?? 0))).map((c, i) => ({
         label: `${c} Circle`,
         entries: magic.filter((m) => m.system === system && m.circle === i + 1).map((m) => entry(m)).sort(byName)
       }));
@@ -66,9 +67,9 @@
       {
         label: 'Magic',
         children: [
-          { label: 'Arcane Spells', children: [{ label: 'Cantrips', entries: cantrips }, ...circles('arcane', 5)] },
-          { label: 'Divine Miracles', children: [{ label: 'Rebuke the Unholy', href: wikiPage('Miracles#divine-rebuke') }, ...circles('divine', 5)] },
-          { label: 'Primal Druidcraft', children: circles('primal', 4) },
+          { label: 'Arcane Spells', children: [{ label: 'Cantrips', entries: cantrips }, ...circles('arcane')] },
+          { label: 'Divine Miracles', children: [{ label: 'Rebuke the Unholy', href: wikiPage('Miracles#divine-rebuke') }, ...circles('divine')] },
+          { label: 'Primal Druidcraft', children: circles('primal') },
           { label: 'Dweomercraft', children: dweomers }
         ]
       }
