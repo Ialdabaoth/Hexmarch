@@ -12,19 +12,19 @@ const warrior = () => createSheet({ name: 'W', origin: 'human', classId: 'fighte
 const live = (s: ReturnType<typeof warrior>) => new Character(s, freshState());
 
 describe('magic item effects', () => {
-  it('adds an elemental weapon\'s dice and damage type, scaled by rarity', () => {
+  it('adds an elemental weapon\'s dice and damage type, by the weapon\'s size (2E)', () => {
     const s = warrior();
     const sword = s.inventory.weapons.find((w) => w.type === 'Longsword')!;
     sword.enchantment = { ref: 'mm:flametongue', name: 'Flametongue', rarity: 'rare' };
     const c = live(s);
     const g = equipment(c);
-    // The dweomer's damage replaces the masterwork +1.
-    expect(g.damage).toBe('d6+2+3d6');
-    expect(g.damageTypes).toBe('slashing, 3d6 fire');
-    expect(damageRoll({ who: 'W', label: 'Damage', parts: g.damageParts }, () => 0).parts).toEqual([{ amount: 3, type: 'slashing' }, { amount: 3, type: 'fire' }]);
+    // The dweomer's damage replaces the masterwork +1; a medium weapon adds 2d6 whatever the rarity.
+    expect(g.damage).toBe('d6+2+2d6');
+    expect(g.damageTypes).toBe('slashing, 2d6 fire');
+    expect(damageRoll({ who: 'W', label: 'Damage', parts: g.damageParts }, () => 0).parts).toEqual([{ amount: 3, type: 'slashing' }, { amount: 2, type: 'fire' }]);
     // There are no attack bonuses.
     expect(attackThresholds(c)).toEqual(attackThresholds(live(warrior())));
-    expect(c.magic.lines()).toContainEqual({ source: sword.name, text: '+3d6 fire damage (melee)' });
+    expect(c.magic.lines()).toContainEqual({ source: sword.name, text: '+2d6 fire damage (melee)' });
   });
 
   it('counts only the best bonus, and lifts abilities past +3', () => {
@@ -58,7 +58,8 @@ describe('magic item effects', () => {
     robes.enchantment = { ref: 'mm:mage-robes', name: 'Mage Robes', rarity: 'legendary' };
     robed.inventory.armor = [robes];
     robed.inventory.worn = robes.id;
-    expect(equipment(live(robed)).defense).toBe(4);
+    // 2E Mage Robes: Armor 2 at any rarity.
+    expect(equipment(live(robed)).defense).toBe(2);
   });
 
   it('checks what armor is worn and which attack is made', () => {
@@ -75,7 +76,8 @@ describe('magic item effects', () => {
     archer.inventory.wielded = [bow.id, bow.id];
     const c = live(archer);
     expect(attackThresholds(c)).toEqual(attackThresholds(live(warrior())));
-    expect(equipment(c).damage).toBe('2d6+2');
+    // 2E Windbow: +20 paces and easier attacks, no damage bonus.
+    expect(equipment(c).damage).toBe('2d6+1');
     expect(equipment(c).damageTypes).toBe('piercing');
   });
 
@@ -94,25 +96,25 @@ describe('magic item effects', () => {
     s.inventory.wielded = [bow.id, ''];
     expect(equipment(live(s)).damage).toBe('d6+1');
     const sword = s.inventory.weapons.find((w) => w.type === 'Longsword')!;
-    sword.enchantment = { ref: 'mm:keen-blade', name: 'Keen Blade' };
+    sword.enchantment = { ref: 'mm:aetheric-blade', name: 'Aetheric Blade' };
     s.inventory.wielded = [sword.id, ''];
     expect(equipment(live(s)).damage).toBe('d6+3');
   });
 
-  it('makes a firearm deal its piercing damage again as thunder', () => {
+  it('gives a firearm thunder dice by its size (2E)', () => {
     const s = warrior();
     const gun = newWeapon(mm, 'Crossbow');
     gun.enchantment = { ref: 'mm:firearm', name: 'Firearm', rarity: 'uncommon' };
     s.inventory.weapons.push(gun);
     s.inventory.wielded = [gun.id, gun.id];
     const g = equipment(live(s));
-    expect(g.damage).toBe('(d6)×2');
-    expect(g.damageTypes).toBe('piercing, equal thunder');
-    expect(live(s).magic.lines()[0].text).toBe('An equal amount of thunder damage');
+    expect(g.damage).toBe('d6+2d6');
+    expect(g.damageTypes).toBe('piercing, 2d6 thunder');
+    expect(live(s).magic.lines()[0].text).toBe('+2d6 thunder damage');
     const hit = damageRoll({ who: 'W', label: 'Damage', parts: g.damageParts }, () => 0.5);
-    expect(hit.parts).toEqual([{ amount: 4, type: 'piercing' }, { amount: 4, type: 'thunder' }]);
-    expect(hit.total).toBe(8);
-    expect(damageLine(hit)).toBe('4 piercing + 4 thunder');
+    expect(hit.parts).toEqual([{ amount: 4, type: 'piercing' }, { amount: 8, type: 'thunder' }]);
+    expect(hit.total).toBe(12);
+    expect(damageLine(hit)).toBe('4 piercing + 8 thunder');
   });
 
   it('gives a magic weapon its fixed rarity\'s dice (2E)', () => {
