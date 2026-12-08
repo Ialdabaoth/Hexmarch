@@ -1,0 +1,1 @@
+rules.json gains "bestiary": huge creatures (sizes starting "Huge") print as a page, animals can be beast companions, and the words that make an attack ranged. A ruleset that extends e9 replaces these key by key.

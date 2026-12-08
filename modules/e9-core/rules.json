@@ -3,6 +3,12 @@
   "name": "E9",
   "source": "E9 System Reference Handbook, Second Edition (2027), CC BY-SA 4.0. Page numbers are the handbook's printed page numbers. Wizard and priest point to the Materia Mundi Compendium, Second Edition (their \"book\"): the handbook names them (p. 8) but does not print them.",
   "compendium": ["classes", "bestiary", "panoply", "procedures"],
+  "bestiary": {
+    "_about": "How the apps treat bestiary creatures (Heph 2026-12-08: nothing hard-coded). huge = what prints as a whole page instead of a card: creatures of these kinds or whose size starts with one of these words. companions = kinds a character can keep as a beast companion (with a fixed level). ranged = words in a creature's attack line that make an attack ranged (each matches at the start of a word).",
+    "huge": {"kinds": [], "sizes": ["Huge"]},
+    "companions": {"kinds": ["animal"]},
+    "ranged": ["range", "thrown", "spit", "breath", "shot", "bow", "sling"]
+  },
   "magic": {
     "_about": "How the apps show magic (Heph 2026-12-08: nothing hard-coded, the rules say what to render). systems: one per kind of magic, by the id equipment magic[].system uses; heading = its Panoply list, noun = what one entry is called, tags = what its tags are called, by = circle or rarity, card = a printed card's type line from {name}, {noun}, {tags} and {form}. circles = the circle names, in order.",
     "circles": ["First", "Second", "Third", "Fourth", "Fifth"],

@@ -3,11 +3,15 @@
 // point into them with references like "mm:giant-rat", as they do for equipment.
 
 import { roll, type Rng } from '../lib/dice';
-import mmBestiary from '../../../modules/mm-core/bestiary.json';
+import type { Ruleset } from '../rules/rules';
+
+// Every module's bestiary file (modules/<module>/bestiary.json); each says which rulesets it is for.
+const FILES = import.meta.glob<BestiaryFile>('../../../modules/*/bestiary.json', { eager: true, import: 'default' });
 
 export type SaveKind = 'death' | 'hold' | 'blast' | 'trick' | 'curse' | 'fear';
 export type AbilityKey = 'con' | 'str' | 'dex' | 'int' | 'wis' | 'cha';
-export type MonsterKind = 'animal' | 'fey beast' | 'monster' | 'fair folk' | 'dragon' | 'undead' | 'infernal' | 'qlippothic' | 'huge' | 'mortal';
+// A creature's kind, as its bestiary file names it ("animal", "fey beast"): the files say which kinds there are.
+export type MonsterKind = string;
 
 export interface Monster {
   id: string;
@@ -67,13 +71,40 @@ export class Bestiary {
     return [...this.byRef.values()];
   }
 
-  // Animals and fey beasts with a fixed level: the ones a druid or hunter can keep.
-  companions(): WithRef<Monster>[] {
-    return this.list().filter((m) => (m.kind === 'animal' || m.kind === 'fey beast') && typeof m.level === 'number');
+  // The creatures of the files meant for a ruleset.
+  forRules(rules: Ruleset): WithRef<Monster>[] {
+    const ids = new Set(this.files.filter((f) => f.rules?.includes(rules.id)).map((f) => f.id));
+    return this.list().filter((m) => ids.has(m.ref.slice(0, m.ref.indexOf(':'))));
+  }
+
+  // The kinds there are, in the order the files first use them.
+  kinds(rules: Ruleset): string[] {
+    return [...new Set(this.forRules(rules).map((m) => m.kind))];
+  }
+
+  // Creatures of the ruleset's companion kinds (rules.json bestiary.companions) with a fixed level: the ones a
+  // character can keep as a beast companion.
+  companions(rules: Ruleset): WithRef<Monster>[] {
+    const kinds = rules.bestiary.companions?.kinds ?? [];
+    return this.forRules(rules).filter((m) => kinds.includes(m.kind) && typeof m.level === 'number');
   }
 }
 
-export const BESTIARY = new Bestiary([mmBestiary as BestiaryFile]);
+export const BESTIARY = new Bestiary(Object.keys(FILES).sort().map((p) => FILES[p]));
+
+// Huge creatures don't fit an index card: they print as a whole page (Heph 2026-12-08). The ruleset says which
+// kinds and sizes are huge (rules.json bestiary.huge).
+export function isHuge(m: Monster, rules: Ruleset): boolean {
+  const h = rules.bestiary.huge ?? {};
+  return (h.kinds ?? []).includes(m.kind) || (h.sizes ?? []).some((s) => m.size?.toLowerCase().startsWith(s.toLowerCase()));
+}
+
+// Whether an attack line has a ranged attack: one of the ruleset's words (rules.json bestiary.ranged) starts a word in it.
+export function isRanged(attacks: string, rules: Ruleset): boolean {
+  const words = rules.bestiary.ranged ?? [];
+  const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return words.length > 0 && new RegExp(`\\b(?:${words.map(esc).join('|')})`, 'i').test(attacks);
+}
 
 // The level as one number: a range counts from its low end.
 export function levelOf(m: Monster): number | undefined {

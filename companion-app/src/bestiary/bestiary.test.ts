@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beastFollower } from '../lib/character';
-import { BESTIARY, levelOf, rollHp } from './bestiary';
+import { BESTIARY, isHuge, isRanged, levelOf, rollHp } from './bestiary';
+import { Ruleset, rulesFor } from '../rules/rules';
 
 const MAX = () => 0.99; // every die shows its top face
 
@@ -19,13 +20,28 @@ describe('bestiary', () => {
   });
 
   it('offers animals and fey beasts with a fixed level as companions', () => {
-    const names = BESTIARY.companions().map((m) => m.name);
+    const names = BESTIARY.companions(rulesFor('mm')).map((m) => m.name);
     expect(names).toContain('Dire Wolf');
     expect(names).toContain('War Horse');
     expect(names).toContain('Pegasus');
     expect(names).not.toContain('Wraith');
     expect(names).not.toContain('Dragonborn');
-    for (const m of BESTIARY.companions()) expect(levelOf(m)).toBeTypeOf('number');
+    for (const m of BESTIARY.companions(rulesFor('mm'))) expect(levelOf(m)).toBeTypeOf('number');
+  });
+
+  it('takes companion kinds, huge kinds and sizes, and ranged words from the rules (Heph: nothing hard-coded)', () => {
+    const mm = rulesFor('mm'), e9 = rulesFor('e9');
+    expect(BESTIARY.companions(e9).map((m) => m.name)).not.toContain('Pegasus');
+    expect(BESTIARY.kinds(mm)).toContain('fey beast');
+    expect(isHuge(BESTIARY.get('mm:wraith')!, mm)).toBe(false);
+    for (const m of BESTIARY.list().filter((x) => x.kind === 'huge')) expect(isHuge(m, mm), m.name).toBe(true);
+    const other = new Ruleset({ ...mm.options, id: 'other', bestiary: { huge: { sizes: ['Medium'] }, ranged: ['bite'] } });
+    expect(BESTIARY.forRules(other)).toEqual([]);
+    expect(isHuge({ ...BESTIARY.get('mm:wraith')!, size: 'Medium' }, other)).toBe(true);
+    expect(isRanged('Bite d6', other)).toBe(true);
+    expect(isRanged('Bite d6', mm)).toBe(false);
+    expect(isRanged('Bow 2d6', mm)).toBe(true);
+    expect(isRanged('Spits acid', mm)).toBe(true);
   });
 
   it('reads a range by its low end', () => {

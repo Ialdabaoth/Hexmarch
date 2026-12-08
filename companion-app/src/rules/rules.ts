@@ -366,6 +366,15 @@ export interface RulesetOptions {
   // The ruleset this one adds to ("e9"): see extendRules.
   extends?: string;
   magic?: MagicRules;
+  bestiary?: BestiaryRules;
+}
+
+// How the apps treat bestiary creatures (rules.json "bestiary"): what prints as a page, which kinds can be beast
+// companions, and the words that make an attack ranged.
+export interface BestiaryRules {
+  huge?: { kinds?: string[]; sizes?: string[] };
+  companions?: { kinds?: string[] };
+  ranged?: string[];
 }
 
 // A ruleset that "extends" another holds only what it adds. It gets everything of the base, then
@@ -387,6 +396,7 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     renamedClasses: { ...base.renamedClasses, ...add.renamedClasses },
     kinds: extendKinds(base.kinds, add.kinds),
     magic: extendMagic(base.magic, add.magic),
+    bestiary: { ...base.bestiary, ...add.bestiary },
     equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
   };
 }
@@ -437,6 +447,10 @@ export class Ruleset {
   get magic(): Required<MagicRules> {
     const m = this.options.magic ?? {};
     return { circles: m.circles ?? [], systems: m.systems ?? [], rarities: m.rarities ?? [] };
+  }
+
+  get bestiary(): BestiaryRules {
+    return this.options.bestiary ?? {};
   }
 
   magicSystem(id: string): MagicSystemDef | undefined {

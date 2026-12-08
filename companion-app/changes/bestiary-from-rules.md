@@ -1,0 +1,1 @@
+The Bestiary follows the rules (Heph 2026-12-08: nothing hard-coded): it loads every module's bestiary file meant for the ruleset, its kind filter lists the kinds those files use, saves and ability adjustments follow the ruleset's abilities, and what prints as a page, which creatures can be beast companions and which attacks count as ranged come from rules.json `bestiary`.

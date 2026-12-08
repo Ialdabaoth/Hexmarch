@@ -1,10 +1,10 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { app } from '../lib/app.svelte';
-  import { BESTIARY } from '../bestiary/bestiary';
+  import { BESTIARY, isHuge } from '../bestiary/bestiary';
   import { settingsRules } from '../rules/rules';
   import { layoutFor } from '../lib/layout/layouts';
-  import { creatureScope, isHuge, levelLabel, textBlocks, type PrintMonster } from '../lib/layout/creature-scope';
+  import { creatureScope, levelLabel, textBlocks, type PrintMonster } from '../lib/layout/creature-scope';
   import type { Scope } from '../lib/layout/values';
   import LayoutNodes, { type LayoutFrame } from './layout/LayoutNodes.svelte';
 
@@ -15,8 +15,8 @@
   let rules = $derived(settingsRules(app.settings.rules));
   let lay = $derived(layoutFor(rules.id));
   let monsters = $derived(refs.map((r) => BESTIARY.get(r) as PrintMonster | undefined).filter((m): m is PrintMonster => !!m));
-  let small = $derived(monsters.filter((m) => !isHuge(m)));
-  let pages = $derived(monsters.filter(isHuge));
+  let small = $derived(monsters.filter((m) => !isHuge(m, rules)));
+  let pages = $derived(monsters.filter((m) => isHuge(m, rules)));
   const frame: LayoutFrame = { actions: {} };
   const MIN = 0.6;
   let box: HTMLElement | undefined = $state();
@@ -24,13 +24,13 @@
   // Where a creature's text goes on to another back: line numbers into its text split at "\n".
   let breaks = $state<Record<string, number[]>>({});
   $effect(() => { void refs; breaks = {}; });
-  const linesOf = (m: PrintMonster) => String((creatureScope(m).d as { text: string }).text).split('\n');
+  const linesOf = (m: PrintMonster) => String((creatureScope(m, rules).d as { text: string }).text).split('\n');
 
   // Each creature: its front, then one back or more ("(cont.)"); the skills sit on the first back, the page on the last.
   interface Face { key: string; m: PrintMonster; surface: 'card-front' | 'creature-back'; scope: Scope; from: number; to: number }
   let faces = $derived(
     small.flatMap((m): Face[] => {
-      const base = creatureScope(m), d = base.d as Record<string, unknown>, lines = linesOf(m);
+      const base = creatureScope(m, rules), d = base.d as Record<string, unknown>, lines = linesOf(m);
       const at = [0, ...(breaks[m.ref] ?? []), lines.length];
       return [
         { key: `${m.ref}#front`, m, surface: 'card-front', scope: base, from: 0, to: 0 },
