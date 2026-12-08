@@ -207,9 +207,10 @@
 .sys-primal.tag-water, .sys-arcane.tag-water { --card-ornament: #cfdcf0; --card-line: #1d3a6e; }
 .sys-primal.tag-air, .sys-arcane.tag-air { --card-ornament: #dcdee1; --card-line: #4a4f57; }
 .sys-primal.tag-flame, .sys-arcane.tag-flame { --card-ornament: #f2cdc4; --card-line: #8a1f12; }
-.sys-primal.tag-dream, .sys-arcane.tag-psychic { --card-ornament: #c6eaee; --card-line: #0d5c66; }
+.sys-primal.tag-beast { --card-ornament: #e3d2bf; --card-line: #5a3a1c; }
+.sys-primal.tag-dream, .sys-primal.tag-song, .sys-arcane.tag-psychic { --card-ornament: #c6eaee; --card-line: #0d5c66; }
 .sys-primal.tag-wyrd, .sys-arcane.tag-aetheric { --card-ornament: #e6d7f0; --card-line: #4b2a6b; }
-.sys-arcane.tag-elemental { --card-ornament: #d3e9c9; --card-line: #23532b; }
+.sys-primal.tag-wood, .sys-arcane.tag-elemental { --card-ornament: #d3e9c9; --card-line: #23532b; }
 .c-text { left: 10%; top: 21.6%; width: 80%; height: 65.4%; font-size: 4.4cqw; }
 .c-text p { margin: 0 0 0.45em; white-space: pre-line; }
 .c-cantrip { font-style: italic; }
