@@ -5,7 +5,7 @@
   import { beastFollower, blankFollower, quickFollower, talentThreshold, type Character, type Follower } from '../lib/character';
   import { BESTIARY, levelOf } from '../bestiary/bestiary';
   import { thresholdCheck } from '../lib/checks';
-  import { ATTITUDES, loyaltyDifficulty, maxFollowers, type Difficulty } from '../rules/rules';
+  import { loyaltyDifficulty, maxFollowers, type Difficulty } from '../rules/rules';
   import { combine, holdRoll } from '../lib/hold.svelte';
 
   let { character: c }: { character: Character } = $props();
@@ -34,7 +34,7 @@
   // Loyalty sets the difficulty (p. 30). A disgruntled follower or an oversized
   // retinue makes managing the others harder.
   function followerDifficulty(f: Follower): Difficulty {
-    let d = loyaltyDifficulty(f.attitude);
+    let d = loyaltyDifficulty(f.attitude, c.rules.attitudes);
     if (f.kind === 'follower' && (overLimit || (disgruntled && f.attitude !== 'Helpful'))) d = harder(d);
     return d;
   }
@@ -128,7 +128,7 @@
           <div>
             <label for="fa-{f.id}">Attitude</label>
             <select id="fa-{f.id}" bind:value={f.attitude} onchange={save}>
-              {#each ATTITUDES as a}<option value={a}>{a}</option>{/each}
+              {#each c.rules.attitudeNames as a}<option value={a}>{a}</option>{/each}
             </select>
           </div>
           {#if f.kind === 'beast'}

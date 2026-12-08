@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { ABILITIES, type AbilityId, type Ruleset } from '../rules/rules';
+  import { type AbilityId, type Ruleset } from '../rules/rules';
   import PageRef from './PageRef.svelte';
 
   // The chosen rules' origins: abilities, classes, features, and their kinds (beastfolk, troll elements).
   let { rules }: { rules: Ruleset } = $props();
   let open = $state<string | null>(null);
-  const short = (ids: AbilityId[] = []) => ids.map((a) => ABILITIES.find((x) => x.id === a)?.short ?? a).join(', ');
+  const short = (ids: AbilityId[] = []) => ids.map((a) => rules.abilities.find((x) => x.id === a)?.short ?? a).join(', ');
 </script>
 
 <details class="section">

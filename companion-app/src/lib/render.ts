@@ -4,7 +4,7 @@
 import { Character, attackThresholds, carrying, equipment, freshState, type LiveState, hasExpertise, hitDieLabel, saveThreshold, xpToNext } from './character';
 import type { SheetData } from './sheet';
 import type { DamagePart } from './checks';
-import { ABILITIES, TALENTS, originLabel, type Difficulty } from '../rules/rules';
+import { originLabel, type Difficulty } from '../rules/rules';
 import { armorEffect, checkPreparations, emptySlots } from './magic';
 
 export function sheetView(data: SheetData, live?: LiveState) {
@@ -28,8 +28,8 @@ export function sheetView(data: SheetData, live?: LiveState) {
     magicBlockedBy: armor.blockedBy,
     // The circle of each slot this level hasn't filled yet (spent preparations still fill theirs).
     emptySlots: cls.magic ? emptySlots(checkPreparations(cls.magic.slots, c.level, data.inventory.prepared, armor.penalty)) : [],
-    abilities: ABILITIES.map((a) => ({ ...a, score: signed(c.abilities[a.id]), threshold: saveThreshold(c, a.id) })),
-    talents: TALENTS.map((t) => ({ ...t, threshold: c.talents[t.id], expert: hasExpertise(c, t.id) })),
+    abilities: c.rules.abilities.map((a) => ({ ...a, score: signed(c.abilities[a.id]), threshold: saveThreshold(c, a.id) })),
+    talents: c.rules.skills.map((t) => ({ ...t, threshold: c.talents[t.id], expert: hasExpertise(c, t.id) })),
     // Shared features of the class's kind (every magic-user's) first, then the class's own.
     features: c.rules.classFeatures(cls).filter((f) => f.level <= c.level),
     levels: c.sheet.levels(),

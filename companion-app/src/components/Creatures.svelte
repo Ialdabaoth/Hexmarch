@@ -5,7 +5,7 @@
   import { thresholdCheck } from '../lib/checks';
   import { combine, holdRoll } from '../lib/hold.svelte';
   import { wikiForMonster } from '../lib/wiki';
-  import { ATTITUDES, TALENTS, findRules, rulesFor, settingsRules, type Difficulty } from '../rules/rules';
+  import { findRules, rulesFor, settingsRules, type Difficulty } from '../rules/rules';
   import { BESTIARY } from '../bestiary/bestiary';
   import {
     SAVE_KINDS, TemplateError, creatureFollower, damageRollEntry, newCreature, reactionEntry, rollNpcSheet, saveTarget, sheetStats,
@@ -194,7 +194,7 @@
   const lvl = (c: Creature) => Math.floor(c.stats.level);
   const attackAt = (c: Creature) => rules.throw(c.stats.abilities.str + lvl(c));
   const talentAt = (c: Creature) => c.stats.talentThreshold ?? rules.npcTalentThreshold(lvl(c));
-  const talentName = (id: string) => TALENTS.find((t) => t.id === id)?.name ?? id;
+  const talentName = (id: string) => rules.skills.find((t) => t.id === id)?.name ?? id;
   const levelText = (l: number) => (l === 0.5 ? '½' : String(l));
 
   async function attack(c: Creature, a: Attack, d: Difficulty) {
@@ -363,7 +363,7 @@
           <div>
             <label for="ca-{c.id}">Attitude</label>
             <select id="ca-{c.id}" bind:value={c.attitude} onchange={save}>
-              {#each ATTITUDES as a}<option value={a}>{a}</option>{/each}
+              {#each rules.attitudeNames as a}<option value={a}>{a}</option>{/each}
             </select>
           </div>
           <div>
@@ -381,7 +381,7 @@
           {#each c.stats.talents as t}<button class="chip" onclick={() => removeTalent(c, t)} aria-label="Remove {talentName(t)}">{talentName(t)} ×</button>{/each}
           <select aria-label="Add a skill" onchange={(e) => addTalent(c, e.currentTarget)}>
             <option value="">Add a skill…</option>
-            {#each TALENTS.filter((t) => !c.stats.talents.includes(t.id)) as t}<option value={t.id}>{t.name}</option>{/each}
+            {#each rules.skills.filter((t) => !c.stats.talents.includes(t.id)) as t}<option value={t.id}>{t.name}</option>{/each}
           </select>
         </div>
         <label for="cnotes-{c.id}">Notes</label>

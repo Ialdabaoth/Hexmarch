@@ -8,7 +8,7 @@
     type Abilities
   } from '../lib/character';
   import {
-    ABILITIES, ABILITY_LABELS, DEFAULT_RULES, RULESETS, TALENTS, hasKind, isBuiltInRules, isPickableRules, originLabel, rulesFor, settingsRules,
+    DEFAULT_RULES, RULESETS, hasKind, isBuiltInRules, isPickableRules, originLabel, rulesFor, settingsRules,
     type OriginRollStep,
     type AbilityId, type ClassId, type OriginId, type TalentId
   } from '../rules/rules';
@@ -122,7 +122,7 @@
   function setOdd(ability: AbilityId, id: string) {
     if (!oddChoice(ability)) return;
     const [odd, rest] = oddValues(ability);
-    for (const x of TALENTS.filter((x) => x.ability === ability)) talentBase[x.id] = x.id === id ? odd : rest;
+    for (const x of rules.skills.filter((x) => x.ability === ability)) talentBase[x.id] = x.id === id ? odd : rest;
   }
 
   function used(id: AbilityId): string {
@@ -173,13 +173,13 @@
     {#if rules.getOrigin(origin).subtypes?.length}
       <label class="small" for="origin-subtype">Kind</label>
       <select id="origin-subtype" bind:value={subtype} onchange={() => (rolled = false)}>
-        {#each rules.getOrigin(origin).subtypes ?? [] as s}<option value={s.id}>{s.name}{#if s.enhanced?.length} ({s.enhanced.map((a) => ABILITIES.find((x) => x.id === a)!.short).join(', ')} enhanced){/if}</option>{/each}
+        {#each rules.getOrigin(origin).subtypes ?? [] as s}<option value={s.id}>{s.name}{#if s.enhanced?.length} ({s.enhanced.map((a) => rules.abilities.find((x) => x.id === a)!.short).join(', ')} enhanced){/if}</option>{/each}
       </select>
     {/if}
     <p class="small muted">
       {#if originSteps.length}Rolled {originSteps.map((s) => `${s.table} ${s.roll}`).join(', ')}: {originLabel(rules, origin, subtype, form)}. {/if}
       {#if summary}{summary} {/if}
-      {#if o.enhanced.length}Enhanced: {o.enhanced.map((a) => ABILITIES.find((x) => x.id === a)!.short).join(', ')}. Deficient: {o.deficient.map((a) => ABILITIES.find((x) => x.id === a)!.short).join(', ')}.{:else}No adjusted abilities.{/if}
+      {#if o.enhanced.length}Enhanced: {o.enhanced.map((a) => rules.abilities.find((x) => x.id === a)!.short).join(', ')}. Deficient: {o.deficient.map((a) => rules.abilities.find((x) => x.id === a)!.short).join(', ')}.{:else}No adjusted abilities.{/if}
       Height {o.height} in. {o.note ?? ''}
     </p>
   </section>
@@ -191,7 +191,7 @@
     </div>
     <label class="check small"><input type="checkbox" bind:checked={manual} /> Edit/Keep these abilities (for an existing character)</label>
     <div class="abilities">
-      {#each ABILITIES as a}
+      {#each rules.abilities as a}
         <div class="ab">
           <div class="small muted">{a.short}{o.enhanced.includes(a.id) ? ' [+]' : o.deficient.includes(a.id) ? ' [−]' : ''}</div>
           {#if manual}
@@ -200,7 +200,7 @@
             <div class="score">{rolled ? (abilities[a.id] > 0 ? '+' : '') + abilities[a.id] : '—'}</div>
             {#if rolled}<div class="tiny muted">{used(a.id)}</div>{/if}
           {/if}
-          {#if rolled || manual}<div class="tiny muted">{ABILITY_LABELS[abilities[a.id]]}</div>{/if}
+          {#if rolled || manual}<div class="tiny muted">{rules.scoreLabel(abilities[a.id])}</div>{/if}
         </div>
       {/each}
     </div>
@@ -208,8 +208,8 @@
       <details>
         <summary class="small muted">Swap one pair (if your referee allows it)</summary>
         <div class="row">
-          <select class="grow" bind:value={swapA} disabled={swapped}>{#each ABILITIES as a}<option value={a.id}>{a.short}</option>{/each}</select>
-          <select class="grow" bind:value={swapB} disabled={swapped}>{#each ABILITIES as a}<option value={a.id}>{a.short}</option>{/each}</select>
+          <select class="grow" bind:value={swapA} disabled={swapped}>{#each rules.abilities as a}<option value={a.id}>{a.short}</option>{/each}</select>
+          <select class="grow" bind:value={swapB} disabled={swapped}>{#each rules.abilities as a}<option value={a.id}>{a.short}</option>{/each}</select>
           <button onclick={swap} disabled={swapped || swapA === swapB}>Swap</button>
         </div>
       </details>
@@ -220,12 +220,12 @@
     <section class="card">
       <h3>3. Skills</h3>
       <p class="small muted">Each point above or below +0 moves one linked skill to 4+ or 6+. At ±1 or ±2 one skill is the odd one out: tap a skill to make it the odd one out.</p>
-      {#each ABILITIES.filter((a) => TALENTS.some((t) => t.ability === a.id)) as a}
+      {#each rules.abilities.filter((a) => rules.skills.some((t) => t.ability === a.id)) as a}
         {@const v = abilities[a.id]}
         {@const choose = oddChoice(a.id)}
         <div class="talentrow" role="group" aria-label="{a.name} skills">
           <span class="small muted">{a.short} {v > 0 ? '+' : ''}{v}</span>
-          {#each TALENTS.filter((t) => t.ability === a.id) as t}
+          {#each rules.skills.filter((t) => t.ability === a.id) as t}
             {@const odd = choose && talentBase[t.id] === oddValues(a.id)[0]}
             <button class="tal" class:moved={talentBase[t.id] !== 5} class:odd disabled={!choose} aria-pressed={choose ? odd : undefined}
               onclick={() => setOdd(a.id, t.id)}>{t.name} <span class="need"><b>{talentBase[t.id]}+</b> <span class="chance">({d6Chance(talentBase[t.id])}%)</span></span></button>
@@ -250,7 +250,7 @@
         <label for="first-training">Level 1 skill training</label>
         <select id="first-training" bind:value={firstTraining}>
           <option value={undefined}>Choose…</option>
-          {#each rules.trainableAt(cls, 1) as t}<option value={t}>{TALENTS.find((x) => x.id === t)!.name}</option>{/each}
+          {#each rules.trainableAt(cls, 1) as t}<option value={t}>{rules.skills.find((x) => x.id === t)!.name}</option>{/each}
         </select>
       {/if}
     </section>

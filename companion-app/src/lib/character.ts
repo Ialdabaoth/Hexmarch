@@ -226,14 +226,15 @@ export function xpToNext(c: Rated): number {
   return (c.level + 1) * (cls.parts?.length ?? 1);
 }
 
-export function rollTraits(rng: Rng = Math.random): string[] {
+// Personality traits: a d6 picks the column, a d6 the trait, until a column comes up twice (the ruleset's table).
+export function rollTraits(rng: Rng = Math.random, table: string[][] = NPC_TRAITS): string[] {
   const traits: string[] = [];
   const used = new Set<number>();
   while (true) {
-    const col = rollDie(6, rng) - 1;
+    const col = rollDie(table.length, rng) - 1;
     if (used.has(col)) break;
     used.add(col);
-    const trait = NPC_TRAITS[col][rollDie(6, rng) - 1];
+    const trait = table[col][rollDie(table[col].length, rng) - 1];
     if (!traits.includes(trait)) traits.push(trait);
   }
   return traits;
@@ -259,6 +260,6 @@ export function quickFollower(rules: Ruleset, rng: Rng = Math.random): Follower 
     abilities,
     hpMax: hp,
     hp,
-    traits: rollTraits(rng)
+    traits: rollTraits(rng, rules.npcTraits)
   };
 }

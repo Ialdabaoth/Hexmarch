@@ -1,0 +1,1 @@
+Abilities, skills, ability score labels, attitudes, NPC personality traits and worn magic-item slots come from the rules (Heph 2026-12-08: nothing hard-coded): the builder, sheet, followers, creatures and bestiary show the ruleset's own, and the printed sheet's game name is the ruleset's `brand` (or its name).

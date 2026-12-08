@@ -1,0 +1,1 @@
+rules.json gains the character data the apps used to carry themselves: "abilities" (with their saves), "scores" (3d6 total to score and label), "skills", "attitudes" (the 2d6 reaction table and how hard each attitude is to direct), "npcTraits" and "wornSlots". A ruleset that extends e9 may replace any of them.

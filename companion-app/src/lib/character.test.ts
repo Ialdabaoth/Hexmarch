@@ -29,7 +29,7 @@ const hollySheet = () =>
 
 describe('rules', () => {
   it('converts 3d6 to abilities', () => {
-    expect([3, 4, 8, 9, 12, 13, 16, 18].map(abilityFromRoll)).toEqual([-3, -2, -1, 0, 0, 1, 2, 3]);
+    expect([3, 4, 8, 9, 12, 13, 16, 18].map((t) => abilityFromRoll(t))).toEqual([-3, -2, -1, 0, 0, 1, 2, 3]);
   });
 
   it('rolls origins', () => {

@@ -11,7 +11,7 @@
   import { exportSheet } from '../lib/campaign';
   import { PARTS, partsIn, type Part } from '../lib/sheet';
   import { isWebImageUrl } from '../lib/portraits';
-  import { ABILITIES, TALENTS, originLabel, type Difficulty } from '../rules/rules';
+  import { originLabel, type Difficulty } from '../rules/rules';
   import { holdRoll } from '../lib/hold.svelte';
   import Followers from './Followers.svelte';
   import Magic from './Magic.svelte';
@@ -243,7 +243,7 @@
 
   {#snippet abilities()}
   <div class="grid2">
-    {#each ABILITIES as a}
+    {#each c.rules.abilities as a}
       {@const s = saveThreshold(c, a.id)}
       <button class="stat" use:holdRoll={(d) => check(`Save vs. ${a.save}`, 20, s, d)}>
         <span>
@@ -256,7 +256,7 @@
   </div>
   <h3>Ability check <span class="small muted">(d6 + ability)</span></h3>
   <div class="row checks">
-    {#each ABILITIES as a}
+    {#each c.rules.abilities as a}
       <button class="mini" use:holdRoll={(d) => rollExpr(`${a.name} check${d === 'normal' ? '' : ` (${d})`}`, `${{ easy: '2d6kh1', normal: 'd6', hard: '2d6kl1' }[d]}${c!.abilities[a.id] ? signed(c!.abilities[a.id]) : ''}`)}>{a.short}</button>
     {/each}
   </div>
@@ -265,10 +265,10 @@
   {#snippet talents()}
   <!-- One column per ability, like the card. -->
   <div class="talents">
-    {#each ABILITIES.filter((a) => TALENTS.some((t) => t.ability === a.id)) as a}
+    {#each c.rules.abilities.filter((a) => c.rules.skills.some((t) => t.ability === a.id)) as a}
       <div class="tcol">
         <span class="thead">{a.short} {signed(c.abilities[a.id])}</span>
-        {#each TALENTS.filter((t) => t.ability === a.id) as t}
+        {#each c.rules.skills.filter((t) => t.ability === a.id) as t}
           {@const th = talentThreshold(c, t.id)}
           <button class="stat talent" title={t.use} use:holdRoll={(d) => check(t.name, 6, th, d)}>
             <span>{t.name}{hasExpertise(c, t.id) ? '*' : ''}</span><strong>{th}+</strong>
@@ -294,7 +294,7 @@
       <ul class="features small">
         {#each c.sheet.levels() as l}
           <li>
-            Level {l.level}: {l.level === 1 ? 'started with ' : '+'}{l.hp} HP{l.training.length ? `, trained ${l.training.map((t) => TALENTS.find((x) => x.id === t)!.name).join(', ')}` : ''}{l.feat ? `, ${l.feat}` : ''}
+            Level {l.level}: {l.level === 1 ? 'started with ' : '+'}{l.hp} HP{l.training.length ? `, trained ${l.training.map((t) => c.rules.skills.find((x) => x.id === t)!.name).join(', ')}` : ''}{l.feat ? `, ${l.feat}` : ''}
           </li>
         {/each}
       </ul>
