@@ -34,6 +34,8 @@ describe('gear', () => {
     expect(damage(sword, undefined, false, 1)).toBe('d6+1');
     expect(damage(sword, undefined, true, 1)).toBe('2d6');
     expect(damage(sword, dagger, false, 1)).toBe('d6+1+d6');
+    // A ranged attack never adds the off-hand weapon's die.
+    expect(damage(newWeapon(mm, 'Light Crossbow'), dagger, false, 1)).toBe('d6');
     expect(damage(newWeapon(mm, 'Greatsword'), undefined, true, 1)).toBe('2d6+1');
     expect(damage(newWeapon(mm, 'Longbow'), undefined, true, 3)).toBe('2d6');
     expect(damage({ ...dagger, bonus: 1 }, undefined, false, 0)).toBe('d6+1');

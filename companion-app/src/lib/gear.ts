@@ -218,12 +218,12 @@ const plus = (n: number) => (n > 0 ? `+${n}` : n < 0 ? String(n) : '');
 
 // Damage dice for the weapon in the main hand (Compendium p. 49, E9 p. 35). A medium
 // melee weapon deals d6+Str in one hand or 2d6 in two; a light weapon in the off hand
-// adds its d6.
+// adds its d6 to a melee attack only: a ranged attack never gets the off-hand die.
 export function damage(main: WeaponItem | undefined, off: WeaponItem | undefined, bothHands: boolean, str: number): string {
   const offDie = off && !off.shield && off.id !== main?.id ? '+d6' : '';
   if (!main) return `d6${offDie}`;
   const bonus = weaponBonus(main);
-  if (main.ranged) return (main.size === 'heavy' ? '2d6' : 'd6') + plus(bonus) + offDie;
+  if (main.ranged) return (main.size === 'heavy' ? '2d6' : 'd6') + plus(bonus);
   if (main.size === 'light') return `d6${plus(bonus)}${offDie}`;
   if (main.size === 'heavy') return `2d6${plus(str + bonus)}`;
   return bothHands ? `2d6${plus(bonus)}` : `d6${plus(str + bonus)}${offDie}`;
