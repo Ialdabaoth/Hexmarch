@@ -65,4 +65,14 @@ describe('magic cards', () => {
     const keys = [...JSON.stringify(l.surfaces['card-magic']).matchAll(/"key":"([\w.]+)"/g)].map((m) => m[1]);
     for (const k of keys) expect(k.split('.').reduce<unknown>((o, p) => (o as Record<string, unknown>)?.[p], scope), k).not.toBeUndefined();
   });
+
+  it("Materia Mundi's card has a back: its colours and the symbol, no text (Heph 2026-12-08)", () => {
+    const l = layoutFor('mm')!;
+    expect(l.surfaces['card-magic-back']?.length).toBeGreaterThan(0);
+    expect(JSON.stringify(l.surfaces['card-magic-back'])).not.toContain('"key"');
+    const art = l.artSvg['card-magic-back']!;
+    for (const v of ['--card-ornament', '--card-field', '--card-line']) expect(art).toContain(`var(${v}`);
+    expect(art).not.toMatch(/(fill|stroke):#/);
+    expect(l.css).toContain('--card-field');
+  });
 });

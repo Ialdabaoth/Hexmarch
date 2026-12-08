@@ -88,10 +88,10 @@ describe('the E9 layout', () => {
     createSheet({ rules: 'e9', name: 'Ash', origin: 'human', classId: 'fighter', abilities, talentBase: defaultTalents(abilities) })
   ];
 
-  it('loads cleanly, with every surface but the magic card (each game draws its own: mm-core has one)', () => {
+  it('loads cleanly, with every surface but the magic card and its back (each game draws its own: mm-core has them)', () => {
     const e9 = LAYOUTS['e9-core'];
     expect(e9.problems).toEqual([]);
-    expect(Object.keys(e9.surfaces).sort()).toEqual(SURFACES.filter((s) => s !== 'card-magic').sort());
+    expect(Object.keys(e9.surfaces).sort()).toEqual(SURFACES.filter((s) => !s.startsWith('card-magic')).sort());
     expect(e9.css).toContain('.lay-e9-core .face .name');
     expect(layoutFor('e9')?.module).toBe('e9-core');
     expect(layoutFor('mm')?.modules).toEqual(['mm-core', 'e9-core']);
