@@ -228,6 +228,21 @@
         <button onclick={() => app.testDiscord()}>Try again</button>
       {/if}
     </p>
+    {#if app.discordBot}
+      <p class="small bot-line">
+        {#if !app.discordBacklog}
+          <span class="muted" title="Without it, posts made while this app is closed wait in the channel until you open their files by hand.">No backlog script: posts made while the app was closed aren't read.</span>
+          <a href={new URL('scribe/', siteRoot()).href} onclick={(e) => { e.preventDefault(); void app.goTo(new URL('scribe/', siteRoot()).href, 'Scribe'); }}>Set it up in Scribe › Discord</a>
+        {:else if app.backlogStatus.state === 'reading'}
+          <span class="muted">Reading what was posted while you were away…</span>
+        {:else if app.backlogStatus.state === 'read'}
+          <span class="success" title="Your backlog script read the channel when the app opened; anything since, the bot hears live.">Caught up: {app.backlogStatus.posts} {app.backlogStatus.posts === 1 ? 'post' : 'posts'} read from while you were away.</span>
+        {:else if app.backlogStatus.state === 'failed'}
+          <span class="failure">Backlog not read: {app.backlogStatus.reason}.</span>
+          <button onclick={() => app.catchUpAgain()}>Try again</button>
+        {/if}
+      </p>
+    {/if}
   {/if}
 </section>
 

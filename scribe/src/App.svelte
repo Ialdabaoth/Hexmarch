@@ -7,7 +7,7 @@
   import { applyAtlas, atlasEvent, type State } from './lib/parties';
   import { isWebhook, pingChoice, pingFrom, testPost, type PingKind } from './lib/discord';
   import type { UploadCheck, UploadReport } from '../../engine';
-  import { BOT_TOKENS, botAppId, botTokens, inviteLink as botInviteLink, testBot, webhookInfo, withBotToken, type GatewayStatus } from '../../engine';
+  import { BACKLOG_SCRIPT, BACKLOG_URLS, BOT_TOKENS, backlogUrls, botAppId, botTokens, inviteLink as botInviteLink, isBacklogUrl, readBacklog, testBot, webhookInfo, withBacklogUrl, withBotToken, type GatewayStatus } from '../../engine';
   import { appsScriptCode, appsScriptStore, githubStore, gitlabStore, handOff, messageLink, takeHandOffs, newKey, readMessageHash, servicesFor, staticServices, upload, type Services, type StoreKind } from '../../engine';
 
   const VERSION = __SCRIBE_VERSION__;
@@ -183,6 +183,37 @@
       botTest = await testBot(botSaved, channel);
     } catch (e) {
       botTest = { state: 'failed', reason: `couldn't read the webhook (${(e as Error).message})` };
+    }
+  }
+  // The bot's backlog script (engine/backlog.ts): reads what was posted while the Companion was closed. Its web app
+  // URL stays on this device next to the bot token (BACKLOG_URLS), never published.
+  let backlog = $state('');
+  let backlogSaved = $state('');
+  let backlogCopied = $state(false);
+  let backlogTest = $state<'' | 'testing' | string>('');
+  $effect(() => {
+    const id = campaignKey;
+    if (!id) return;
+    idbGet(BACKLOG_URLS).then((v) => { backlog = backlogSaved = backlogUrls(v)[id] ?? ''; }, () => {});
+  });
+  async function saveBacklog(url: string) {
+    if (!campaignKey || (url.trim() && !isBacklogUrl(url))) return;
+    await idbSet(BACKLOG_URLS, withBacklogUrl(await idbGet(BACKLOG_URLS), campaignKey, url));
+    backlog = backlogSaved = url.trim();
+    backlogTest = '';
+  }
+  async function copyBacklogScript() {
+    await navigator.clipboard.writeText(BACKLOG_SCRIPT);
+    backlogCopied = true;
+  }
+  async function runBacklogTest() {
+    backlogTest = 'testing';
+    try {
+      const channel = hookChannel || (await webhookInfo(postUrl)).channel;
+      const posts = await readBacklog(backlogSaved, botSaved, [{ id: channel }]);
+      backlogTest = `ok:${posts.length}`;
+    } catch (e) {
+      backlogTest = (e as Error).message;
     }
   }
   // The step the last test points back to.
@@ -786,6 +817,27 @@
                 {/if}
               </li>
             </ol>
+            {#if botSaved}
+              <div class="field"><button type="button" class="tip" data-tip="Your bot hears the channel only while your Companion is open, and Discord won't let a web page read older posts. A small Google Apps Script, run under your own Google account for free, can: when the Companion opens, it reads everything posted while it was closed. The script keeps nothing; your Companion sends it the bot token for each read.">While you're away</button> (optional)</div>
+              <ol class="small gh">
+                <li><button class="quiet" onclick={copyBacklogScript}>Copy the script</button>{#if backlogCopied} Copied.{/if} Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">a new Apps Script project</a>, replace everything in <code>Code.gs</code> with it, and save.</li>
+                <li>Press <button type="button" class="tip" data-tip="Type: Web app. Execute as: Me. Who has access: Anyone. Google asks you to allow access the first time; the script only talks to Discord."><strong>Deploy › New deployment</strong></button>, pick Web app, Execute as Me, Who has access Anyone, and Deploy.</li>
+                <li>
+                  Copy the <strong>Web app URL</strong> and paste it here.
+                  <input type="url" bind:value={backlog} onchange={() => saveBacklog(backlog)} placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" aria-label="Backlog script URL" />
+                  {#if backlog.trim() && !isBacklogUrl(backlog)}<p class="bad small">That isn't a web app URL. It starts with https://script.google.com/macros/s/ and ends in /exec.</p>{/if}
+                  {#if backlogSaved}<button onclick={() => saveBacklog('')}>Remove the script</button>{/if}
+                </li>
+                <li>
+                  <button disabled={!backlogSaved || backlogTest === 'testing'} onclick={runBacklogTest}>{backlogTest === 'testing' ? 'Testing…' : 'Test the script'}</button>
+                  {#if backlogTest.startsWith('ok:')}
+                    <span class="ok">The script works: it read the latest {backlogTest.slice(3)} {backlogTest.slice(3) === '1' ? 'post' : 'posts'} in the campaign channel. Your Companion now catches up whenever it opens.</span>
+                  {:else if backlogTest && backlogTest !== 'testing'}
+                    <p class="bad small">Not yet: {backlogTest}.</p>
+                  {/if}
+                </li>
+              </ol>
+            {/if}
           {/if}
         {/if}
         {#if postKind === 'script'}

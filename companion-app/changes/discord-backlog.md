@@ -1,0 +1,1 @@
+Referee mode: when the app opens (and when it comes back to the front, at most once a minute), your backlog script set up in Scribe reads everything posted in the campaign channel since the last post heard, and join requests land in the Inbox. Settings shows whether it caught up.

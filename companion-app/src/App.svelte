@@ -18,8 +18,8 @@
   onMount(() => {
     app.load();
     requestPersistence();
-    // Scribe saves the referee's bot; read it again whenever this window comes back to the front.
-    const again = () => document.visibilityState === 'visible' && app.loaded && void app.loadBotTokens();
+    // back in front: Scribe may have changed the bot or the backlog script, and posts may have come in while away
+    const again = () => document.visibilityState === 'visible' && app.loaded && void app.loadBotTokens().then(() => app.catchUpAgain());
     document.addEventListener('visibilitychange', again);
     window.addEventListener('focus', again);
     return () => {
