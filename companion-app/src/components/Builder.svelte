@@ -63,7 +63,7 @@
   function pickOrigin(id: OriginId) {
     origin = id;
     // Picking by hand clears what a roll gave; an origin with its own subtypes starts on the first.
-    subtype = rules.getOrigin(id).subtypes?.[0]?.name ?? '';
+    subtype = rules.getOrigin(id).subtypes?.[0]?.id ?? '';
     form = '';
     summary = '';
     if (!rules.getOrigin(id).classes.includes(classId)) classId = rules.getOrigin(id).classes[0];
@@ -173,7 +173,7 @@
     {#if rules.getOrigin(origin).subtypes?.length}
       <label class="small" for="origin-subtype">Kind</label>
       <select id="origin-subtype" bind:value={subtype} onchange={() => (rolled = false)}>
-        {#each rules.getOrigin(origin).subtypes ?? [] as s}<option value={s.name}>{s.name} ({s.enhanced.map((a) => ABILITIES.find((x) => x.id === a)!.short).join(', ')} enhanced)</option>{/each}
+        {#each rules.getOrigin(origin).subtypes ?? [] as s}<option value={s.id}>{s.name}{#if s.enhanced?.length} ({s.enhanced.map((a) => ABILITIES.find((x) => x.id === a)!.short).join(', ')} enhanced){/if}</option>{/each}
       </select>
     {/if}
     <p class="small muted">

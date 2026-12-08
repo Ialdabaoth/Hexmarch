@@ -192,3 +192,20 @@ test('flags: "easier" and branching on a flag; drift and choose effects', () => 
   assert.deepStrictEqual(P.run(l, 'which', { vars: { flags: {} } }).text, ['Not sure.']);
   assert.deepStrictEqual(P.run(l, 'which', { vars: { flags: { 'on-course': true } } }).text, ['On course.']);
 });
+
+test('a roll table as a procedure: labelled rolls, a called result passed back, and a die-roller rng', () => {
+  const f = { format: 'hexmarch-procedures/1', rules: ['mm'], procedures: {
+    origin: { steps: [{ roll: '1d6', as: 'r', label: 'Origin' }, { branch: 'r', ranges: [
+      { roll: [1, 5], steps: [{ result: { origin: 'human' } }] },
+      { roll: [6, 6], steps: [{ call: 'fey', as: 'o' }, { result: { var: 'o' } }] }] }] },
+    fey: { steps: [{ roll: '2d6', as: 'r', label: 'Fey origin' }, { branch: 'r', ranges: [
+      { roll: [2, 11], steps: [{ result: { origin: 'elf' } }] },
+      { roll: [12, 12], steps: [{ result: { origin: 'troll', choose: 'subtype' } }] }] }] } } };
+  const l = P.load('mm', [f], null), die = xs => ({ die: () => xs.shift() });
+  let e = P.run(l, 'origin', { rng: die([6, 6, 6]) });
+  assert.deepStrictEqual(e.result, { origin: 'troll', choose: 'subtype' });
+  assert.deepStrictEqual(e.rolls.map(r => [r.label, r.roll, r.total]), [['Origin', '1d6', 6], ['Fey origin', '2d6', 12]]);
+  e = P.run(l, 'origin', { rng: die([3]) });
+  assert.deepStrictEqual(e.result, { origin: 'human' });
+  assert.strictEqual(P.run(l, 'origin', { rng: seq(0.99, 0.0, 0.5) }).result.origin, 'elf');  // a plain rng still works
+});

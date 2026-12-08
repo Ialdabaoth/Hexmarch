@@ -45,12 +45,12 @@
     return a && lib.procs[a] ? { name: a, p: lib.procs[a] } : null;
   }
 
-  // dice: "2d6+1", "d20", "3"; rng() is in [0, 1)
+  // dice: "2d6+1", "d20", "3"; rng() is in [0, 1). An rng with a die(sides) method (1..sides) rolls each die with it instead
   function dice(expr, rng) {
     const s = String(expr).replace(/\s+/g, ''), m = s.match(/^(\d*)d(\d+)([+-]\d+)?$/i);
     if (!m) return /^-?\d+(\.\d+)?$/.test(s) ? { total: +s, rolls: [] } : null;
     const n = +(m[1] || 1), d = +m[2], rolls = [];
-    for (let i = 0; i < Math.min(n, 100); i++) rolls.push(1 + Math.floor(rng() * d));
+    for (let i = 0; i < Math.min(n, 100); i++) rolls.push(typeof rng.die === 'function' ? rng.die(d) : 1 + Math.floor(rng() * d));
     return { total: rolls.reduce((a, b) => a + b, 0) + +(m[3] || 0), rolls };
   }
 
@@ -133,6 +133,7 @@
       if (s.roll) {
         const r = rollOne(lib, value(s.roll, vars), ease(value(s.vs, vars), easier(s, vars), s.floor || 'easy'), vars.who, ctx, entry, depth);
         if (r && s.show && entry.rolls.length) entry.rolls[entry.rolls.length - 1].show = true;
+        if (r && s.label && entry.rolls.length) entry.rolls[entry.rolls.length - 1].label = fill(s.label, vars);
         if (s.as) vars[s.as] = r;
         vars.roll = r ? r.total : '?'; say(s, vars, entry); continue;
       }
@@ -186,9 +187,10 @@
   }
   const path = (vars, p) => String(p).replace(/^\{|\}$/g, '').split('.').reduce((o, k) => (o == null ? undefined : o[k]), vars);
 
-  // {"result": 3} or {"result": {"by": "terrain", "of": {...}, "else": 3}}
+  // {"result": 3}, {"result": {"by": "terrain", "of": {...}, "else": 3}}, or {"result": {"var": "o"}}: what a call answered ("as": "o")
   function answer(r, vars) {
     if (!isObj(r)) return r;
+    if (typeof r.var === 'string' && Object.keys(r).length === 1) return path(vars, r.var);
     if (r.by) { const k = vars[r.by]; return r.of && k != null && k in r.of ? r.of[k] : r.else; }
     return r;
   }
@@ -220,7 +222,7 @@
   // a trigger's run ({table} or {call, with}), or a procedure by name, into one log entry
   function run(lib, what, ctx) {
     ctx = Object.assign({ rng: Math.random, vars: {}, roles: {} }, ctx || {});
-    if (typeof what === 'string') { const e = newEntry(what); call(lib, what, {}, ctx, e, 0); return e; }
+    if (typeof what === 'string') { const e = newEntry(what), r = call(lib, what, {}, ctx, e, 0); if (r !== undefined) e.result = r; return e; }
     const t = what || {}, r = t.run || {}, e = newEntry(t.label || t.id || r.call || r.table || '?');
     if (t.id) e.trigger = t.id;
     if (r.table) table(lib, r.table, Object.assign({}, ctx.vars), ctx, e, 1);
@@ -247,5 +249,7 @@
   }
 
   const api = { load, ask, run, dice, fill, value, rollsOf, offers, DEPTH };
-  if (typeof module === 'object' && module.exports) module.exports = api; else root.HexmarchProcedures = api;
+  // both: the Companion imports this file for its side effect, and its test runner also gives it a `module`
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.HexmarchProcedures = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

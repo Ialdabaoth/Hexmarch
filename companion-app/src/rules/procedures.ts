@@ -1,0 +1,53 @@
+// The rules modules' procedures (modules/<id>-core/procedures/*.json), run by the same runner the
+// Atlas uses (modules/tools/procedures.js, EVENTS_FORMAT.md). The Companion runs the ones a character
+// needs while it is built: "origin" (Heph 2026-12-08: "origins should be a Procedure").
+import '../../../modules/tools/procedures.js';
+
+export interface ProcedureRoll {
+  roll: string;
+  total: number;
+  label?: string;
+}
+
+export interface ProcedureEntry {
+  proc: string;
+  rolls: ProcedureRoll[];
+  text: string[];
+  warnings: string[];
+  result?: unknown;
+}
+
+interface ProcedureFile {
+  rules?: string[];
+}
+
+// What the runner gives the procedures it loaded for one ruleset (see load() in procedures.js).
+export interface ProcedureLib {
+  procs: Record<string, unknown>;
+  aliases: Record<string, string>;
+}
+
+interface Runner {
+  load(ruleset: string, rules: unknown[], mod: unknown): ProcedureLib;
+  run(lib: ProcedureLib, name: string, ctx: { rng: { die(sides: number): number } }): ProcedureEntry;
+}
+
+const runner = (globalThis as unknown as { HexmarchProcedures: Runner }).HexmarchProcedures;
+
+const files = import.meta.glob<ProcedureFile>('../../../modules/*-core/procedures/*.json', { eager: true, import: 'default' });
+
+// The files that serve a ruleset, the ones made for fewer rulesets first, so a ruleset's own
+// procedures come before those it shares with the rulesets it extends.
+export function proceduresFor(ruleset: string, list: ProcedureFile[] = Object.values(files)): ProcedureLib {
+  const serving = list.filter((f) => Array.isArray(f?.rules) && f.rules.includes(ruleset));
+  return runner.load(ruleset, serving.sort((a, b) => a.rules!.length - b.rules!.length), null);
+}
+
+export function hasProcedure(lib: ProcedureLib, name: string): boolean {
+  return name in lib.procs || (name in lib.aliases && lib.aliases[name] in lib.procs);
+}
+
+// Runs one procedure, rolling each die with rollDie (1..sides).
+export function runProcedure(lib: ProcedureLib, name: string, rollDie: (sides: number) => number): ProcedureEntry {
+  return runner.run(lib, name, { rng: { die: rollDie } });
+}

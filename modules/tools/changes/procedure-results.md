@@ -1,0 +1,1 @@
+Procedures runner: a roll step's "label" goes into its log line; {"result": {"var": "o"}} passes back what a called procedure answered; run() keeps a procedure's result on its log entry; an rng with a die(sides) method rolls each die itself; the Companion imports the runner too.

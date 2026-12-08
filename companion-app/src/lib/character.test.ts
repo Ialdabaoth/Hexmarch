@@ -41,17 +41,17 @@ describe('rules', () => {
     expect(origin(6, 1, 1)).toBe('elf');
     expect(origin(6, 4, 4)).toBe('gnome');
     const faun = mm.rollOrigin(((r) => () => r.shift()!)([6, 4, 5, 5]));
-    expect(faun).toMatchObject({ origin: 'beastfolk-wise', subtype: 'Owl faun' });
+    expect(faun).toMatchObject({ origin: 'beastfolk-wise', subtype: 'owl-faun' });
     expect(faun.steps.map((s) => [s.table, s.roll])).toEqual([['Origin', 6], ['Fey origin', 9], ['Faun subtype', 5]]);
     const pucca = mm.rollOrigin(((r) => () => r.shift()!)([6, 5, 5, 1, 1]));
-    expect(pucca).toMatchObject({ origin: 'beastfolk', subtype: 'Arktoi', form: 'Bear' });
+    expect(pucca).toMatchObject({ origin: 'beastfolk', subtype: 'arktoi', form: 'Bear' });
     expect(originLabel(mm, pucca.origin, pucca.subtype, pucca.form)).toBe('Arktoi (Bear)');
   });
 
   it('gives a troll the enhanced ability of its element, or lets the player pick on a 12', () => {
     const troll = (...rolls: number[]) => mm.rollOrigin(() => rolls.shift()!);
     const stone = troll(6, 6, 6, 1, 1);
-    expect(stone).toMatchObject({ origin: 'troll', subtype: 'Stone-troll' });
+    expect(stone).toMatchObject({ origin: 'troll', subtype: 'stone' });
     expect(mm.originFor('troll', stone.subtype).enhanced).toEqual(['con']);
     expect(mm.originFor('troll', 'Flame-troll').enhanced).toEqual(['dex']);
     expect(troll(6, 6, 6, 6, 6)).toMatchObject({ origin: 'troll', choose: true });
