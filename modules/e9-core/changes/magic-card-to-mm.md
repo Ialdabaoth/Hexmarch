@@ -1,0 +1,1 @@
+The magic card (card-magic art and layout, its colours and the symbols in icons/) moved to mm-core (MMRPG #202): it is Materia Mundi's, and each game brings its own art. e9-core keeps the character card, the pages and the creature card back.
