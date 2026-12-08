@@ -20,6 +20,7 @@ import { settingsRules } from '../rules/rules';
 import { addMail, answer, joinLine, joinRequest, loadMail, mailFileName, post, readMailFile, saveMail, sendBack, type MailItem } from './mail';
 import { downloadJson } from './storage';
 import { BOT_TOKENS, Gateway, botTokens, mailAttachments, webhookInfo, type DiscordPost, type GatewayStatus } from '../../../engine/gateway';
+import { BACKLOG_CURSORS, BACKLOG_URLS, advance, backlogUrls, cursors, readBacklog } from '../../../engine/backlog';
 import { inviteDone, keepInvite, pendingInvite, updateForInvite } from './update';
 import { readShared, withoutShared } from './share';
 import { discordChannels, partyChannel, publishParts } from '../../../engine/publish';
@@ -1191,9 +1192,39 @@ class AppState {
   async loadBotTokens() {
     try {
       this.botTokens = botTokens(await idbGet(BOT_TOKENS));
+      this.backlogUrls = backlogUrls(await idbGet(BACKLOG_URLS));
     } catch {
       this.botTokens = {};
+      this.backlogUrls = {};
     }
+  }
+  // The referee's backlog script (engine/backlog.ts), set up in Scribe: what was posted while the app was closed.
+  backlogStatus = $state<{ state: 'off' } | { state: 'reading' } | { state: 'read'; posts: number; at: string } | { state: 'failed'; reason: string }>({ state: 'off' });
+  private backlogUrls = $state<Record<string, string>>({});
+  private backlogBusy = false;
+  get discordBacklog(): string {
+    return this.backlogUrls[this.campaignId] ?? '';
+  }
+  // Reads every post since the last one heard, through the script, then hands each to the same reader as a live one.
+  async catchUpDiscord(channels: string[]) {
+    const url = this.discordBacklog, token = this.discordBot, campaign = this.campaignId;
+    if (!url || !token || !channels.length || this.backlogBusy) return;
+    this.backlogBusy = true;
+    this.backlogStatus = { state: 'reading' };
+    try {
+      const all = cursors(await idbGet(BACKLOG_CURSORS));
+      const posts = await readBacklog(url, token, channels.map((id) => ({ id, after: all[campaign]?.[id] })));
+      for (const p of posts) await this.hearPost(p, false);
+      await this.moveCursor(campaign, posts);
+      this.backlogStatus = { state: 'read', posts: posts.length, at: new Date().toISOString() };
+    } catch (e) {
+      this.backlogStatus = { state: 'failed', reason: e instanceof Error ? e.message : String(e) };
+    } finally {
+      this.backlogBusy = false;
+    }
+  }
+  private async moveCursor(campaign: string, posts: DiscordPost[]) {
+    if (posts.length) await idbSet(BACKLOG_CURSORS, advance(cursors(await idbGet(BACKLOG_CURSORS)), campaign, posts));
   }
   // Starts, swaps or stops the live reader to match the campaign, mode and bot in use; safe to call often.
   async listenDiscord() {
@@ -1216,6 +1247,16 @@ class AppState {
     }
     this.gateway = new Gateway(token, channels, (p) => void this.hearPost(p), (st) => { if (this.gatewayKey === key) this.discordStatus = st; });
     this.gateway.start();
+    this.discordChannels = channels;
+    void this.catchUpDiscord(channels);
+  }
+  // The channels the live reader holds, so coming back to the app can catch up on the same ones.
+  private discordChannels: string[] = [];
+  async catchUpAgain() {
+    // once a minute at most: the live reader heard anything newer while the window was open
+    const last = this.backlogStatus.state === 'read' ? Date.parse(this.backlogStatus.at) : 0;
+    if (Date.now() - last < 60_000) return;
+    if (this.gateway && this.discordChannels.length) await this.catchUpDiscord(this.discordChannels);
   }
   // "Test the bot": connect again from scratch, so the status reflects what was just changed in Discord.
   async testDiscord() {
@@ -1224,7 +1265,8 @@ class AppState {
     this.gateway = null;
     await this.listenDiscord();
   }
-  private async hearPost(p: DiscordPost) {
+  private async hearPost(p: DiscordPost, live = true) {
+    if (live) void this.moveCursor(this.campaignId, [p]);
     for (const url of mailAttachments(p)) {
       try {
         const res = await fetch(url);

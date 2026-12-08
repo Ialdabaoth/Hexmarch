@@ -1,0 +1,1 @@
+Discord › While you're away: copy the backlog script into your own Apps Script, deploy it, paste its URL and test it. Your Companion then reads everything posted in the campaign channel while it was closed.
