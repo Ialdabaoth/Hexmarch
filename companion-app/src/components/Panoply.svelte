@@ -3,7 +3,7 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import type { Ruleset } from '../rules/rules';
-  import { RARITIES, type EquipmentItem, type MagicEntry } from '../equipment/equipment';
+  import type { EquipmentItem, MagicEntry } from '../equipment/equipment';
 
   // The equipment the chosen rules use: the book's gear and magic, plus custom entries.
   let { rules }: { rules: Ruleset } = $props();
@@ -18,12 +18,11 @@
     return rules.equipment;
   });
 
-  // The panoply as a tree: Gear (weapons, armor, other) and Magic (each tradition by
-  // circle, dweomercraft by rarity, alchemy apart from enchantments).
+  // The panoply as a tree: Gear (weapons, armor, other) and Magic, one list per system the rules name
+  // (rules.json "magic"), each by circle or by rarity as the rules say.
   interface Entry { key: string; ref: string; name: string; page?: number; summary?: string; note?: string; href?: string; card?: boolean }
   interface Node { label: string; entries?: Entry[]; children?: Node[]; href?: string | null }
 
-  const CIRCLES = ['First', 'Second', 'Third', 'Fourth', 'Fifth'];
   const byName = (a: Entry, b: Entry) => a.name.localeCompare(b.name);
   const entry = (x: (EquipmentItem | MagicEntry) & { ref: string }, extra: Partial<Entry> = {}): Entry =>
     ({ key: x.ref, ref: x.ref, name: x.name, page: x.page, summary: x.summary, ...('system' in x ? { card: true } : {}), ...extra });
@@ -34,27 +33,44 @@
   let tree = $derived.by((): Node[] => {
     const items = catalog.items;
     const magic = catalog.magic;
+    const { circles: circleNames, systems, rarities } = rules.magic;
+    const of = (id: string) => magic.filter((m) => m.system === id);
     // One list per circle, up to the highest circle the data has for that system.
-    const circles = (system: string): Node[] =>
-      CIRCLES.slice(0, Math.max(0, ...magic.filter((m) => m.system === system).map((m) => m.circle ?? 0))).map((c, i) => ({
-        label: `${c} Circle`,
-        entries: magic.filter((m) => m.system === system && m.circle === i + 1).map((m) => entry(m)).sort(byName)
+    const circles = (id: string): Node[] =>
+      Array.from({ length: Math.max(0, ...of(id).map((m) => m.circle ?? 0)) }, (_, i) => ({
+        label: `${circleNames[i] ?? i + 1} Circle`,
+        entries: of(id).filter((m) => m.circle === i + 1).map((m) => entry(m)).sort(byName)
       }));
     const rarityOf = (m: MagicEntry) => m.rarities ?? (m.rarity ? [m.rarity] : []);
-    const dweomers = RARITIES.flatMap((r) => {
-      const label = r[0].toUpperCase() + r.slice(1);
-      const at = magic.filter((m) => m.system === 'dweomer' && rarityOf(m).includes(r));
-      return [
-        { label: `${label} Alchemy`, entries: at.filter((m) => m.form === 'potion').map((m) => entry(m, { key: `${m.ref}@${r}` })).sort(byName) },
-        { label: `${label} Enchantments`, entries: at.filter((m) => m.form !== 'potion').map((m) => entry(m, { key: `${m.ref}@${r}` })).sort(byName) }
-      ];
-    });
-    // Each spell has a cantrip; several share one, so each cantrip shows once with its spells.
-    const bySpell = new Map<string, string[]>();
-    for (const m of magic) if (m.system === 'arcane' && m.cantrip) bySpell.set(m.cantrip, [...(bySpell.get(m.cantrip) ?? []), m.name]);
-    const cantrips: Entry[] = [...bySpell].map(([name, spells]) => ({
-      key: `cantrip:${name}`, ref: '', name, note: `from ${spells.sort().join(', ')}`, href: wikiForCantrip(name)
-    })).sort(byName);
+    // A rarity system's lists, rarity by rarity, split into the rules' groups by form.
+    const byRarity = (sys: (typeof systems)[number]): Node[] =>
+      rarities.flatMap((r) => {
+        const at = of(sys.id).filter((m) => (rarityOf(m) as string[]).includes(r.id));
+        const groups = sys.groups?.length ? sys.groups : [{ label: '{rarity}' }];
+        return groups.map((g) => ({
+          label: g.label.replace('{rarity}', r.name),
+          entries: at
+            .filter((m) => (!g.forms || g.forms.includes(m.form ?? '')) && !g.except?.includes(m.form ?? ''))
+            .map((m) => entry(m, { key: `${m.ref}@${r.id}` }))
+            .sort(byName)
+        }));
+      });
+    // Cantrips: several entries share one, so each shows once with its entries.
+    const cantrips = (id: string): Entry[] => {
+      const by = new Map<string, string[]>();
+      for (const m of of(id)) if (m.cantrip) by.set(m.cantrip, [...(by.get(m.cantrip) ?? []), m.name]);
+      return [...by].map(([name, from]) => ({ key: `cantrip:${name}`, ref: '', name, note: `from ${from.sort().join(', ')}`, href: wikiForCantrip(name) })).sort(byName);
+    };
+    const magicNodes: Node[] = systems
+      .filter((sys) => of(sys.id).length)
+      .map((sys) => ({
+        label: sys.heading ?? sys.name ?? sys.id,
+        children: [
+          ...(sys.cantrips ? [{ label: sys.cantrips, entries: cantrips(sys.id) }] : []),
+          ...(sys.links ?? []).map((l) => ({ label: l.label, href: wikiPage(l.wiki) })),
+          ...(sys.by === 'rarity' ? byRarity(sys) : circles(sys.id))
+        ]
+      }));
     return [
       {
         label: 'Gear',
@@ -64,15 +80,7 @@
           { label: 'Other Gear', entries: items.filter((i) => i.kind !== 'weapon' && i.kind !== 'armor').map((i) => entry(i)).sort(byName) }
         ]
       },
-      {
-        label: 'Magic',
-        children: [
-          { label: 'Arcane Spells', children: [{ label: 'Cantrips', entries: cantrips }, ...circles('arcane')] },
-          { label: 'Divine Miracles', children: [{ label: 'Rebuke the Unholy', href: wikiPage('Miracles#divine-rebuke') }, ...circles('divine')] },
-          { label: 'Primal Druidcraft', children: circles('primal') },
-          { label: 'Dweomercraft', children: dweomers }
-        ]
-      }
+      ...(magicNodes.length ? [{ label: 'Magic', children: magicNodes }] : [])
     ];
   });
 

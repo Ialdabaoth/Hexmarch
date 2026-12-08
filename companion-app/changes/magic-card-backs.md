@@ -1,0 +1,1 @@
+Magic cards print with a back when the rules module's layout draws one (`card-magic-back`; Heph 2026-12-08): each card's back follows it as the next page, in the card's colours with its symbol in the centre, so a double-sided print puts it behind its front.

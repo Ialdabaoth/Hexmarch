@@ -3,6 +3,14 @@
   "name": "E9",
   "source": "E9 System Reference Handbook, Second Edition (2027), CC BY-SA 4.0. Page numbers are the handbook's printed page numbers. Wizard and priest point to the Materia Mundi Compendium, Second Edition (their \"book\"): the handbook names them (p. 8) but does not print them.",
   "compendium": ["classes", "bestiary", "panoply", "procedures"],
+  "magic": {
+    "_about": "How the apps show magic (Heph 2026-12-08: nothing hard-coded, the rules say what to render). systems: one per kind of magic, by the id equipment magic[].system uses; heading = its Panoply list, noun = what one entry is called, tags = what its tags are called, by = circle or rarity, card = a printed card's type line from {name}, {noun}, {tags} and {form}. circles = the circle names, in order.",
+    "circles": ["First", "Second", "Third", "Fourth", "Fifth"],
+    "systems": [
+      {"id": "arcane", "name": "Arcane", "noun": "Spell", "heading": "Arcane Spells", "tags": "Schools", "by": "circle", "card": "{name} {noun} ({tags})"},
+      {"id": "divine", "name": "Divine", "noun": "Miracle", "heading": "Divine Miracles", "tags": "Domains", "by": "circle", "card": "{name} {noun} ({tags})"}
+    ]
+  },
   "kinds": {
     "magic-user": {
       "name": "Magic-User",

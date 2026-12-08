@@ -6,9 +6,10 @@ import { CORE_RULES } from '../../rules/core-modules';
 import { scopeCss } from './css';
 import { LayoutError, parseLayout, type LNode } from './parse';
 
-export const SURFACES = ['card-front', 'card-back', 'page-1', 'page-2', 'page-3', 'card-magic', 'creature-back'] as const;
-// Index cards for one entry each (3 x 5 in, front only, Heph 2026-12-08): card-magic is a spell, miracle, glamour or dweomer.
-export const ENTRY_CARDS = ['card-magic'] as const;
+export const SURFACES = ['card-front', 'card-back', 'page-1', 'page-2', 'page-3', 'card-magic', 'card-magic-back', 'creature-back'] as const;
+// Index cards for one entry each (3 x 5 in, Heph 2026-12-08): card-magic is a spell, miracle, glamour or dweomer, and
+// card-magic-back, when the layout has one, its back.
+export const ENTRY_CARDS = ['card-magic', 'card-magic-back'] as const;
 // The letter pages, printed in order; a page after the first prints only when its layout shows something.
 export const PAGES = ['page-1', 'page-2', 'page-3'] as const;
 export type Surface = (typeof SURFACES)[number];
@@ -77,12 +78,12 @@ function fromFiles(): Record<string, Layout> {
     const css = Object.entries(styles).find(([p]) => p.includes(`/modules/${module}/layout/`))?.[1] ?? '';
     const art: Layout['art'] = {};
     for (const [p, url] of Object.entries(artFiles)) {
-      const m = new RegExp(`/modules/${module}/layout/(page-\\d|card-[a-z]+)\\.svg$`).exec(p);
+      const m = new RegExp(`/modules/${module}/layout/(page-\\d|card-[a-z-]+)\\.svg$`).exec(p);
       if (m && ([...PAGES, ...ENTRY_CARDS] as readonly string[]).includes(m[1])) art[m[1] as Surface] = url;
     }
     const artSvg: Layout['artSvg'] = {};
     for (const [p, src] of Object.entries(cardSvgs)) {
-      const m = new RegExp(`/modules/${module}/layout/(card-[a-z]+)\\.svg$`).exec(p);
+      const m = new RegExp(`/modules/${module}/layout/(card-[a-z-]+)\\.svg$`).exec(p);
       if (m && (ENTRY_CARDS as readonly string[]).includes(m[1])) artSvg[m[1] as Surface] = src.replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<!--[^]*?-->/g, '').trim();
     }
     out[module] = buildLayout(module, files, css, art, artSvg);

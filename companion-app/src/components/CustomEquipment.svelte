@@ -1,8 +1,9 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { downloadJson } from '../lib/storage';
+  import { settingsRules } from '../rules/rules';
   import {
-    EquipmentError, LOCAL_ID, RARITIES, checkEquipment,
+    EquipmentError, LOCAL_ID, checkEquipment,
     type EquipmentFileData, type EquipmentItem, type ItemKind, type MagicEntry, type MagicSystem, type Rarity
   } from '../equipment/equipment';
 
@@ -10,19 +11,19 @@
   // dweomers that aren't in the book.
 
   type Kind = Exclude<ItemKind, 'armor'> | MagicSystem;
-  const KINDS: { kind: Kind; label: string }[] = [
+  // The kinds of magic, their names and fields come from the chosen rules (rules.json "magic").
+  let rules = $derived(settingsRules(app.settings.rules));
+  let magicRules = $derived(rules.magic);
+  const sysOf = (k: string) => rules.magicSystem(k);
+  const ITEM_KINDS: { kind: Kind; label: string }[] = [
     { kind: 'weapon', label: 'Weapon' },
     { kind: 'gear', label: 'Gear' },
     { kind: 'mount', label: 'Mount' },
-    { kind: 'service', label: 'Service' },
-    { kind: 'arcane', label: 'Spell' },
-    { kind: 'divine', label: 'Miracle' },
-    { kind: 'primal', label: 'Glamour' },
-    { kind: 'dweomer', label: 'Dweomer' }
+    { kind: 'service', label: 'Service' }
   ];
+  let KINDS = $derived([...ITEM_KINDS, ...magicRules.systems.map((s) => ({ kind: s.id, label: s.noun ?? s.name ?? s.id }))]);
   const label = (k: string) => KINDS.find((x) => x.kind === k)?.label ?? k;
-  const FORMS: NonNullable<MagicEntry['form']>[] = ['weapon', 'armor', 'shield', 'amulet', 'belt', 'boots', 'crown', 'ring', 'wondrous', 'potion'];
-  const RARITY_NAMES = ['Common', 'Uncommon', 'Rare', 'Legendary'];
+  const rarityName = (r: string) => magicRules.rarities.find((x) => x.id === r)?.name ?? r;
 
   let entries = $derived([...app.local.items, ...app.local.magic].sort((a, b) => a.name.localeCompare(b.name)));
 
@@ -50,7 +51,7 @@
     cantrip: string;
     fast: boolean;
     rarity: Rarity | 'any';
-    origins: ('arcane' | 'primal' | 'divine')[];
+    origins: MagicSystem[];
     form: NonNullable<MagicEntry['form']>;
     ingredients: string;
   }
@@ -92,10 +93,10 @@
     const put = (k: string, v: unknown) => {
       if (v !== undefined && v !== '' && v !== false && !(Array.isArray(v) && !v.length)) out[k] = v;
     };
-    const isMagic = ['arcane', 'divine', 'primal', 'dweomer'].includes(d.kind);
-    if (isMagic) {
+    const sys = sysOf(d.kind);
+    if (sys) {
       out.system = d.kind;
-      if (d.kind === 'dweomer') {
+      if (sys.by === 'rarity') {
         put('rarity', d.rarity === 'any' ? undefined : d.rarity);
         put('origins', d.origins);
         put('form', d.form);
@@ -103,7 +104,7 @@
       } else {
         put('circle', d.circle);
         put('tags', list(d.tags));
-        if (d.kind === 'arcane') put('cantrip', d.cantrip.trim());
+        if (sys.cantrips) put('cantrip', d.cantrip.trim());
         put('fast', d.fast);
       }
     } else {
@@ -180,7 +181,7 @@
   function describe(e: EquipmentItem | MagicEntry): string {
     const x = e as EquipmentItem & MagicEntry;
     if ('system' in e) {
-      if (e.system === 'dweomer') return [label('dweomer'), x.rarity ? RARITY_NAMES[RARITIES.indexOf(x.rarity)] : 'any rarity', x.form].filter(Boolean).join(', ');
+      if (sysOf(e.system)?.by === 'rarity') return [label(e.system), x.rarity ? rarityName(x.rarity) : 'any rarity', x.form].filter(Boolean).join(', ');
       return `${label(e.system)}, circle ${x.circle ?? '?'}${x.tags?.length ? ` (${x.tags.join(', ')})` : ''}`;
     }
     return [label(e.kind), x.size, x.cost !== undefined ? `${x.cost} ${app.local.currency ?? 'sp'}` : ''].filter(Boolean).join(', ');
@@ -264,35 +265,35 @@
         {/if}
       </div>
       <label>Properties <input bind:value={d.properties} placeholder="Simple, Piercing" /></label>
-    {:else if d.kind === 'dweomer'}
+    {:else if sysOf(d.kind)?.by === 'rarity'}
       <div class="grid">
         <label>Rarity
           <select bind:value={d.rarity}>
             <option value="any">Any</option>
-            {#each RARITIES as r, i}<option value={r}>{RARITY_NAMES[i]}</option>{/each}
+            {#each magicRules.rarities as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
           </select>
         </label>
         <label>Form
-          <select bind:value={d.form}>{#each FORMS as f}<option value={f}>{f}</option>{/each}</select>
+          <select bind:value={d.form}>{#each sysOf(d.kind)?.forms ?? [] as f}<option value={f}>{f}</option>{/each}</select>
         </label>
       </div>
       <div class="row small">
         Made by
-        {#each ['arcane', 'divine', 'primal'] as const as o}
-          <label class="check"><input type="checkbox" checked={d.origins.includes(o)}
-            onchange={(e) => (d.origins = (e.target as HTMLInputElement).checked ? [...d.origins, o] : d.origins.filter((x) => x !== o))} /> {o}</label>
+        {#each magicRules.systems.filter((s) => s.by !== 'rarity') as s (s.id)}
+          <label class="check"><input type="checkbox" checked={d.origins.includes(s.id)}
+            onchange={(e) => (d.origins = (e.target as HTMLInputElement).checked ? [...d.origins, s.id] : d.origins.filter((x) => x !== s.id))} /> {s.name ?? s.id}</label>
         {/each}
       </div>
       <label>Ingredients <input bind:value={d.ingredients} placeholder="giant spider venom, Wood materia" /></label>
     {:else}
       <div class="grid">
         <label>Circle
-          <select bind:value={d.circle}>{#each [1, 2, 3, 4, 5] as n}<option value={n}>{n}</option>{/each}</select>
+          <select bind:value={d.circle}>{#each magicRules.circles.length ? magicRules.circles.map((_, i) => i + 1) : [1] as n}<option value={n}>{n}</option>{/each}</select>
         </label>
         <label class="check"><input type="checkbox" bind:checked={d.fast} /> Fast</label>
       </div>
-      <label>{d.kind === 'arcane' ? 'Schools' : d.kind === 'divine' ? 'Domains' : 'Families'} <input bind:value={d.tags} placeholder="Flame, Conjuration" /></label>
-      {#if d.kind === 'arcane'}<label>Cantrip <input bind:value={d.cantrip} /></label>{/if}
+      <label>{sysOf(d.kind)?.tags ?? 'Tags'} <input bind:value={d.tags} placeholder="Flame, Conjuration" /></label>
+      {#if sysOf(d.kind)?.cantrips}<label>Cantrip <input bind:value={d.cantrip} /></label>{/if}
     {/if}
     <label>Summary <textarea rows="3" bind:value={d.summary} placeholder="What it does, in a line or two"></textarea></label>
     <label class="short">Page <input inputmode="numeric" bind:value={d.page} placeholder="—" /></label>

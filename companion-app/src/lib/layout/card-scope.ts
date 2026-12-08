@@ -1,36 +1,47 @@
 // What a magic card (a module's layout/card-magic.html) shows for one entry (Heph 2026-12-08):
 // the name; the type line "Arcane Spell (Aetheric Conjuration)", "Primal Glamour (Wood)", "Divine Miracle (Death
 // Blessing)"; the circle, or a dweomer's rarity; the cantrip; the book's full text (the summary until the data has it).
-import { RARITIES, type MagicEntry } from '../../equipment/equipment';
+import type { MagicEntry } from '../../equipment/equipment';
+import type { Ruleset } from '../../rules/rules';
 import type { Scope } from './values';
 
-const NOUN: Record<string, string> = { arcane: 'Spell', divine: 'Miracle', primal: 'Glamour' };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function magicType(e: MagicEntry): string {
-  if (e.system === 'dweomer') {
-    const from = (e.origins ?? []).map(cap).join('/');
-    return `${from ? `${from} ` : ''}Dweomer${e.form ? ` (${cap(e.form)})` : ''}`;
-  }
-  const tags = (e.tags ?? []).join(' ');
-  return `${cap(e.system)} ${NOUN[e.system] ?? 'Magic'}${tags ? ` (${tags})` : ''}`;
+// The type line, from the ruleset's own card line for the system (rules.json magic.systems[].card): {name}, {noun},
+// {tags}, {form}, {origins} (the systems a dweomer can come from). Empty parts drop out with their brackets.
+export function magicType(e: MagicEntry, rules: Ruleset): string {
+  const sys = rules.magicSystem(e.system);
+  const vars: Record<string, string> = {
+    name: sys?.name ?? cap(e.system),
+    noun: sys?.noun ?? '',
+    tags: (e.tags ?? []).join(' '),
+    form: e.form ? cap(e.form) : '',
+    origins: (e.origins ?? []).map((o) => rules.magicSystem(o)?.name ?? cap(o)).join('/')
+  };
+  return (sys?.card ?? '{name} {noun} ({tags})')
+    .replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-// The badge: a spell's circle, or a dweomer's rarity as a letter (C, U, R, L), "U-L" when it can be made at several.
-export function magicNumber(e: MagicEntry): string {
-  if (e.system !== 'dweomer') return e.circle ? String(e.circle) : '';
-  const rs = e.rarity ? [e.rarity] : (e.rarities ?? []);
-  const letters = RARITIES.filter((r) => rs.includes(r)).map((r) => r[0].toUpperCase());
+// The badge: the circle, or for a system the rules list by rarity, the rarity's letter (rules.json magic.rarities),
+// "U-L" when it can be made at several.
+export function magicNumber(e: MagicEntry, rules: Ruleset): string {
+  if (rules.magicSystem(e.system)?.by !== 'rarity') return e.circle ? String(e.circle) : '';
+  const rs: string[] = e.rarity ? [e.rarity] : (e.rarities ?? []);
+  const letters = rules.magic.rarities.filter((r) => rs.includes(r.id)).map((r) => r.letter ?? r.name.charAt(0));
   return letters.length > 1 ? `${letters[0]}-${letters[letters.length - 1]}` : (letters[0] ?? '');
 }
 
-export function magicCardScope(e: MagicEntry): Scope {
+export function magicCardScope(e: MagicEntry, rules: Ruleset): Scope {
   return {
     m: {
       name: e.name,
-      type: magicType(e),
-      number: magicNumber(e),
-      cantrip: e.system === 'arcane' ? (e.cantrip ?? '') : '',
+      type: magicType(e, rules),
+      number: magicNumber(e, rules),
+      // only where the rules list cantrips for the system
+      cantrip: rules.magicSystem(e.system)?.cantrips ? (e.cantrip ?? '') : '',
       text: e.text ?? e.summary ?? '',
       page: e.page ?? ''
     }

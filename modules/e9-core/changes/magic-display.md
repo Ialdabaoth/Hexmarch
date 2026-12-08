@@ -1,0 +1,1 @@
+rules.json "magic": the circle names and the arcane and divine systems (name, noun, Panoply heading, what tags are called, listed by circle, the card's type line), for the apps to show magic from the rules instead of hard-coding it.

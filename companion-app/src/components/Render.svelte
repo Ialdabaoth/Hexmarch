@@ -66,7 +66,7 @@
   {#if mode === 'postcard'}
     <Postcard {view} />
   {:else if mode === 'cards'}
-    <EntryCards rules={view.c.rules.id} entries={magic} />
+    <EntryCards rules={view.c.rules} entries={magic} />
   {:else}
     <PageSheet {view} />
   {/if}

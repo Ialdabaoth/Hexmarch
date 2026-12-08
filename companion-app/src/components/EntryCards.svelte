@@ -1,15 +1,16 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import type { Ruleset } from '../rules/rules';
   import type { MagicEntry } from '../equipment/equipment';
   import { layoutFor } from '../lib/layout/layouts';
   import { magicCardScope, magicIconSvg } from '../lib/layout/card-scope';
   import LayoutNodes, { type LayoutFrame } from './layout/LayoutNodes.svelte';
 
-  // Index cards, one entry each (Heph 2026-12-08: 3 x 5 in, front only), on the ruleset's module art
+  // Index cards, one entry each (Heph 2026-12-08: 3 x 5 in; a back too when the layout has one), on the ruleset's module art
   // (layout/card-magic.svg) with its values on top (card-magic.html). Text too long for its box is shrunk, down to
   // MIN of its size; past that the entry goes on over more cards ("Reincarnate (cont.)"), split between lines.
-  let { rules, entries }: { rules: string; entries: MagicEntry[] } = $props();
-  let lay = $derived(layoutFor(rules));
+  let { rules, entries }: { rules: Ruleset; entries: MagicEntry[] } = $props();
+  let lay = $derived(layoutFor(rules.id));
   let box: HTMLElement | undefined = $state();
   const MIN = 0.6;
   const slug = (s: string | undefined) => (s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -21,13 +22,13 @@
   let breaks = $state<Record<string, number[]>>({});
   $effect(() => { void entries; breaks = {}; });
 
-  const linesOf = (e: MagicEntry) => (magicCardScope(e).m as { text: string }).text.split('\n');
+  const linesOf = (e: MagicEntry) => (magicCardScope(e, rules).m as { text: string }).text.split('\n');
   interface Card { key: string; e: MagicEntry; scope: Record<string, unknown>; from: number; to: number; part: number }
   let cards = $derived(
     entries.flatMap((e): Card[] => {
       const lines = linesOf(e), at = [0, ...(breaks[e.id] ?? []), lines.length];
       return at.slice(0, -1).map((from, part) => {
-        const base = magicCardScope(e), m = base.m as Record<string, unknown>, to = at[part + 1];
+        const base = magicCardScope(e, rules), m = base.m as Record<string, unknown>, to = at[part + 1];
         const text = lines.slice(from, to).join('\n').trim();
         return {
           key: `${e.id}#${part}`, e, from, to, part,
@@ -37,12 +38,13 @@
     })
   );
 
-  // Shrinks each .fit (and one-line .fit-line) box's text a step at a time until nothing overflows. A card whose text
+  // Shrinks each .fit box's text (and a one-line .fit-line or wrapping .fit-wrap one, such as a long name) a step at a
+  // time until nothing overflows. A card whose text
   // still overflows at the smallest size gets a break: what doesn't fit moves to the next card.
   function fit(root: HTMLElement) {
     const more: Record<string, number[]> = {};
     for (const art of root.querySelectorAll<HTMLElement>('article[data-key]')) {
-      for (const el of art.querySelectorAll<HTMLElement>('.fit, .fit-line')) {
+      for (const el of art.querySelectorAll<HTMLElement>('.fit, .fit-line, .fit-wrap')) {
         el.style.fontSize = '';
         const c = cards.find((x) => x.key === art.dataset.key);
         let size = parseFloat(getComputedStyle(el).fontSize);
@@ -87,14 +89,28 @@
   <div class="cards" bind:this={box}>
     {#each cards as c, i (c.key)}
       {#snippet slot(cls: string)}{#if magicIconSvg(c.e, lay.modules)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules), `i${i}-`)}</span>{/if}{/snippet}
+      {#snippet backSlot(cls: string)}{#if magicIconSvg(c.e, lay.modules)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules), `j${i}-`)}</span>{/if}{/snippet}
       {@const frame = { actions: {}, portrait: slot } satisfies LayoutFrame}
+      {@const backFrame = { actions: {}, portrait: backSlot } satisfies LayoutFrame}
+      {@const look = `sys-${slug(c.e.system)} ${(c.e.tags ?? []).map((t) => `tag-${slug(t)}`).join(' ')}`}
       <article class="entry-card {lay.scope}" data-key={c.key}>
-        <div class="card-face sys-{slug(c.e.system)} {(c.e.tags ?? []).map((t) => `tag-${slug(t)}`).join(' ')}">
+        <div class="card-face {look}">
           {#if lay.artSvg['card-magic']}<div class="card-art">{@html ownIds(lay.artSvg['card-magic'], `c${i}-`)}</div>
           {:else if lay.art['card-magic']}<img class="card-art" src={lay.art['card-magic']} alt="" />{/if}
           <div class="on-card"><LayoutNodes nodes={lay.surfaces['card-magic']!} scope={c.scope} {frame} /></div>
         </div>
       </article>
+      <!-- Its back, when the layout draws one (Heph 2026-12-08: the card's colours and its symbol, no text): printed
+           as the next page, so a double-sided print puts it behind its front. -->
+      {#if lay.surfaces['card-magic-back'] || lay.artSvg['card-magic-back'] || lay.art['card-magic-back']}
+        <article class="entry-card back {lay.scope}" aria-label="{c.e.name}, back">
+          <div class="card-face {look}">
+            {#if lay.artSvg['card-magic-back']}<div class="card-art">{@html ownIds(lay.artSvg['card-magic-back'], `b${i}-`)}</div>
+            {:else if lay.art['card-magic-back']}<img class="card-art" src={lay.art['card-magic-back']} alt="" />{/if}
+            {#if lay.surfaces['card-magic-back']}<div class="on-card"><LayoutNodes nodes={lay.surfaces['card-magic-back']} scope={c.scope} frame={backFrame} /></div>{/if}
+          </div>
+        </article>
+      {/if}
     {/each}
   </div>
 {:else}

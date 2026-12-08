@@ -316,6 +316,36 @@ export interface GearCatalog {
   weapons: WeaponKind[];
 }
 
+// How the apps show magic (rules.json "magic"; Heph 2026-12-08: nothing hard-coded, the rules say what to render).
+export interface MagicSystemDef {
+  // The id equipment magic[].system uses.
+  id: string;
+  name?: string;
+  // What one entry is called ("Spell", "Glamour").
+  noun?: string;
+  // Its list in the Panoply ("Arcane Spells").
+  heading?: string;
+  // What its tags are called ("Schools").
+  tags?: string;
+  // Listed by circle, or by rarity.
+  by?: 'circle' | 'rarity';
+  // A printed card's type line: {name}, {noun}, {tags}, {form}.
+  card?: string;
+  // A Panoply list of the cantrips its entries carry, under this heading.
+  cantrips?: string;
+  // Book pages beside its lists.
+  links?: { label: string; wiki: string }[];
+  // A rarity system's lists for each rarity: {rarity} is the rarity's name; entries of these forms, or of all but these.
+  groups?: { label: string; forms?: string[]; except?: string[] }[];
+  // The forms its entries can take (a dweomer's: "ring", "potion").
+  forms?: string[];
+}
+export interface MagicRules {
+  circles?: string[];
+  systems?: MagicSystemDef[];
+  rarities?: { id: string; name: string; letter?: string }[];
+}
+
 export interface RulesetOptions {
   id: string;
   name: string;
@@ -335,6 +365,7 @@ export interface RulesetOptions {
   quickNpc?: { die: string; page?: number; note?: string; results: QuickNpcRow[] };
   // The ruleset this one adds to ("e9"): see extendRules.
   extends?: string;
+  magic?: MagicRules;
 }
 
 // A ruleset that "extends" another holds only what it adds. It gets everything of the base, then
@@ -355,12 +386,24 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     classes: byId(base.classes, add.classes),
     renamedClasses: { ...base.renamedClasses, ...add.renamedClasses },
     kinds: extendKinds(base.kinds, add.kinds),
+    magic: extendMagic(base.magic, add.magic),
     equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
   };
 }
 
 export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures', 'lore'] as const;
 export type CompendiumSection = (typeof COMPENDIUM_SECTIONS)[number];
+
+// Magic: a system with a base one's id adds its fields to it, new systems follow; circles and rarities replace.
+function extendMagic(base: MagicRules = {}, add: MagicRules = {}): MagicRules {
+  const a = add.systems ?? [];
+  const b = base.systems ?? [];
+  return {
+    circles: add.circles ?? base.circles,
+    rarities: add.rarities ?? base.rarities,
+    systems: [...b.map((x) => ({ ...x, ...a.find((y) => y.id === x.id) })), ...a.filter((y) => !b.some((x) => x.id === y.id))]
+  };
+}
 
 // A kind's shared features: the extending ruleset's replace the base's of the same name, new ones follow.
 function extendKinds(base: RulesetOptions['kinds'] = {}, add: RulesetOptions['kinds'] = {}): RulesetOptions['kinds'] {
@@ -391,6 +434,15 @@ export class Ruleset {
     return [...shared, ...cls.features];
   }
   // The Rules page's foldouts: the ruleset's list, unknown names left out, or all of them.
+  get magic(): Required<MagicRules> {
+    const m = this.options.magic ?? {};
+    return { circles: m.circles ?? [], systems: m.systems ?? [], rarities: m.rarities ?? [] };
+  }
+
+  magicSystem(id: string): MagicSystemDef | undefined {
+    return this.magic.systems.find((s) => s.id === id);
+  }
+
   get compendium(): CompendiumSection[] {
     const list = this.options.compendium;
     return Array.isArray(list) ? list.filter((x): x is CompendiumSection => (COMPENDIUM_SECTIONS as readonly string[]).includes(x)) : [...COMPENDIUM_SECTIONS];
