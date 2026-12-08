@@ -1,0 +1,1 @@
+Portraits keep the picture's own resolution (cropped square, up to 4096 pixels a side) instead of shrinking to 256, so printed sheets look sharp; JPEG quality rises to 0.92. Pictures already on a device stay as they were: upload them again for the sharper copy.
