@@ -47,7 +47,8 @@ export type View =
   | { name: 'equipment' }
   | { name: 'render'; id: string; mode: RenderMode }
   // Magic cards from the Rules tab's Panoply: equipment refs ("mm:fireball").
-  | { name: 'cards'; refs: string[] };
+  | { name: 'cards'; refs: string[] }
+  | { name: 'creature'; refs: string[] };
 
 // cards: the character's magic, one 3 × 5 card each.
 export type RenderMode = 'postcard' | 'page' | 'cards';

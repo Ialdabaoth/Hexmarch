@@ -5,7 +5,7 @@ import { CORE_RULES } from '../../rules/core-modules';
 import { scopeCss } from './css';
 import { LayoutError, parseLayout, type LNode } from './parse';
 
-export const SURFACES = ['card-front', 'card-back', 'page-1', 'page-2', 'page-3', 'card-magic'] as const;
+export const SURFACES = ['card-front', 'card-back', 'page-1', 'page-2', 'page-3', 'card-magic', 'creature-back'] as const;
 // Index cards for one entry each (3 x 5 in, front only, Heph 2026-12-08): card-magic is a spell, miracle, glamour or dweomer.
 export const ENTRY_CARDS = ['card-magic'] as const;
 // The letter pages, printed in order; a page after the first prints only when its layout shows something.

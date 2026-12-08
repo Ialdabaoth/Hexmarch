@@ -101,7 +101,7 @@ describe('the E9 layout', () => {
       for (const edit of [true, false]) {
         const scope = sheetScope(sheetView(s), { live: edit, edit });
         for (const [surface, nodes] of Object.entries(LAYOUTS['e9-core'].surfaces)) {
-          if ((ENTRY_CARDS as readonly string[]).includes(surface)) continue;  // a card's scope is its entry (card-scope.test.ts)
+          if ([...ENTRY_CARDS, 'creature-back'].includes(surface)) continue;  // a card's scope is its entry (card-scope.test.ts, creature-scope.test.ts)
           for (const k of keysIn(nodes)) if (!k.local) expect(has(scope, k.key), `${s.name}: ${k.key}`).toBe(true);
         }
       }

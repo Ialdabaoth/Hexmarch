@@ -2,6 +2,12 @@
    Card rules sit under .face and page rules under .pg, since both share this file. */
 
 /* ---- Card ---- */
+/* A creature card's back: its name and the book's text, shrunk to fit. */
+.face.cback { gap: 1cqw; }
+.face .cb-name { font: 700 3.6cqw/1.1 Georgia, serif; margin: 0; }
+.face .cb-text { flex: 1; min-height: 0; overflow: hidden; font: 2.6cqw/1.3 Georgia, serif; }
+.face .cb-text p { margin: 0; white-space: pre-line; }
+.face .cb-page { font-size: 1.8cqw; color: #5b4a36; text-align: right; }
 .face { height: 100%; box-sizing: border-box; padding: 3.2cqw 3.6cqw; display: flex; flex-direction: column; gap: 2cqw; }
 .face > * { font-size: 2.2cqw; }
 /* Spare height is shared evenly between the rows of the front. */
