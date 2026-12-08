@@ -343,6 +343,8 @@ export interface RulesetOptions {
   attitudes?: AttitudeRules;
   npcTraits?: string[][];
   wornSlots?: { id: string; label: string; form: string }[];
+  // Damage types and the elements an elemental item can take (layered key by key).
+  damage?: { types?: string[]; elements?: string[] };
   // The game's name on a printed sheet, when it isn't the ruleset's name.
   brand?: string;
 }
@@ -375,6 +377,7 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     kinds: extendKinds(base.kinds, add.kinds),
     magic: extendMagic(base.magic, add.magic),
     bestiary: { ...base.bestiary, ...add.bestiary },
+    damage: { ...base.damage, ...add.damage },
     equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
   };
 }
@@ -434,6 +437,7 @@ export class Ruleset {
   scoreLabel(score: number): string { return (this.options.scores ?? ROOT.scores!).find((r) => r.score === score)?.label ?? ''; }
   get npcTraits(): string[][] { return this.options.npcTraits ?? NPC_TRAITS; }
   get brand(): string { return this.options.brand ?? this.name; }
+  get damage(): { types?: string[]; elements?: string[] } { return this.options.damage ?? {}; }
 
   get bestiary(): BestiaryRules {
     return this.options.bestiary ?? {};

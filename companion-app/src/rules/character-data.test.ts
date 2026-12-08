@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import e9 from '../../../modules/e9-core/rules.json';
 import { ABILITIES, ATTITUDES, NPC_TRAITS, Ruleset, TALENTS, abilityFromRoll, attitudeFromRoll, loyaltyDifficulty, rulesFor } from './rules';
 import { WORN_SLOTS } from '../lib/gear';
+import { DAMAGE_TYPES } from '../equipment/equipment';
 
 // Heph 2026-12-08: nothing hard-coded. Abilities, skills, scores, attitudes, NPC traits and worn slots come from
 // e9-core rules.json, and a ruleset may bring its own.
@@ -32,5 +33,12 @@ describe('character data from rules.json', () => {
     expect(attitudeFromRoll(9, other.attitudes)).toBe('Warm');
     expect(loyaltyDifficulty('Warm', other.attitudes)).toBe('easy');
     expect(other.brand).toBe('Other Game');
+  });
+
+  it('takes damage types and elements from the ruleset (E9 2E has no aetheric; Materia Mundi adds it)', () => {
+    expect(rulesFor('e9').damage.elements).not.toContain('aetheric');
+    expect(rulesFor('mm').damage.elements).toContain('aetheric');
+    expect(rulesFor('mm').damage.types).toContain('metal');
+    expect(DAMAGE_TYPES).toContain('aetheric');
   });
 });
