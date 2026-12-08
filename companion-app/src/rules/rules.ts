@@ -118,6 +118,8 @@ export interface ClassFeature {
   name: string;
   level: number;
   summary: string;
+  // The book's own words, for the printed sheet; summary is the short form the app shows.
+  text?: string;
 }
 
 export interface CharacterClass {

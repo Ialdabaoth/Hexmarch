@@ -126,17 +126,20 @@
         {
           "name": "Toughness",
           "level": 1,
-          "summary": "+2 to your hit die, so +2 maximum hit points per level."
+          "summary": "+2 to your hit die, so +2 maximum hit points per level.",
+          "text": "You gain +2 to your hit die, and therefore +2 to your maximum hp per level."
         },
         {
           "name": "Martial Training",
           "level": 1,
-          "summary": "Melee and ranged attack throws improve by 1 each level. Plate armor without penalty."
+          "summary": "Melee and ranged attack throws improve by 1 each level. Plate armor without penalty.",
+          "text": "Your d20 melee and ranged attack throw thresholds each improve by 1 whenever you gain a level. You may also use plate armor without penalty."
         },
         {
           "name": "Improved Critical Hits",
           "level": 1,
-          "summary": "With an attack threshold of 9+ or better, beating it by 10 or more is a critical hit."
+          "summary": "With an attack threshold of 9+ or better, beating it by 10 or more is a critical hit.",
+          "text": "If your attack throw threshold is 9+ or better, you achieve a critical hit whenever your attack throw beats your threshold by 10 or more (or a threshold of 6+ or better and beat by 5 or more if you are using the 2d6 attack throw rules)."
         }
       ]
     },
@@ -151,12 +154,14 @@
         {
           "name": "Skill Training",
           "level": 1,
-          "summary": "Train a skill of your choice at level 1 and every level after."
+          "summary": "Train a skill of your choice at level 1 and every level after.",
+          "text": "At level 1, and each time you gain a level, you gain training in one skill of your choice."
         },
         {
           "name": "Sneak Attack",
           "level": 1,
-          "summary": "Stealth check before attacking an unaware creature: on a success the attack hits as a critical hit. If the target then fails its Death save, it makes no noise and you stay hidden."
+          "summary": "Stealth check before attacking an unaware creature: on a success the attack hits as a critical hit. If the target then fails its Death save, it makes no noise and you stay hidden.",
+          "text": "You may also make a special interrupting attack against creatures that are unaware of you, called a sneak attack. You roll a Stealth check before making your normal attack throw; if the Stealth check succeeds, you automatically hit and inflict a critical hit against your target. If the Stealth check fails, you make a normal attack instead and reveal your presence. If the target fails its Death saving throw against this critical hit, it also makes no noise and does not reveal your presence."
         }
       ]
     },
@@ -240,22 +245,26 @@
         {
           "name": "Spellbook",
           "level": 1,
-          "summary": "Start with a spellbook of spells the referee picks; copy in spells from spellbooks and scrolls you find. Prepare spells at sunrise or sunset; each costs magic ink equal to its circle."
+          "summary": "Start with a spellbook of spells the referee picks; copy in spells from spellbooks and scrolls you find. Prepare spells at sunrise or sunset; each costs magic ink equal to its circle.",
+          "text": "You begin play with a spellbook, which holds a number of different spells of various circles determined by the referee. As you find other spellbooks or spell scrolls in the dungeon, you may copy them into your own spellbook. Each sunrise or sunset, you can prepare a number of arcane spells from your spellbook based on your level, which you can cast during the day. Each spell requires a number of 'charges' of magic ink of the appropriate materia type equal to its circle. Once a spell is cast, it becomes un-prepared and its ink is consumed in a flash of harmless colored fire."
         },
         {
           "name": "Cantrips",
           "level": 1,
-          "summary": "Each prepared spell gives an at-will cantrip."
+          "summary": "Each prepared spell gives an at-will cantrip.",
+          "text": "Each spell also gives you a cantrip, which is a smaller version of the spell that can be cast at-will without un-preparing the spell. There are ten total cantrips; each arcane spell will list which cantrip it provides."
         },
         {
           "name": "Arcane Magic and Armor",
           "level": 1,
-          "summary": "Leather armor: one fewer preparation of each circle. Chainmail, plate armor or a shield: no prepared spells."
+          "summary": "Leather armor: one fewer preparation of each circle. Chainmail, plate armor or a shield: no prepared spells.",
+          "text": "If you wear leather armor, you can maintain one fewer preparation of each circle that you can prepare. If you wear chainmail or plate armor, or if you use a shield, you cannot cast prepared spells at all."
         },
         {
           "name": "Skill Training",
           "level": 2,
-          "summary": "Lore at levels 2 and 6, Craft at levels 4 and 8. Re-prepare spells during exploration with either: one check and one exploration turn per circle."
+          "summary": "Lore at levels 2 and 6, Craft at levels 4 and 8. Re-prepare spells during exploration with either: one check and one exploration turn per circle.",
+          "text": "At levels 2 and 6, you gain training in Lore; at levels 4 and 8, you gain training in Craft. You may use either of these skills to re-prepare spells during exploration."
         }
       ],
       "book": "Materia Mundi Compendium, Second Edition"
@@ -328,27 +337,32 @@
         {
           "name": "Known Prayers",
           "level": 1,
-          "summary": "Prepare any miracle from memory into prayer strips at sunrise and sunset; a strip burns to ash when used."
+          "summary": "Prepare any miracle from memory into prayer strips at sunrise and sunset; a strip burns to ash when used.",
+          "text": "You know how to prepare any miracle from memory. Each sunrise and sunset, you can prepare a number of divine miracles into prayer strips based on your level, which you can use during the day to perform their associated miracles. Once a miracle is performed, its prayer strip burns to ash."
         },
         {
           "name": "Domain of Faith",
           "level": 1,
-          "summary": "Perform your domain's miracles and common miracles with any prayer strip of the same or higher circle, unless it holds a miracle of the opposing domain."
+          "summary": "Perform your domain's miracles and common miracles with any prayer strip of the same or higher circle, unless it holds a miracle of the opposing domain.",
+          "text": "You choose a domain of faith when you become a priest. You may perform miracles of the associated domain, as well as common miracles, using any prayer strip of the same or higher circle, unless you prepared it with a miracle of the opposing domain."
         },
         {
           "name": "Rebuke the Unholy",
           "level": 1,
-          "summary": "Bearing check to drive back unholy creatures of your level or lower in a 5-pace cone (or one higher-level creature, harder). From level 5 it destroys level 1 creatures, from level 9 level 2."
+          "summary": "Bearing check to drive back unholy creatures of your level or lower in a 5-pace cone (or one higher-level creature, harder). From level 5 it destroys level 1 creatures, from level 9 level 2.",
+          "text": "You use your action to flourish a holy symbol and make a Bearing check to attempt to drive back every unholy creature within a 5-pace cone that is your level or lower. You may instead attempt to drive back a single creature that is higher level, but your Bearing check is harder. Each affected creature functionally becomes panicked for as long as you focus, even if it is normally immune to fear-based effects. If you are fifth level or higher, any affected level 1 creatures are destroyed or banished, instead of driven back. At ninth level, affected level 2 creatures are destroyed as well. Rebuking the unholy is an at-will effect that requires no preparation."
         },
         {
           "name": "Sworn Oaths",
           "level": 1,
-          "summary": "A blessing that needs focus can be held by a sworn oath instead; breaking the oath turns it into a curse."
+          "summary": "A blessing that needs focus can be held by a sworn oath instead; breaking the oath turns it into a curse.",
+          "text": "Divine blessings can bestow semi-permanent effects on anyone who swears and upholds a particular oath as the miracle is performed. Any blessing requiring focus to maintain can be maintained instead via sworn oath. Violating that oath will immediately reverse the effects of the blessing into a curse that can only be removed once you have atoned."
         },
         {
           "name": "Skill Training",
           "level": 2,
-          "summary": "Intuition at levels 2 and 6, Bearing at levels 4 and 8. Re-prepare miracles during exploration with either: one check and one exploration turn per circle."
+          "summary": "Intuition at levels 2 and 6, Bearing at levels 4 and 8. Re-prepare miracles during exploration with either: one check and one exploration turn per circle.",
+          "text": "At levels 2 and 6, you gain training in Intuition; at levels 4 and 8, you gain training in Bearing. You may use either of these skills to re-prepare miracles during exploration."
         }
       ],
       "book": "Materia Mundi Compendium, Second Edition"
