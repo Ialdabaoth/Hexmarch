@@ -45,7 +45,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     title: v.title,
     origin: originLabel(rules, v.c.origin, v.c.data.subtype, v.c.data.form),
     level: v.c.level,
-    brand: rules.id === 'mm' ? 'Materia Mundi' : rules.name,
+    brand: rules.brand,
     rulesName: rules.name,
     appName: `${__SUITE_NAME__} Companion`,
     xp: v.xp,

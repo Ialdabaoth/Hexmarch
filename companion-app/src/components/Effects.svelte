@@ -1,7 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { effectTargetName, type Character, type EffectTarget } from '../lib/character';
-  import { ABILITIES, TALENTS } from '../rules/rules';
 
   let { character: c }: { character: Character } = $props();
 
@@ -32,8 +31,8 @@
 <div class="add">
   <input bind:value={label} placeholder="What (e.g. Potion of Might)" aria-label="Effect name" />
   <select bind:value={target} aria-label="What it changes">
-    <optgroup label="Abilities">{#each ABILITIES as a}<option value={a.id}>{a.short}</option>{/each}</optgroup>
-    <optgroup label="Skills">{#each TALENTS as t}<option value={t.id}>{t.name}</option>{/each}</optgroup>
+    <optgroup label="Abilities">{#each c.rules.abilities as a}<option value={a.id}>{a.short}</option>{/each}</optgroup>
+    <optgroup label="Skills">{#each c.rules.skills as t}<option value={t.id}>{t.name}</option>{/each}</optgroup>
     <option value="hp">Temporary HP</option>
   </select>
   <input type="number" bind:value={amount} aria-label="Amount" />

@@ -4,6 +4,7 @@
 // An item from an equipment file has a `ref` ("mm:longsword"); in memory it carries the
 // file's numbers too, but a saved sheet keeps only the ref and what's unique to it.
 
+import e9Rules from '../../../modules/e9-core/rules.json';
 import type { ArmorType, Ruleset, WeaponSize } from '../rules/rules';
 import { magicLevel, resolveItem, resolveMagic, type DamageType, type EquipmentItem, type Rarity } from '../equipment/equipment';
 
@@ -275,16 +276,9 @@ export function defaultLoadout(armor: ArmorItem[], weapons: WeaponItem[]): { wor
   return { worn: armor[0]?.id ?? '', wielded: [hands[0], off?.id ?? (main?.size === 'medium' ? main.id : '')] };
 }
 
-// The six places a magic item is worn. Rings can go on either hand.
-export type WornSlot = 'crown' | 'amulet' | 'ringL' | 'ringR' | 'belt' | 'boots';
-export const WORN_SLOTS: { id: WornSlot; label: string; form: string }[] = [
-  { id: 'crown', label: 'Crown', form: 'crown' },
-  { id: 'amulet', label: 'Amulet', form: 'amulet' },
-  { id: 'ringL', label: 'L Ring', form: 'ring' },
-  { id: 'ringR', label: 'R Ring', form: 'ring' },
-  { id: 'belt', label: 'Belt', form: 'belt' },
-  { id: 'boots', label: 'Boots', form: 'boots' }
-];
+// Where magic items are worn, by the form of item each takes (e9-core rules.json "wornSlots"; rings go on either hand).
+export type WornSlot = string;
+export const WORN_SLOTS: { id: WornSlot; label: string; form: string }[] = e9Rules.wornSlots;
 
 // The form of a carried item's dweomer ("ring", "amulet", ...), or undefined when it has none.
 export function magicFormOf(item: CarriedItem): string | undefined {

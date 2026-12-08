@@ -2,7 +2,7 @@
   import { app } from '../lib/app.svelte';
   import { hitDieLabel, xpToNext, type Character } from '../lib/character';
   import { levelUp } from '../lib/sheet';
-  import { TALENTS, hasKind, scheduledTraining, type TalentId } from '../rules/rules';
+  import { hasKind, scheduledTraining, type TalentId } from '../rules/rules';
 
   // XP tally and the level-up steps, shared by the Edit view and the postcard's XP editor.
   let { character: c, onleveled }: { character: Character; onleveled?: () => void } = $props();
@@ -32,7 +32,7 @@
   function doLevelUp() {
     const entry = levelUp(c.data, { training: levelTraining, feat: levelFeat });
     app.persist();
-    const trained = TALENTS.find((t) => entry[t.id] === 1);
+    const trained = c.rules.skills.find((t) => entry[t.id] === 1);
     app.notify(`Level ${entry.level}! +${entry.hp} HP${trained ? `, trained ${trained.name}` : ''}`);
     leveling = false;
     levelTraining = undefined;
@@ -56,13 +56,13 @@
     {#if hasKind(cls, 'expert')}
       <select bind:value={levelTraining}>
         <option value={undefined}>Skill to train…</option>
-        {#each c.rules.trainableAt(cls, c.level + 1).filter((t) => c.talents[t] > 2) as t}<option value={t}>{TALENTS.find((x) => x.id === t)!.name}</option>{/each}
+        {#each c.rules.trainableAt(cls, c.level + 1).filter((t) => c.talents[t] > 2) as t}<option value={t}>{c.rules.skills.find((x) => x.id === t)!.name}</option>{/each}
       </select>
     {/if}
     {#if scheduledTraining(cls, c.level + 1).length}
       <p class="small">Trains {[...new Set(scheduledTraining(cls, c.level + 1))].map((t) => {
         const times = scheduledTraining(cls, c.level + 1).filter((x) => x === t).length;
-        return `${TALENTS.find((x) => x.id === t)!.name}${times > 1 ? ' twice' : ''}`;
+        return `${c.rules.skills.find((x) => x.id === t)!.name}${times > 1 ? ' twice' : ''}`;
       }).join(' and ')}.</p>
     {/if}
     {#if forced?.length}

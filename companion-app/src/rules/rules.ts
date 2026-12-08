@@ -33,15 +33,11 @@ export interface Ability {
   saveHint: string;
 }
 
-// Rolled in this order (p. 8).
-export const ABILITIES: Ability[] = [
-  { id: 'con', name: 'Constitution', short: 'Con', save: 'Death', saveHint: 'disease or poison' },
-  { id: 'str', name: 'Strength', short: 'Str', save: 'Hold', saveHint: 'knockdown or paralysis' },
-  { id: 'dex', name: 'Dexterity', short: 'Dex', save: 'Blast', saveHint: 'a cone, ray, or explosion' },
-  { id: 'int', name: 'Intelligence', short: 'Int', save: 'Trick', saveHint: 'illusion or beguilement' },
-  { id: 'wis', name: 'Wisdom', short: 'Wis', save: 'Curse', saveHint: 'a magic spell' },
-  { id: 'cha', name: 'Charisma', short: 'Cha', save: 'Fear', saveHint: 'morale checks' }
-];
+// The root ruleset's (e9-core rules.json) character data: abilities in rolling order, skills, ability scores,
+// attitudes, NPC traits and worn slots. A Ruleset's own getters give its layered copy; these are for engine code that
+// has no ruleset at hand. The ids (con, agility, ...) are the E9 engine's keys.
+const ROOT = e9Options as unknown as RulesetOptions;
+export const ABILITIES: Ability[] = ROOT.abilities!;
 
 export interface Talent {
   id: TalentId;
@@ -50,42 +46,16 @@ export interface Talent {
   use: string;
 }
 
-// p. 10 and p. 14.
-export const TALENTS: Talent[] = [
-  { id: 'agility', name: 'Agility', ability: 'dex', use: 'Climb, balance, precise athletics' },
-  { id: 'finesse', name: 'Finesse', ability: 'dex', use: 'Pick locks, disarm traps, craft or repair' },
-  { id: 'stealth', name: 'Stealth', ability: 'dex', use: 'Move silently, hide, ambush, pick pockets' },
-  { id: 'lore', name: 'Lore', ability: 'int', use: 'Languages, codes, history, religion, culture' },
-  { id: 'medicine', name: 'Medicine', ability: 'int', use: 'Elixirs and toxins, treat injury or disease' },
-  { id: 'craft', name: 'Craft', ability: 'int', use: 'Brew potions, enchant or identify scrolls and magic items, sense the supernatural, math and engineering' },
-  { id: 'alertness', name: 'Alertness', ability: 'wis', use: 'Spot traps and secret doors, avoid surprise' },
-  { id: 'intuition', name: 'Intuition', ability: 'wis', use: 'Read intentions, sense danger' },
-  { id: 'survival', name: 'Survival', ability: 'wis', use: 'Navigate, forage, track, make camp' },
-  { id: 'bearing', name: 'Bearing', ability: 'cha', use: 'Composure, manage followers, morale' },
-  { id: 'charm', name: 'Charm', ability: 'cha', use: "Sway a creature's attitude toward you" },
-  { id: 'wit', name: 'Wit', ability: 'cha', use: 'Persuade, change behavior or beliefs' }
-];
+export const TALENTS: Talent[] = ROOT.skills!;
 
-// 3d6 total to ability score (p. 9).
-export function abilityFromRoll(total: number): number {
-  if (total <= 3) return -3;
-  if (total <= 5) return -2;
-  if (total <= 8) return -1;
-  if (total <= 12) return 0;
-  if (total <= 15) return 1;
-  if (total <= 17) return 2;
-  return 3;
+// A 3d6 total to an ability score, by the ruleset's score table (rules.json "scores").
+export function abilityFromRoll(total: number, scores: ScoreRow[] = ROOT.scores!): number {
+  return (scores.find((r) => total <= r.max) ?? scores[scores.length - 1]).score;
 }
 
-export const ABILITY_LABELS: Record<number, string> = {
-  [-3]: 'Disabled',
-  [-2]: 'Impaired',
-  [-1]: 'Below Average',
-  0: 'Average',
-  1: 'Above Average',
-  2: 'Exceptional',
-  3: 'Prodigy'
-};
+export const ABILITY_LABELS: Record<number, string> = Object.fromEntries(ROOT.scores!.map((r) => [r.score, r.label]));
+
+export interface ScoreRow { max: number; score: number; label: string }
 
 export interface Origin {
   id: OriginId;
@@ -367,6 +337,14 @@ export interface RulesetOptions {
   extends?: string;
   magic?: MagicRules;
   bestiary?: BestiaryRules;
+  abilities?: Ability[];
+  skills?: Talent[];
+  scores?: ScoreRow[];
+  attitudes?: AttitudeRules;
+  npcTraits?: string[][];
+  wornSlots?: { id: string; label: string; form: string }[];
+  // The game's name on a printed sheet, when it isn't the ruleset's name.
+  brand?: string;
 }
 
 // How the apps treat bestiary creatures (rules.json "bestiary"): what prints as a page, which kinds can be beast
@@ -448,6 +426,14 @@ export class Ruleset {
     const m = this.options.magic ?? {};
     return { circles: m.circles ?? [], systems: m.systems ?? [], rarities: m.rarities ?? [] };
   }
+
+  get abilities(): Ability[] { return this.options.abilities ?? ABILITIES; }
+  get skills(): Talent[] { return this.options.skills ?? TALENTS; }
+  get attitudes(): AttitudeRules { return this.options.attitudes ?? ROOT.attitudes!; }
+  get attitudeNames(): string[] { return this.attitudes.table.map((r) => r.name); }
+  scoreLabel(score: number): string { return (this.options.scores ?? ROOT.scores!).find((r) => r.score === score)?.label ?? ''; }
+  get npcTraits(): string[][] { return this.options.npcTraits ?? NPC_TRAITS; }
+  get brand(): string { return this.options.brand ?? this.name; }
 
   get bestiary(): BestiaryRules {
     return this.options.bestiary ?? {};
@@ -687,34 +673,22 @@ export function maxFollowers(bearingThreshold: number): number {
   return Math.max(0, 7 - bearingThreshold);
 }
 
-export const ATTITUDES = ['Hostile', 'Unfriendly', 'Indifferent', 'Friendly', 'Helpful'] as const;
-export type Attitude = (typeof ATTITUDES)[number];
+export interface AttitudeRules { roll: string; table: { max: number; name: string }[]; direct?: Record<string, Difficulty> }
+export const ATTITUDES: string[] = ROOT.attitudes!.table.map((r) => r.name);
+export type Attitude = string;
 
-// 2d6 attitude roll (p. 29).
-export function attitudeFromRoll(total: number): Attitude {
-  if (total <= 3) return 'Hostile';
-  if (total <= 5) return 'Unfriendly';
-  if (total <= 8) return 'Indifferent';
-  if (total <= 10) return 'Friendly';
-  return 'Helpful';
+// The 2d6 attitude roll, by the ruleset's table (rules.json "attitudes").
+export function attitudeFromRoll(total: number, a: AttitudeRules = ROOT.attitudes!): Attitude {
+  return (a.table.find((r) => total <= r.max) ?? a.table[a.table.length - 1]).name;
 }
 
-// Directing followers (p. 30): easy for Helpful, normal for Friendly, hard for Indifferent.
-// Morale uses the same scale; worse attitudes are treated as hard.
-export function loyaltyDifficulty(attitude: Attitude): Difficulty {
-  if (attitude === 'Helpful') return 'easy';
-  if (attitude === 'Friendly') return 'normal';
-  return 'hard';
+// How hard a follower of an attitude is to direct (rules.json attitudes.direct); morale uses the same scale.
+// An attitude the table doesn't name is hard.
+export function loyaltyDifficulty(attitude: Attitude, a: AttitudeRules = ROOT.attitudes!): Difficulty {
+  return a.direct?.[attitude] ?? 'hard';
 }
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
-// Personality traits (p. 258): roll a d6 for the column, then a d6 for the trait.
-export const NPC_TRAITS: string[][] = [
-  ['Forgiving', 'Kind', 'Honorable', 'Cowardly', 'Cruel', 'Vindictive'],
-  ['Naive', 'Optimistic', 'Hopeful', 'Doubtful', 'Pessimistic', 'Cynical'],
-  ['Selfless', 'Generous', 'Fair', 'Shrewd', 'Selfish', 'Greedy'],
-  ['Humble', 'Encouraging', 'Respectful', 'Condescending', 'Boastful', 'Arrogant'],
-  ['Cowardly', 'Wary', 'Prudent', 'Honorable', 'Courageous', 'Foolhardy'],
-  ['Bitter', 'Stern', 'Reserved', 'Excitable', 'Gentle', 'Sweet']
-];
+// Personality traits: roll a d6 for the column, then a d6 for the trait (rules.json "npcTraits").
+export const NPC_TRAITS: string[][] = ROOT.npcTraits!;

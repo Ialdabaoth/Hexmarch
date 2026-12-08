@@ -3,13 +3,13 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import { BESTIARY, isHuge, type SaveKind, type WithRef, type Monster } from '../bestiary/bestiary';
-  import { ABILITIES, type Ruleset } from '../rules/rules';
+  import { type Ruleset } from '../rules/rules';
 
   // The printed stat blocks of the ruleset's bestiary files, searchable by name and kind. The kinds are the ones the
   // files use; the saves and abilities are the ruleset's.
   let { rules }: { rules: Ruleset } = $props();
   let KINDS = $derived(BESTIARY.kinds(rules));
-  const SAVES = ABILITIES.map((a) => a.save.toLowerCase() as SaveKind);
+  let SAVES = $derived(rules.abilities.map((a) => a.save.toLowerCase() as SaveKind));
 
   let query = $state('');
   let kind = $state('all');
@@ -29,7 +29,7 @@
   function adjustments(m: WithRef<Monster>): string {
     const a = m.adjustments;
     if (!a) return '';
-    return ABILITIES.map((x) => `${x.short} ${(a[x.id] ?? 0) >= 0 ? '+' : ''}${a[x.id] ?? 0}`)
+    return rules.abilities.map((x) => `${x.short} ${(a[x.id] ?? 0) >= 0 ? '+' : ''}${a[x.id] ?? 0}`)
       .join(' ');
   }
 

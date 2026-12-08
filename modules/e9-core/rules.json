@@ -3,6 +3,48 @@
   "name": "E9",
   "source": "E9 System Reference Handbook, Second Edition (2027), CC BY-SA 4.0. Page numbers are the handbook's printed page numbers. Wizard and priest point to the Materia Mundi Compendium, Second Edition (their \"book\"): the handbook names them (p. 8) but does not print them.",
   "compendium": ["classes", "bestiary", "panoply", "procedures"],
+  "_character": "What a character is made of, as the apps show it (Heph 2026-12-08: nothing hard-coded). abilities: rolled in this order, each with its save; scores: a 3d6 total up to max gives that score and label; skills: each with its ability; attitudes: the 2d6 reaction table, and how hard a follower of each attitude is to direct (others: hard); npcTraits: d6 columns of d6 personality traits; wornSlots: where magic items are worn, by the form of item each takes.",
+  "abilities": [
+    {"id": "con", "name": "Constitution", "short": "Con", "save": "Death", "saveHint": "disease or poison"},
+    {"id": "str", "name": "Strength", "short": "Str", "save": "Hold", "saveHint": "knockdown or paralysis"},
+    {"id": "dex", "name": "Dexterity", "short": "Dex", "save": "Blast", "saveHint": "a cone, ray, or explosion"},
+    {"id": "int", "name": "Intelligence", "short": "Int", "save": "Trick", "saveHint": "illusion or beguilement"},
+    {"id": "wis", "name": "Wisdom", "short": "Wis", "save": "Curse", "saveHint": "a magic spell"},
+    {"id": "cha", "name": "Charisma", "short": "Cha", "save": "Fear", "saveHint": "morale checks"}
+  ],
+  "scores": [
+    {"max": 3, "score": -3, "label": "Disabled"},
+    {"max": 5, "score": -2, "label": "Impaired"},
+    {"max": 8, "score": -1, "label": "Below Average"},
+    {"max": 12, "score": 0, "label": "Average"},
+    {"max": 15, "score": 1, "label": "Above Average"},
+    {"max": 17, "score": 2, "label": "Exceptional"},
+    {"max": 18, "score": 3, "label": "Prodigy"}
+  ],
+  "skills": [
+    {"id": "agility", "name": "Agility", "ability": "dex", "use": "Climb, balance, precise athletics"},
+    {"id": "finesse", "name": "Finesse", "ability": "dex", "use": "Pick locks, disarm traps, craft or repair"},
+    {"id": "stealth", "name": "Stealth", "ability": "dex", "use": "Move silently, hide, ambush, pick pockets"},
+    {"id": "lore", "name": "Lore", "ability": "int", "use": "Languages, codes, history, religion, culture"},
+    {"id": "medicine", "name": "Medicine", "ability": "int", "use": "Elixirs and toxins, treat injury or disease"},
+    {"id": "craft", "name": "Craft", "ability": "int", "use": "Brew potions, enchant or identify scrolls and magic items, sense the supernatural, math and engineering"},
+    {"id": "alertness", "name": "Alertness", "ability": "wis", "use": "Spot traps and secret doors, avoid surprise"},
+    {"id": "intuition", "name": "Intuition", "ability": "wis", "use": "Read intentions, sense danger"},
+    {"id": "survival", "name": "Survival", "ability": "wis", "use": "Navigate, forage, track, make camp"},
+    {"id": "bearing", "name": "Bearing", "ability": "cha", "use": "Composure, manage followers, morale"},
+    {"id": "charm", "name": "Charm", "ability": "cha", "use": "Sway a creature's attitude toward you"},
+    {"id": "wit", "name": "Wit", "ability": "cha", "use": "Persuade, change behavior or beliefs"}
+  ],
+  "attitudes": {"roll": "2d6", "table": [{"max": 3, "name": "Hostile"}, {"max": 5, "name": "Unfriendly"}, {"max": 8, "name": "Indifferent"}, {"max": 10, "name": "Friendly"}, {"max": 12, "name": "Helpful"}], "direct": {"Helpful": "easy", "Friendly": "normal"}},
+  "npcTraits": [
+    ["Forgiving", "Kind", "Honorable", "Cowardly", "Cruel", "Vindictive"],
+    ["Naive", "Optimistic", "Hopeful", "Doubtful", "Pessimistic", "Cynical"],
+    ["Selfless", "Generous", "Fair", "Shrewd", "Selfish", "Greedy"],
+    ["Humble", "Encouraging", "Respectful", "Condescending", "Boastful", "Arrogant"],
+    ["Cowardly", "Wary", "Prudent", "Honorable", "Courageous", "Foolhardy"],
+    ["Bitter", "Stern", "Reserved", "Excitable", "Gentle", "Sweet"]
+  ],
+  "wornSlots": [{"id": "crown", "label": "Crown", "form": "crown"}, {"id": "amulet", "label": "Amulet", "form": "amulet"}, {"id": "ringL", "label": "L Ring", "form": "ring"}, {"id": "ringR", "label": "R Ring", "form": "ring"}, {"id": "belt", "label": "Belt", "form": "belt"}, {"id": "boots", "label": "Boots", "form": "boots"}],
   "bestiary": {
     "_about": "How the apps treat bestiary creatures (Heph 2026-12-08: nothing hard-coded). huge = what prints as a whole page instead of a card: creatures of these kinds or whose size starts with one of these words. companions = kinds a character can keep as a beast companion (with a fixed level). ranged = words in a creature's attack line that make an attack ranged (each matches at the start of a word).",
     "huge": {"kinds": [], "sizes": ["Huge"]},
