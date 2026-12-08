@@ -37,11 +37,13 @@ export function magicCardScope(e: MagicEntry): Scope {
   };
 }
 
-// The icon for an entry's top-left circle: a module's layout/icons/<key>.svg, the first of its tags (lower case),
-// its system, then a dweomer's form that has one. '' when none does.
+// The icon for an entry's top-left circle: a module's layout/icons/<key>.svg, the first of its tags (lower case) that
+// has one, its system, then a dweomer's form. A tag's icon for one system comes first (divine-divination.svg, Heph's
+// divine divination symbol, before divination.svg). '' when none has one.
 const icons = import.meta.glob<string>('../../../../modules/*/layout/icons/*.svg', { eager: true, query: '?url', import: 'default' });
 export function iconKeys(e: MagicEntry): string[] {
-  return [...(e.tags ?? []), e.system, e.form ?? ''].filter(Boolean).map((k) => k.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+  const slug = (k: string) => k.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return [...(e.tags ?? []).flatMap((t) => [`${e.system}-${t}`, t]), e.system, e.form ?? ''].filter(Boolean).map(slug);
 }
 export function magicIcon(e: MagicEntry, files: Record<string, string> = icons): string {
   for (const k of iconKeys(e)) {
