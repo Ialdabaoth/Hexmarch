@@ -2,19 +2,21 @@
   import { wikiForMonster } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
-  import { isHuge } from '../lib/layout/creature-scope';
-  import { BESTIARY, levelOf, type MonsterKind, type SaveKind, type WithRef, type Monster } from '../bestiary/bestiary';
+  import { BESTIARY, isHuge, type SaveKind, type WithRef, type Monster } from '../bestiary/bestiary';
+  import { ABILITIES, type Ruleset } from '../rules/rules';
 
-  // The printed stat blocks, searchable by name and kind (Bestiary, pp. 143-186).
-  const KINDS: MonsterKind[] = ['animal', 'fey beast', 'monster', 'fair folk', 'dragon', 'undead', 'infernal', 'qlippothic', 'huge', 'mortal'];
-  const SAVES: SaveKind[] = ['death', 'hold', 'blast', 'trick', 'curse', 'fear'];
+  // The printed stat blocks of the ruleset's bestiary files, searchable by name and kind. The kinds are the ones the
+  // files use; the saves and abilities are the ruleset's.
+  let { rules }: { rules: Ruleset } = $props();
+  let KINDS = $derived(BESTIARY.kinds(rules));
+  const SAVES = ABILITIES.map((a) => a.save.toLowerCase() as SaveKind);
 
   let query = $state('');
   let kind = $state('all');
   let open = $state<string | null>(null);
 
   let shown = $derived(
-    BESTIARY.list().filter((m) => (kind === 'all' || m.kind === kind) && m.name.toLowerCase().includes(query.trim().toLowerCase()))
+    BESTIARY.forRules(rules).filter((m) => (kind === 'all' || m.kind === kind) && m.name.toLowerCase().includes(query.trim().toLowerCase()))
   );
 
   function levelText(m: WithRef<Monster>): string {
@@ -27,8 +29,7 @@
   function adjustments(m: WithRef<Monster>): string {
     const a = m.adjustments;
     if (!a) return '';
-    return (['con', 'str', 'dex', 'int', 'wis', 'cha'] as const)
-      .map((k) => `${k[0].toUpperCase()}${k.slice(1)} ${(a[k] ?? 0) >= 0 ? '+' : ''}${a[k] ?? 0}`)
+    return ABILITIES.map((x) => `${x.short} ${(a[x.id] ?? 0) >= 0 ? '+' : ''}${a[x.id] ?? 0}`)
       .join(' ');
   }
 
@@ -58,7 +59,7 @@
       </button>
       <span class="small muted"><PageRef page={m.page} href={wikiForMonster(m.ref)} /></span>
       <button class="ghost print" onclick={() => (app.view = { name: 'creature', refs: [m.ref] })}
-        title={isHuge(m) ? 'Print the whole entry on a letter page (huge creatures don\'t fit a card)' : 'Print an index card: the front like a character\'s, the back the book\'s text'}>Print</button>
+        title={isHuge(m, rules) ? 'Print the whole entry on a letter page (huge creatures don\'t fit a card)' : 'Print an index card: the front like a character\'s, the back the book\'s text'}>Print</button>
     </div>
     <p class="small">{m.summary}</p>
     {#if open === m.ref}

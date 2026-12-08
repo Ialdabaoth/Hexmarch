@@ -1,9 +1,9 @@
 // A bestiary entry as the values a character card shows (Heph 2026-12-08: a creature's printed card has the
 // same front as a player's), so the ruleset's own card-front layout draws it. Values a creature doesn't have
 // (XP, carry, current HP) stay blank, as on a printout. The back (creature-back) holds the book's text.
-import type { Monster, WithRef } from '../../bestiary/bestiary';
+import { isRanged, type Monster, type WithRef } from '../../bestiary/bestiary';
 import { parseAttacks } from '../../bestiary/creature';
-import { ABILITIES } from '../../rules/rules';
+import { ABILITIES, type Ruleset } from '../../rules/rules';
 import type { Scope } from './values';
 
 // The book's monster data as the bestiary file has it, with the fields the type leaves out.
@@ -20,15 +20,7 @@ export function levelLabel(m: Monster): string {
   return `Level ${l === 0.5 ? '½' : l}`;
 }
 
-// Huge creatures don't fit an index card: they print as a whole page (Heph 2026-12-08).
-export function isHuge(m: Monster): boolean {
-  return m.kind === 'huge' || /^huge/i.test(m.size);
-}
-
-// What a ranged attack looks like in the book's attack line.
-const RANGED = /\branged?\b|thrown|\bspit|breath|\bshot\b|\bbow\b|sling/i;
-
-export function creatureScope(m: PrintMonster): Scope {
+export function creatureScope(m: PrintMonster, rules: Ruleset): Scope {
   const attacks = parseAttacks(m.attacks ?? '');
   const hit = typeof m.attack === 'number' ? m.attack : '';
   const [main, off] = attacks;
@@ -42,7 +34,7 @@ export function creatureScope(m: PrintMonster): Scope {
     hitDie: m.level === undefined ? '' : Array.isArray(m.level) ? `${m.level[0]}-${m.level[1]}` : String(m.level === 0.5 ? '½' : m.level),
     defense: m.armor || '—',
     carry: { load: '', capacity: '', encumbered: false, run: m.movement },
-    attacks: { melee: hit, ranged: RANGED.test(m.attacks ?? '') ? hit : '' },
+    attacks: { melee: hit, ranged: isRanged(m.attacks ?? '', rules) ? hit : '' },
     mainName: named(main),
     mainHeavy: false,
     bothHands: false,

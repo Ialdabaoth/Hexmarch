@@ -22,7 +22,7 @@
 {#each rules.compendium as section (section)}
   {#if section === 'classes'}<Classes {rules} />
   {:else if section === 'origins'}<Origins {rules} />
-  {:else if section === 'bestiary'}<Bestiary />
+  {:else if section === 'bestiary'}<Bestiary {rules} />
   {:else if section === 'panoply'}<Panoply {rules} />
   {:else if section === 'procedures'}
     <details class="section">

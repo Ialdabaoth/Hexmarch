@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BESTIARY } from '../../bestiary/bestiary';
-import { creatureScope, isHuge, type PrintMonster } from './creature-scope';
+import { BESTIARY, isHuge } from '../../bestiary/bestiary';
+import { rulesFor } from '../../rules/rules';
+import { creatureScope, type PrintMonster } from './creature-scope';
 import { LAYOUTS } from './layouts';
 import { keysIn } from './parse';
 import { has, lookup } from './values';
+
+const mm = rulesFor('mm');
 
 describe('creature cards', () => {
   const monsters = BESTIARY.list() as PrintMonster[];
@@ -11,14 +14,14 @@ describe('creature cards', () => {
   it('fills every value the card front and the creature back show, for every creature', () => {
     const e9 = LAYOUTS['e9-core'];
     for (const m of monsters) {
-      const scope = creatureScope(m);
+      const scope = creatureScope(m, mm);
       for (const surface of ['card-front', 'creature-back'] as const)
         for (const k of keysIn(e9.surfaces[surface]!)) if (!k.local) expect(has(scope, k.key), `${m.name}: ${k.key}`).toBe(true);
     }
   });
 
   it("reads the stat block onto a character's card", () => {
-    const rat = creatureScope(BESTIARY.get('mm:giant-rat') as PrintMonster);
+    const rat = creatureScope(BESTIARY.get('mm:giant-rat') as PrintMonster, mm);
     expect(lookup(rat, 'd.name')).toBe('Giant Rat');
     expect(lookup(rat, 'd.mainName')).toBe('Bite');
     expect(lookup(rat, 'd.damage')).toBe('d6÷2');
@@ -28,8 +31,8 @@ describe('creature cards', () => {
   });
 
   it('sends huge creatures to a page', () => {
-    expect(monsters.filter(isHuge).length).toBeGreaterThan(0);
-    expect(isHuge(BESTIARY.get('mm:giant-rat')!)).toBe(false);
+    expect(monsters.filter((m) => isHuge(m, mm)).length).toBeGreaterThan(0);
+    expect(isHuge(BESTIARY.get('mm:giant-rat')!, mm)).toBe(false);
   });
 });
 

@@ -10,7 +10,8 @@ import { ABILITIES, primesOf, type Ruleset } from '../rules/rules';
 import { FORMAT, readSheet, type Follower, type SheetData } from '../lib/sheet';
 import { saveThreshold, type Character } from '../lib/character';
 
-export const SAVE_KINDS: SaveKind[] = ['death', 'hold', 'blast', 'trick', 'curse', 'fear'];
+// The ruleset's saves, one per ability (rules.ts ABILITIES).
+export const SAVE_KINDS: SaveKind[] = ABILITIES.map((a) => a.save.toLowerCase() as SaveKind);
 export const ABILITY_KEYS: AbilityKey[] = ['con', 'str', 'dex', 'int', 'wis', 'cha'];
 // Calls and nested templates share the procedures' depth limit (EVENTS_FORMAT.md section 3).
 export const MAX_DEPTH = 6;

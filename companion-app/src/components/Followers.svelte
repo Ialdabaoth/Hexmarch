@@ -12,7 +12,7 @@
 
   let open = $state<string | null>(null);
   // Animals and fey beasts a beast companion can be taken from (the bestiary, pp. 143-150).
-  const companions = BESTIARY.companions();
+  let companions = $derived(BESTIARY.companions(c.rules));
 
   let followers = $derived(c.data.followers.filter((f) => f.kind === 'follower'));
   let beasts = $derived(c.data.followers.filter((f) => f.kind === 'beast'));
