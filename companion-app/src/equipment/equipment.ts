@@ -35,7 +35,8 @@ export interface EquipmentItem {
   slots?: number;
 }
 
-export type MagicSystem = 'arcane' | 'divine' | 'primal' | 'dweomer';
+// A kind of magic: whatever ids the ruleset's rules.json "magic".systems name (arcane, divine, ...).
+export type MagicSystem = string;
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary';
 export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'legendary'];
 
@@ -58,7 +59,7 @@ export interface MagicEntry {
   // Dweomers: one rarity, or the ones it can be made at ("Any Rarity", "Uncommon+").
   rarity?: Rarity;
   rarities?: Rarity[];
-  origins?: ('arcane' | 'primal' | 'divine')[];
+  origins?: MagicSystem[];
   form?: 'weapon' | 'armor' | 'shield' | 'amulet' | 'belt' | 'boots' | 'crown' | 'ring' | 'wondrous' | 'potion';
   // The item it's usually built on, e.g. "mm:shield".
   base?: string;

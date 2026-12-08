@@ -31,7 +31,7 @@
   </p>
 </div>
 {#if entries.length}
-  <EntryCards rules={rules.id} {entries} />
+  <EntryCards {rules} {entries} />
 {:else}
   <p>Nothing to print.</p>
 {/if}
