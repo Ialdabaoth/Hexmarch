@@ -199,6 +199,7 @@
     {#each ['Front', 'Back'] as label, i}
       <button class:on={page === i} onclick={() => { page = i; card?.showPage(i); }}>{label}</button>
     {/each}
+    <button class="print" onclick={() => (app.view = { name: 'render', id: active!.id, mode: 'postcard' })} title="Print the card or the full sheet, or save it as a PDF">Print</button>
   </div>
 {:else if app.mode === 'referee'}
   <div class="card empty">
@@ -223,7 +224,6 @@
       {#if active}
         <div class="row actions">
           <button class="primary grow" onclick={() => (app.view = { name: 'sheet', id: active.id })}>Edit</button>
-          <button onclick={() => (app.view = { name: 'render', id: active.id, mode: 'postcard' })}>Print</button>
         </div>
       {/if}
       <div class="row">
@@ -274,7 +274,9 @@
   .member.elsewhere.on { opacity: 1; }
   .elsewhere-note { text-align: center; margin: 0 0 0.4rem; }
   .member.add { border-style: dashed; font-size: 1.4rem; }
-  .pager { display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.6rem; }
+  .pager { position: relative; display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.6rem; }
+  /* Front and Back stay centred; Print sits at the right end of the same line. */
+  .pager .print { position: absolute; right: 0; top: 0; }
   .pager button { min-height: 32px; padding: 0.2rem 0.9rem; border-radius: 999px; font-size: 0.85rem; }
   .pager button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .hint { margin: 0 0 0.6rem; }

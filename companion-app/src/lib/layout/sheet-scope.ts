@@ -73,7 +73,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     talentColumns: v.abilities
       .filter((a) => v.talents.some((t) => t.ability === a.id))
       .map((a) => ({ id: a.id, talents: v.talents.filter((t) => t.ability === a.id).map((t) => ({ id: t.id, label: t.name + (t.expert ? '*' : ''), threshold: t.threshold })) })),
-    features: v.features.map((f) => ({ name: f.name, summary: f.summary })),
+    // text: the book's own words where the rules give them (Heph 2026-12-08), else the summary.
+    features: v.features.map((f) => ({ name: f.name, summary: f.summary, text: f.text ?? f.summary })),
     feats: v.levels.filter((l) => l.feat).map((l) => ({ level: l.level, feat: l.feat })),
     levels: v.levels.map((l) => ({ level: l.level, hp: l.hp, trained: l.training.length ? `Trained ${l.training.map(talentName).join(', ')}` : '', feat: l.feat ?? '' })),
     cls: { name: v.cls.name, book: v.cls.book ?? rules.name, page: v.cls.page, martial: v.cls.martial ?? '' },
