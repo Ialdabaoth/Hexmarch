@@ -1,0 +1,1 @@
+Layouts layer by module: a rules module that extends another ("extends": "e9-core", as Materia Mundi does) can bring its own layout files, art, styles and card symbols, and they sit over the base module's, which fills in whatever it doesn't bring. A root of its own (an OSE or ACKS root later) uses only its own layout. Card symbols come only from the ruleset's own modules.

@@ -15,6 +15,8 @@ export interface CoreRules {
   version: string;
   // Not offered as a choice ("private": true in the manifest).
   private: boolean;
+  // The module these rules build on ("extends": "e9-core" for Materia Mundi), or '' for a root of its own.
+  extends: string;
 }
 
 interface RulesManifest {
@@ -24,6 +26,7 @@ interface RulesManifest {
   version?: string;
   ruleset?: string;
   private?: boolean;
+  extends?: string;
   options?: { id?: string; title?: string; ruleset?: string; private?: boolean }[];
 }
 
@@ -33,9 +36,9 @@ export function coreRulesFrom(list: RulesManifest[]): Record<string, CoreRules> 
   const out: Record<string, CoreRules> = {};
   for (const m of list) {
     if (!m || !/^hexmarch-rules\//.test(m.format ?? '') || !m.id || !m.version) continue;
-    if (m.ruleset) out[m.ruleset] = { ruleset: m.ruleset, module: m.id, option: '', title: m.title ?? m.id, version: m.version, private: m.private === true };
+    if (m.ruleset) out[m.ruleset] = { ruleset: m.ruleset, module: m.id, option: '', title: m.title ?? m.id, version: m.version, private: m.private === true, extends: m.extends ?? '' };
     for (const o of m.options ?? []) {
-      if (o.ruleset && o.id) out[o.ruleset] = { ruleset: o.ruleset, module: m.id, option: o.id, title: o.title ?? o.id, version: m.version, private: o.private === true };
+      if (o.ruleset && o.id) out[o.ruleset] = { ruleset: o.ruleset, module: m.id, option: o.id, title: o.title ?? o.id, version: m.version, private: o.private === true, extends: m.extends ?? '' };
     }
   }
   return out;

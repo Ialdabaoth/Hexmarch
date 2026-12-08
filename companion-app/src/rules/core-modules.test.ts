@@ -13,8 +13,8 @@ describe('core rules modules', () => {
       { format: 'hexmarch-module/1', id: 'isle-of-mists', version: '1.0.0', ruleset: 'x' }
     ]);
     expect(got).toEqual({
-      mm: { ruleset: 'mm', module: 'mm-core', option: '', title: 'Materia Mundi', version: '0.1.0', private: false },
-      e9mm: { ruleset: 'e9mm', module: 'mm-core', option: 'e9', title: 'Materia Mundi for E9', version: '0.1.0', private: false }
+      mm: { ruleset: 'mm', module: 'mm-core', option: '', title: 'Materia Mundi', version: '0.1.0', private: false, extends: '' },
+      e9mm: { ruleset: 'e9mm', module: 'mm-core', option: 'e9', title: 'Materia Mundi for E9', version: '0.1.0', private: false, extends: '' }
     });
   });
 
