@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LayoutError, keysIn, parseLayout } from './parse';
 import { scopeCss } from './css';
 import { has, lookup, show, truthy } from './values';
-import { ENTRY_CARDS, LAYOUTS, SURFACES, buildLayout, layoutFor } from './layouts';
+import { ENTRY_CARDS, LAYOUTS, SURFACES, buildLayout, layer, layoutFor } from './layouts';
 import { sheetScope } from './sheet-scope';
 import { sheetView } from '../render';
 import { createSheet } from '../sheet';
@@ -134,3 +134,26 @@ describe('the E9 layout', () => {
     expect(l.surfaces['card-front']).toBeUndefined();
   });
 });
+
+describe('layered layouts', () => {
+  it("lays a module's own surfaces, art and styles over its base's (Heph: each game brings its own art)", () => {
+    const e9 = LAYOUTS['e9-core'];
+    const mm = buildLayout('mm-core', { 'card-magic.html': '<div class="x"></div>' }, '.x { color: red }', { 'card-magic': '/mm.svg' });
+    const l = layer(e9, mm);
+    expect(l.modules).toEqual(['mm-core', 'e9-core']);
+    expect(l.scope).toBe('lay-e9-core lay-mm-core');
+    expect(l.surfaces['card-front']).toBe(e9.surfaces['card-front']);
+    expect(l.surfaces['card-magic']).toBe(mm.surfaces['card-magic']);
+    expect(l.art['card-magic']).toBe('/mm.svg');
+    expect(l.css.indexOf('.lay-mm-core .x')).toBeGreaterThan(l.css.indexOf('.lay-e9-core'));
+  });
+
+  it('gives each ruleset its own module, layered only over the module it extends', () => {
+    expect(layoutFor('e9')?.module).toBe('e9-core');
+    // mm-core extends e9-core: its layout (when it has one) sits on top, otherwise e9-core's is used as is.
+    const mm = layoutFor('mm')!;
+    expect(mm.surfaces['card-front']).toBe(LAYOUTS['e9-core'].surfaces['card-front']);
+    expect(mm.modules.at(-1)).toBe('e9-core');
+  });
+});
+

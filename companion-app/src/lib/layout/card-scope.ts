@@ -45,10 +45,15 @@ export function iconKeys(e: MagicEntry): string[] {
   const slug = (k: string) => k.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return [...(e.tags ?? []).flatMap((t) => [`${e.system}-${t}`, t]), e.system, e.form ?? ''].filter(Boolean).map(slug);
 }
-export function magicIcon(e: MagicEntry, files: Record<string, string> = icons): string {
+// `modules`: the layout's modules, its own first; only their icons count (another game's symbols never show up).
+// Empty: any module's.
+export function magicIcon(e: MagicEntry, files: Record<string, string> = icons, modules: string[] = []): string {
   for (const k of iconKeys(e)) {
-    const hit = Object.entries(files).find(([p]) => p.endsWith(`/layout/icons/${k}.svg`));
-    if (hit) return hit[1];
+    for (const mod of modules.length ? modules : ['[^/]+']) {
+      const re = new RegExp(`/modules/${mod}/layout/icons/${k}\\.svg$`);
+      const hit = Object.entries(files).find(([p]) => re.test(p));
+      if (hit) return hit[1];
+    }
   }
   return '';
 }
@@ -56,8 +61,8 @@ export function magicIcon(e: MagicEntry, files: Record<string, string> = icons):
 // The same icon as SVG source, drawn inline in the card's line colour (Heph 2026-12-08: symbols the colour of the
 // borders): black strokes and fills become var(--card-line).
 const iconSources = import.meta.glob<string>('../../../../modules/*/layout/icons/*.svg', { eager: true, query: '?raw', import: 'default' });
-export function magicIconSvg(e: MagicEntry, files: Record<string, string> = iconSources): string {
-  const src = magicIcon(e, files);
+export function magicIconSvg(e: MagicEntry, modules: string[] = [], files: Record<string, string> = iconSources): string {
+  const src = magicIcon(e, files, modules);
   return src
     .replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<!--[^]*?-->/g, '')
     .replace(/\b(stroke|fill)\s*:\s*(#000(?:000)?|black)\b/gi, '$1:var(--card-line,#231f20)')

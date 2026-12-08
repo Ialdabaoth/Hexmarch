@@ -32,7 +32,7 @@ describe('magic cards', () => {
     expect(magicIcon({ ...bolts, tags: [] }, files)).toBe('/a.svg');
     expect(magicIcon({ ...bolts, system: 'divine', tags: [] }, files)).toBe('');
     // drawn inline in the card's line colour
-    const svg = magicIconSvg(bolts, { '../modules/e9-core/layout/icons/conjuration.svg': '<?xml version="1.0"?><svg><path style="fill:none;stroke:#000;stroke-width:2px;"/></svg>' });
+    const svg = magicIconSvg(bolts, [], { '../modules/e9-core/layout/icons/conjuration.svg': '<?xml version="1.0"?><svg><path style="fill:none;stroke:#000;stroke-width:2px;"/></svg>' });
     expect(svg).toBe('<svg><path style="fill:none;stroke:var(--card-line,#231f20);stroke-width:2px;"/></svg>');
     // a system's own icon for a tag comes before the shared one (Heph: divination2 is the divine one)
     const div = { ...files, '../modules/e9-core/layout/icons/divination.svg': '/d.svg', '../modules/e9-core/layout/icons/divine-divination.svg': '/dd.svg' };

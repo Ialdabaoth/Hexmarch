@@ -1,6 +1,7 @@
 // The sheet layouts the app is built with: each module folder's layout/ (SHEET_LAYOUT.md section 2),
-// read and checked once. A ruleset uses its own module's layout, or e9-core's when its module has none
-// (mm-core and its e9 option require e9-core, and share its card and page for now).
+// read and checked once. Each game brings its own art (Heph 2026-12-08). A ruleset uses its own module's layout; a
+// module that "extends" another (mm-core extends e9-core) is LAYERED over that one's: a surface, art or icon of its
+// own wins, the base fills in the rest. A root with no layout of its own still falls back to e9-core's for now.
 import { CORE_RULES } from '../../rules/core-modules';
 import { scopeCss } from './css';
 import { LayoutError, parseLayout, type LNode } from './parse';
@@ -14,6 +15,8 @@ export type Surface = (typeof SURFACES)[number];
 
 export interface Layout {
   module: string;
+  // The modules this layout draws on, its own first (a layered layout: own, then e9-core). Icons are looked up in order.
+  modules: string[];
   // The class every surface of this layout carries; layout.css is scoped under it.
   scope: string;
   surfaces: Partial<Record<Surface, LNode[]>>;
@@ -55,7 +58,7 @@ export function buildLayout(module: string, files: Record<string, string>, css =
     if (!(e instanceof LayoutError)) throw e;
     problems.push(e.message);
   }
-  return { module, scope, surfaces, css: scoped, art, artSvg, problems };
+  return { module, modules: [module], scope, surfaces, css: scoped, art, artSvg, problems };
 }
 
 function fromFiles(): Record<string, Layout> {
@@ -63,6 +66,11 @@ function fromFiles(): Record<string, Layout> {
   for (const [path, src] of Object.entries(html)) {
     const m = /modules\/([^/]+)\/layout\/([^/]+)$/.exec(path);
     if (m) (byModule[m[1]] ??= {})[m[2]] = src;
+  }
+  // A module may bring only a stylesheet or art (to colour or redraw e9-core's surfaces).
+  for (const path of [...Object.keys(styles), ...Object.keys(artFiles)]) {
+    const m = /modules\/([^/]+)\/layout\//.exec(path);
+    if (m) byModule[m[1]] ??= {};
   }
   const out: Record<string, Layout> = {};
   for (const [module, files] of Object.entries(byModule)) {
@@ -85,7 +93,28 @@ function fromFiles(): Record<string, Layout> {
 
 export const LAYOUTS: Record<string, Layout> = fromFiles();
 
+// One module's layout over another's: both scopes go on each surface, so both stylesheets apply (the top one last).
+export function layer(base: Layout, top: Layout): Layout {
+  return {
+    module: top.module,
+    modules: [...top.modules, ...base.modules],
+    scope: `${base.scope} ${top.scope}`,
+    surfaces: { ...base.surfaces, ...top.surfaces },
+    css: [base.css, top.css].filter(Boolean).join('\n'),
+    art: { ...base.art, ...top.art },
+    artSvg: { ...base.artSvg, ...top.artSvg },
+    problems: [...base.problems, ...top.problems]
+  };
+}
+
+const layered = new Map<string, Layout>();
 export function layoutFor(ruleset: string): Layout | undefined {
-  const own = CORE_RULES[ruleset]?.module;
-  return (own && LAYOUTS[own]) || LAYOUTS['e9-core'];
+  const rules = CORE_RULES[ruleset];
+  const own = rules?.module ? LAYOUTS[rules.module] : undefined;
+  const base = rules?.extends ? LAYOUTS[rules.extends] : undefined;
+  if (own && base) {
+    if (!layered.has(own.module)) layered.set(own.module, layer(base, own));
+    return layered.get(own.module);
+  }
+  return own ?? base ?? LAYOUTS['e9-core'];
 }

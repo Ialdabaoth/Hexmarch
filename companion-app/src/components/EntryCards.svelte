@@ -86,7 +86,7 @@
 {#if lay?.surfaces['card-magic']}
   <div class="cards" bind:this={box}>
     {#each cards as c, i (c.key)}
-      {#snippet slot(cls: string)}{#if magicIconSvg(c.e)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e), `i${i}-`)}</span>{/if}{/snippet}
+      {#snippet slot(cls: string)}{#if magicIconSvg(c.e, lay.modules)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules), `i${i}-`)}</span>{/if}{/snippet}
       {@const frame = { actions: {}, portrait: slot } satisfies LayoutFrame}
       <article class="entry-card {lay.scope}" data-key={c.key}>
         <div class="card-face sys-{slug(c.e.system)} {(c.e.tags ?? []).map((t) => `tag-${slug(t)}`).join(' ')}">
