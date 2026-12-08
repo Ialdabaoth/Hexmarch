@@ -13,6 +13,7 @@
   import CustomEquipment from './components/CustomEquipment.svelte';
   import RollResult from './components/RollResult.svelte';
   import Render from './components/Render.svelte';
+  import Cards from './components/Cards.svelte';
   import HoldMenu from './components/HoldMenu.svelte';
 
   onMount(() => {
@@ -45,14 +46,14 @@
 
   // The window's title follows the campaign in use; a printout sets its own while it is open.
   $effect(() => {
-    if (app.loaded && app.view.name !== 'render') document.title = app.title;
+    if (app.loaded && app.view.name !== 'render' && app.view.name !== 'cards') document.title = app.title;
   });
 
-  let active = $derived(['build', 'sheet', 'render'].includes(app.view.name) ? 'list' : app.view.name === 'equipment' ? 'rules' : app.view.name);
+  let active = $derived(['build', 'sheet', 'render'].includes(app.view.name) ? 'list' : ['equipment', 'cards'].includes(app.view.name) ? 'rules' : app.view.name);
   let diceOpen = $state(false);
 </script>
 
-<main class:printable={app.view.name === 'render'}>
+<main class:printable={app.view.name === 'render' || app.view.name === 'cards'}>
   {#if app.loaded && app.mode === 'referee' && app.asCharacter}
     <p class="as-bar no-print small">Referee, as <strong>{app.me?.name ?? 'a character'}</strong> · <button class="link" onclick={() => app.viewAs('')}>All parties</button></p>
   {/if}
@@ -68,6 +69,8 @@
     {/key}
   {:else if app.view.name === 'render'}
     <Render id={app.view.id} mode={app.view.mode} />
+  {:else if app.view.name === 'cards'}
+    <Cards refs={app.view.refs} />
   {:else if app.view.name === 'rules'}
     <Rules />
   {:else if app.view.name === 'inbox'}
@@ -82,7 +85,7 @@
 </main>
 
 {#if diceOpen}<DicePanel onclose={() => (diceOpen = false)} />{/if}
-{#if app.view.name !== 'render' && !diceOpen}
+{#if app.view.name !== 'render' && app.view.name !== 'cards' && !diceOpen}
   <button class="dice-fab no-print" onclick={() => (diceOpen = true)} aria-label="Dice and roll history" title="Dice">
     <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 21 7v10l-9 5-9-5V7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 2 7.5 12 12 22M12 2l4.5 10L12 22M3 7l4.5 5L3 17M21 7l-4.5 5L21 17M7.5 12h9" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>
   </button>

@@ -5,7 +5,9 @@ import { CORE_RULES } from '../../rules/core-modules';
 import { scopeCss } from './css';
 import { LayoutError, parseLayout, type LNode } from './parse';
 
-export const SURFACES = ['card-front', 'card-back', 'page-1', 'page-2', 'page-3'] as const;
+export const SURFACES = ['card-front', 'card-back', 'page-1', 'page-2', 'page-3', 'card-magic'] as const;
+// Index cards for one entry each (3 x 5 in, front only, Heph 2026-12-08): card-magic is a spell, miracle, glamour or dweomer.
+export const ENTRY_CARDS = ['card-magic'] as const;
 // The letter pages, printed in order; a page after the first prints only when its layout shows something.
 export const PAGES = ['page-1', 'page-2', 'page-3'] as const;
 export type Surface = (typeof SURFACES)[number];
@@ -23,7 +25,7 @@ export interface Layout {
 }
 
 const html = import.meta.glob<string>('../../../../modules/*/layout/*.html', { eager: true, query: '?raw', import: 'default' });
-const artFiles = import.meta.glob<string>('../../../../modules/*/layout/page-*.svg', { eager: true, query: '?url', import: 'default' });
+const artFiles = import.meta.glob<string>(['../../../../modules/*/layout/page-*.svg', '../../../../modules/*/layout/card-*.svg'], { eager: true, query: '?url', import: 'default' });
 const styles = import.meta.glob<string>('../../../../modules/*/layout/layout.css', { eager: true, query: '?raw', import: 'default' });
 
 export function buildLayout(module: string, files: Record<string, string>, css = '', art: Layout['art'] = {}): Layout {
@@ -64,8 +66,8 @@ function fromFiles(): Record<string, Layout> {
     const css = Object.entries(styles).find(([p]) => p.includes(`/modules/${module}/layout/`))?.[1] ?? '';
     const art: Layout['art'] = {};
     for (const [p, url] of Object.entries(artFiles)) {
-      const m = new RegExp(`/modules/${module}/layout/(page-\\d)\\.svg$`).exec(p);
-      if (m && (PAGES as readonly string[]).includes(m[1])) art[m[1] as Surface] = url;
+      const m = new RegExp(`/modules/${module}/layout/(page-\\d|card-[a-z]+)\\.svg$`).exec(p);
+      if (m && ([...PAGES, ...ENTRY_CARDS] as readonly string[]).includes(m[1])) art[m[1] as Surface] = url;
     }
     out[module] = buildLayout(module, files, css, art);
     for (const p of out[module].problems) console.warn(`Layout ${module}: ${p}`);

@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { iconKeys, magicCardScope, magicIcon, magicNumber, magicType } from './card-scope';
+import { LAYOUTS } from './layouts';
+import type { MagicEntry } from '../../equipment/equipment';
+
+const bolts: MagicEntry = { id: 'arcane-bolts', name: 'Arcane Bolts', system: 'arcane', circle: 1, tags: ['Aetheric', 'Conjuration'], cantrip: 'Magic Missile (aetheric)', page: 99, summary: 'Motes.' };
+
+describe('magic cards', () => {
+  it("write the type line Heph's way, with every tag in parentheses", () => {
+    expect(magicType(bolts)).toBe('Arcane Spell (Aetheric Conjuration)');
+    expect(magicType({ id: 'x', name: 'X', system: 'primal', tags: ['Wood'] })).toBe('Primal Glamour (Wood)');
+    expect(magicType({ id: 'y', name: 'Y', system: 'divine', tags: ['Death', 'Blessing'] })).toBe('Divine Miracle (Death Blessing)');
+    expect(magicType({ id: 'z', name: 'Z', system: 'dweomer', origins: ['arcane'], form: 'potion' })).toBe('Arcane Dweomer (Potion)');
+  });
+
+  it('badge a spell with its circle and a dweomer with its rarity', () => {
+    expect(magicNumber(bolts)).toBe('1');
+    expect(magicNumber({ id: 'z', name: 'Z', system: 'dweomer', rarity: 'uncommon' })).toBe('U');
+    expect(magicNumber({ id: 'z', name: 'Z', system: 'dweomer', rarities: ['legendary', 'uncommon', 'rare'] })).toBe('U-L');
+  });
+
+  it('show the full text when the data has it, the summary until then, and the cantrip for arcane spells only', () => {
+    expect(magicCardScope(bolts)).toMatchObject({ m: { name: 'Arcane Bolts', number: '1', cantrip: 'Magic Missile (aetheric)', text: 'Motes.', page: 99 } });
+    expect((magicCardScope({ ...bolts, text: 'Full.\n\nMore.' }).m as { text: string }).text).toBe('Full.\n\nMore.');
+    expect((magicCardScope({ ...bolts, system: 'divine' }).m as { cantrip: string }).cantrip).toBe('');
+  });
+
+  it('pick an icon by tag, then system, then form', () => {
+    expect(iconKeys(bolts)).toEqual(['aetheric', 'conjuration', 'arcane']);
+    const files = { '../modules/e9-core/layout/icons/arcane.svg': '/a.svg', '../modules/e9-core/layout/icons/conjuration.svg': '/c.svg' };
+    expect(magicIcon(bolts, files)).toBe('/c.svg');
+    expect(magicIcon({ ...bolts, tags: [] }, files)).toBe('/a.svg');
+    expect(magicIcon({ ...bolts, system: 'divine', tags: [] }, files)).toBe('');
+  });
+
+  it("e9-core's card layout parses and has Heph's art", () => {
+    const l = LAYOUTS['e9-core'];
+    expect(l.problems).toEqual([]);
+    expect(l.surfaces['card-magic']?.length).toBeGreaterThan(0);
+    expect(l.art['card-magic']).toBeTruthy();
+    const scope = magicCardScope(bolts);
+    const keys = [...JSON.stringify(l.surfaces['card-magic']).matchAll(/"key":"([\w.]+)"/g)].map((m) => m[1]);
+    for (const k of keys) expect(k.split('.').reduce<unknown>((o, p) => (o as Record<string, unknown>)?.[p], scope), k).not.toBeUndefined();
+  });
+});
