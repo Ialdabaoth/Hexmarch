@@ -1,0 +1,1 @@
+- Forced March tooltip reworded for second edition (Heph): periodic saving throws instead of Agility checks.
