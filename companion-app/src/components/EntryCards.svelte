@@ -89,7 +89,7 @@
       {#snippet slot(cls: string)}{#if magicIcon(c.e)}<img class={cls} src={magicIcon(c.e)} alt="" />{/if}{/snippet}
       {@const frame = { actions: {}, portrait: slot } satisfies LayoutFrame}
       <article class="entry-card {lay.scope}" data-key={c.key}>
-        <div class="card-face sys-{slug(c.e.system)}">
+        <div class="card-face sys-{slug(c.e.system)} {(c.e.tags ?? []).map((t) => `tag-${slug(t)}`).join(' ')}">
           {#if lay.artSvg['card-magic']}<div class="card-art">{@html ownIds(lay.artSvg['card-magic'], `c${i}-`)}</div>
           {:else if lay.art['card-magic']}<img class="card-art" src={lay.art['card-magic']} alt="" />{/if}
           <div class="on-card"><LayoutNodes nodes={lay.surfaces['card-magic']!} scope={c.scope} {frame} /></div>

@@ -4,7 +4,8 @@
   import { BESTIARY } from '../bestiary/bestiary';
   import { settingsRules } from '../rules/rules';
   import { layoutFor } from '../lib/layout/layouts';
-  import { creatureScope, isHuge, levelLabel, type PrintMonster } from '../lib/layout/creature-scope';
+  import { creatureScope, isHuge, levelLabel, textBlocks, type PrintMonster } from '../lib/layout/creature-scope';
+  import type { Scope } from '../lib/layout/values';
   import LayoutNodes, { type LayoutFrame } from './layout/LayoutNodes.svelte';
 
   // A bestiary creature printed (Heph 2026-12-08): an index card like a player's, its front the same layout as a
@@ -14,26 +15,65 @@
   let rules = $derived(settingsRules(app.settings.rules));
   let lay = $derived(layoutFor(rules.id));
   let monsters = $derived(refs.map((r) => BESTIARY.get(r) as PrintMonster | undefined).filter((m): m is PrintMonster => !!m));
-  let cards = $derived(monsters.filter((m) => !isHuge(m)));
+  let small = $derived(monsters.filter((m) => !isHuge(m)));
   let pages = $derived(monsters.filter(isHuge));
   const frame: LayoutFrame = { actions: {} };
-  const MIN = 0.5;
+  const MIN = 0.6;
   let box: HTMLElement | undefined = $state();
 
-  // The back's text shrinks until it fits the card, down to MIN of its size.
+  // Where a creature's text goes on to another back: line numbers into its text split at "\n".
+  let breaks = $state<Record<string, number[]>>({});
+  $effect(() => { void refs; breaks = {}; });
+  const linesOf = (m: PrintMonster) => String((creatureScope(m).d as { text: string }).text).split('\n');
+
+  // Each creature: its front, then one back or more ("(cont.)"); the skills sit on the first back, the page on the last.
+  interface Face { key: string; m: PrintMonster; surface: 'card-front' | 'creature-back'; scope: Scope; from: number; to: number }
+  let faces = $derived(
+    small.flatMap((m): Face[] => {
+      const base = creatureScope(m), d = base.d as Record<string, unknown>, lines = linesOf(m);
+      const at = [0, ...(breaks[m.ref] ?? []), lines.length];
+      return [
+        { key: `${m.ref}#front`, m, surface: 'card-front', scope: base, from: 0, to: 0 },
+        ...at.slice(0, -1).map((from, part): Face => {
+          const to = at[part + 1];
+          const text = lines.slice(from, to).join('\n').trim();
+          return {
+            key: `${m.ref}#${part}`, m, surface: 'creature-back', from, to,
+            scope: { ...base, d: { ...d, text, ...(part ? { name: `${m.name} (cont.)`, skills: { threshold: '', list: '' } } : {}), ...(to < lines.length ? { page: '' } : {}) } }
+          };
+        })
+      ];
+    })
+  );
+
+  // The back's text shrinks until it fits, down to MIN of its size; past that, what doesn't fit moves to another back.
   function fit(root: HTMLElement) {
-    for (const el of root.querySelectorAll<HTMLElement>('.fit')) {
-      el.style.fontSize = '';
-      let size = parseFloat(getComputedStyle(el).fontSize);
-      const min = size * MIN;
-      while (el.scrollHeight > el.clientHeight + 1 && size > min) {
-        size *= 0.95;
-        el.style.fontSize = `${size}px`;
+    const more: Record<string, number[]> = {};
+    for (const sec of root.querySelectorAll<HTMLElement>('section[data-key]')) {
+      const f = faces.find((x) => x.key === sec.dataset.key);
+      for (const el of sec.querySelectorAll<HTMLElement>('.fit')) {
+        el.style.fontSize = '';
+        let size = parseFloat(getComputedStyle(el).fontSize);
+        const min = size * MIN;
+        // a creature over several backs prints them all at the smallest size, so they match
+        if (f && breaks[f.m.ref]?.length) { size = min; el.style.fontSize = `${size}px`; }
+        const over = () => el.scrollHeight > el.clientHeight + 1;
+        while (over() && size > min) {
+          size *= 0.95;
+          el.style.fontSize = `${size}px`;
+        }
+        if (!over() || !f || f.to - f.from < 2) continue;
+        const lines = linesOf(f.m).slice(f.from, f.to), total = lines.reduce((n, l) => n + l.length + 1, 0);
+        const share = (el.clientHeight / el.scrollHeight) * 0.92 * total;
+        let n = 0, cut = f.from + 1;
+        for (let i = 0; i < lines.length - 1; i++) { n += lines[i].length + 1; if (n > share) break; cut = f.from + i + 1; }
+        more[f.m.ref] = [...(more[f.m.ref] ?? breaks[f.m.ref] ?? []), cut].sort((a, b) => a - b);
       }
     }
+    if (Object.keys(more).length) breaks = { ...breaks, ...more };
   }
   $effect(() => {
-    void cards;
+    void faces;
     const root = box;
     if (!root) return;
     void tick().then(() => fit(root));
@@ -59,7 +99,7 @@
 
 <svelte:head>
   {#if lay?.css}{@html `<style data-layout="${lay.module}">${lay.css}</style>`}{/if}
-  {@html `<style>@page { size: ${pages.length && !cards.length ? 'letter' : '5in 3in'}; margin: ${pages.length && !cards.length ? '0.6in' : '0'}; }</style>`}
+  {@html `<style>@page { size: ${pages.length && !small.length ? 'letter' : '5in 3in'}; margin: ${pages.length && !small.length ? '0.6in' : '0'}; }</style>`}
 </svelte:head>
 
 <div class="no-print toolbar">
@@ -69,21 +109,18 @@
     <button class="primary" onclick={savePdf} disabled={!monsters.length}>Save as PDF</button>
   </div>
   <p class="small muted">
-    {#if cards.length}A 5×3 index card per creature, front and back.{/if}
+    {#if small.length}A 5×3 index card per creature, front and back.{/if}
     {#if pages.length}Huge creatures print their whole entry on a letter page.{/if}
     In the print dialog, choose "Save as PDF" (on iPhone, pinch out on the preview, then Share).
   </p>
 </div>
 
 <div bind:this={box}>
-  {#each cards as m (m.ref)}
-    {@const scope = creatureScope(m)}
-    {#each [['card-front', 'Front'], ['creature-back', 'Back']] as const as [surface, label] (surface)}
-      <section class="pc {lay?.scope ?? ''}" aria-label="{m.name}, {label.toLowerCase()}">
-        {#if lay?.surfaces[surface]}<LayoutNodes nodes={lay.surfaces[surface]} {scope} {frame} />
-        {:else}<p class="missing">This ruleset's module has no {label.toLowerCase()} for a creature card.</p>{/if}
-      </section>
-    {/each}
+  {#each faces as f (f.key)}
+    <section class="pc {lay?.scope ?? ''}" data-key={f.key} aria-label="{f.m.name}, {f.surface === 'card-front' ? 'front' : 'back'}">
+      {#if lay?.surfaces[f.surface]}<LayoutNodes nodes={lay.surfaces[f.surface]!} scope={f.scope} {frame} />
+      {:else}<p class="missing">This ruleset's module has no {f.surface === 'card-front' ? 'front' : 'back'} for a creature card.</p>{/if}
+    </section>
   {/each}
 
   {#each pages as m (m.ref)}
@@ -103,7 +140,14 @@
         {#if m.abilities}<dt>Abilities</dt><dd>{m.abilities}</dd>{/if}
         {#if m.feat}<dt>Feats</dt><dd>{m.feat}</dd>{/if}
       </dl>
-      <p class="text">{m.text ?? m.summary}</p>
+      {#each textBlocks(m.text ?? m.summary) as b, i (i)}
+        {#if b.kind === 'chart'}
+          <table class="chart">
+            <thead><tr><th>2d6</th><th>Location</th><th>Hit points</th><th>Damage</th></tr></thead>
+            <tbody>{#each b.rows as r, j (j)}<tr><td>{r.roll}</td><td>{r.location}</td><td>{r.hp}</td><td class="track"></td></tr>{/each}</tbody>
+          </table>
+        {:else}<p class="text">{b.text}</p>{/if}
+      {/each}
     </article>
   {/each}
 </div>
@@ -120,7 +164,13 @@
   .page dl { display: grid; grid-template-columns: 7rem 1fr; gap: 0.3rem 0.8rem; margin: 0 0 1rem; }
   .page dt { color: #5b4a36; }
   .page dd { margin: 0; }
-  .page .text { white-space: pre-line; line-height: 1.4; }
+  .page .text { white-space: pre-line; line-height: 1.4; margin: 0 0 0.7em; }
+  /* A huge creature's hit location chart, with a blank column to mark damage in. */
+  .chart { border-collapse: collapse; margin: 0 0 0.9em; width: 100%; }
+  .chart th, .chart td { border: 1px solid #c9b896; padding: 0.25em 0.5em; text-align: left; }
+  .chart th { font-weight: 400; color: #5b4a36; }
+  .chart .track { width: 35%; }
+  .chart tr { break-inside: avoid; }
   @media print {
     .pc { width: 5in; max-width: none; height: calc(3in - 2px); aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: #fff; break-after: page; }
     .page { max-width: none; padding: 0; margin: 0; box-shadow: none; break-after: page; }

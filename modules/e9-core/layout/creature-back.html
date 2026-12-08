@@ -1,7 +1,14 @@
-<!-- A creature's index card, back (Heph 2026-12-08): the bestiary's text. The front is card-front, the same as a
-     character's. Values: creatureScope in the Companion (d.name, d.text, d.page). -->
+<!-- A creature's index card, back (Heph 2026-12-08): one Skills box with the creature's skill threshold and the skills
+     it has beside it, then the bestiary's text. The front is card-front, the same as a character's. Values: creatureScope
+     in the Companion (d.name, d.skills, d.text, d.page). Text too long for one back goes on over more backs. -->
 <div class="face cback">
   <h1 class="cb-name"><hexmarch-value key="d.name"></hexmarch-value></h1>
+  <hexmarch-if key="d.skills.list">
+    <div class="cb-skills">
+      <div class="tal cb-skillbox"><span>Skills</span><b><hexmarch-value key="d.skills.threshold"></hexmarch-value>+</b></div>
+      <div class="cb-skilllist"><hexmarch-value key="d.skills.list"></hexmarch-value></div>
+    </div>
+  </hexmarch-if>
   <div class="cb-text fit"><p><hexmarch-value key="d.text"></hexmarch-value></p></div>
   <hexmarch-if key="d.page"><div class="cb-page">Bestiary p. <hexmarch-value key="d.page"></hexmarch-value></div></hexmarch-if>
 </div>

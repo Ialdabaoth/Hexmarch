@@ -32,3 +32,17 @@ describe('creature cards', () => {
     expect(isHuge(BESTIARY.get('mm:giant-rat')!)).toBe(false);
   });
 });
+
+describe('hit location charts', () => {
+  it('reads chart rows into one table, across a blank line', async () => {
+    const { textBlocks } = await import('./creature-scope');
+    const b = textBlocks('Huge Size - consult the following chart:\n\n2, 3, 11 Tail 2x [hp] + 15 SP\n\n4 Right Foreleg 1x [hp] + 5 SP\n12 Head* ½ [hp] + 5 SP\n\n*Duck - The dragon can spend 1 ichor.');
+    expect(b.map((x) => x.kind)).toEqual(['p', 'chart', 'p']);
+    expect(b[1]).toEqual({ kind: 'chart', rows: [
+      { roll: '2, 3, 11', location: 'Tail', hp: '2x [hp] + 15 SP' },
+      { roll: '4', location: 'Right Foreleg', hp: '1x [hp] + 5 SP' },
+      { roll: '12', location: 'Head*', hp: '½ [hp] + 5 SP' }
+    ] });
+    expect(textBlocks('6-8 Body 500 hp, 200 SP')[0]).toEqual({ kind: 'chart', rows: [{ roll: '6-8', location: 'Body', hp: '500 hp, 200 SP' }] });
+  });
+});
