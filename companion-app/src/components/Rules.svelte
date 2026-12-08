@@ -5,6 +5,7 @@
   import Origins from './Origins.svelte';
   import Bestiary from './Bestiary.svelte';
   import Panoply from './Panoply.svelte';
+  import Lore from './Lore.svelte';
 
   // What the game is made of: classes, origins, monsters, gear and magic, and the procedures
   // the Campaign tab runs, for the rules chosen in Settings. The ruleset's "compendium" list picks the foldouts and their order.
@@ -31,6 +32,7 @@
         tables that can call one another. Defined here, run from the Campaign tab. None defined yet.
       </p>
     </details>
+  {:else if section === 'lore'}<Lore {rules} />
   {/if}
 {/each}
 

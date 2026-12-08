@@ -1,0 +1,1 @@
+The Rules tab can show a Lore foldout (Heph 2026-12-08: history, calendar, cultures and so on): a rules module's lore.json (format hexmarch-lore/1) as chapters, sections and topics with book pages, nested foldouts. A ruleset lists "lore" in its "compendium" to show it.

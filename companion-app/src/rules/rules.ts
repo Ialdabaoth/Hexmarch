@@ -346,7 +346,7 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
   };
 }
 
-export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures'] as const;
+export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures', 'lore'] as const;
 export type CompendiumSection = (typeof COMPENDIUM_SECTIONS)[number];
 
 export class Ruleset {
