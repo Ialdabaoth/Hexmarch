@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LayoutError, keysIn, parseLayout } from './parse';
 import { scopeCss } from './css';
 import { has, lookup, show, truthy } from './values';
-import { LAYOUTS, SURFACES, buildLayout, layoutFor } from './layouts';
+import { ENTRY_CARDS, LAYOUTS, SURFACES, buildLayout, layoutFor } from './layouts';
 import { sheetScope } from './sheet-scope';
 import { sheetView } from '../render';
 import { createSheet } from '../sheet';
@@ -51,6 +51,10 @@ describe('layout css', () => {
     );
   });
 
+  it('allows custom properties, e.g. a card colour per system', () => {
+    expect(scopeCss('.sys-arcane { --card-line: #1d3a6e }', '.s')).toBe('.s .sys-arcane { --card-line: #1d3a6e }');
+  });
+
   it('refuses what could load or escape', () => {
     for (const bad of [
       '.a { background: url(https://x) }',
@@ -96,7 +100,8 @@ describe('the E9 layout', () => {
     for (const s of sheets) {
       for (const edit of [true, false]) {
         const scope = sheetScope(sheetView(s), { live: edit, edit });
-        for (const nodes of Object.values(LAYOUTS['e9-core'].surfaces)) {
+        for (const [surface, nodes] of Object.entries(LAYOUTS['e9-core'].surfaces)) {
+          if ([...ENTRY_CARDS, 'creature-back'].includes(surface)) continue;  // a card's scope is its entry (card-scope.test.ts, creature-scope.test.ts)
           for (const k of keysIn(nodes)) if (!k.local) expect(has(scope, k.key), `${s.name}: ${k.key}`).toBe(true);
         }
       }
@@ -105,8 +110,8 @@ describe('the E9 layout', () => {
 
   it('prints its pages on the art, which holds no scripts, links or embedded files', () => {
     const e9 = LAYOUTS['e9-core'];
-    expect(Object.keys(e9.art).sort()).toEqual(['page-1', 'page-2']);
-    const files = import.meta.glob<string>('../../../../modules/*/layout/*.svg', { eager: true, query: '?raw', import: 'default' });
+    expect(Object.keys(e9.art).sort()).toEqual(['card-magic', 'page-1', 'page-2']);
+    const files = import.meta.glob<string>(['../../../../modules/*/layout/*.svg', '../../../../modules/*/layout/icons/*.svg'], { eager: true, query: '?raw', import: 'default' });
     expect(Object.keys(files).length).toBeGreaterThan(0);
     for (const [name, svg] of Object.entries(files)) {
       expect(svg, name).not.toMatch(/<script|<foreignObject|<image|\bon[a-z]+\s*=|href\s*=\s*["'](?!#)/i);

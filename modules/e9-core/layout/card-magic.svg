@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Materia Mundi magic card, Heph's art (2026-12-08), 3 x 5 in portrait. Values go on top: layout/card-magic.html. Ornament and line colours follow --card-ornament and --card-line (layout.css, per system). -->
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="3in" height="5in" viewBox="0 0 900 1500" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:1.5;">
+    <g transform="matrix(1,0,0,1,37.5,37.5)">
+        <g transform="matrix(0.454545,0,0,0.818182,3.409091,-23.863636)">
+            <path d="M1507.2,75L292.8,75C292.8,141.782 195.207,196 75,196L75,1604C195.207,1604 292.8,1658.218 292.8,1725L1507.2,1725C1507.2,1658.218 1604.793,1604 1725,1604L1725,196C1604.793,196 1507.2,141.782 1507.2,75Z" style="fill:white;"/>
+            <clipPath id="_clip1">
+                <path d="M1507.2,75L292.8,75C292.8,141.782 195.207,196 75,196L75,1604C195.207,1604 292.8,1658.218 292.8,1725L1507.2,1725C1507.2,1658.218 1604.793,1604 1725,1604L1725,196C1604.793,196 1507.2,141.782 1507.2,75Z"/>
+            </clipPath>
+            <g clip-path="url(#_clip1)">
+                <g transform="matrix(1.955556,0,0,1.628978,331.666667,13.986667)">
+                    <rect x="37.5" y="150" width="675" height="37.5" style="fill:var(--card-ornament,rgb(220,221,222));stroke:var(--card-line,rgb(35,31,32));stroke-width:3.68px;"/>
+                </g>
+                <g transform="matrix(2.2,0,0,4.888889,157.5,-658.333333)">
+                    <rect x="37.5" y="150" width="675" height="37.5" style="fill:white;stroke:var(--card-line,rgb(35,31,32));stroke-width:1.43px;"/>
+                </g>
+                <g transform="matrix(0.488889,0,0,6.517867,56.666667,-856.359077)">
+                    <path d="M543.75,150C543.75,153.881 619.364,157.032 712.5,157.032L712.5,180.468C619.364,180.468 543.75,183.619 543.75,187.5L206.25,187.5C206.25,183.619 130.636,180.468 37.5,180.468L37.5,157.032C130.636,157.032 206.25,153.881 206.25,150L543.75,150Z" style="fill:var(--card-ornament,rgb(220,221,222));stroke:var(--card-line,rgb(35,31,32));stroke-width:1.66px;"/>
+                </g>
+                <g transform="matrix(0.440044,0,0,5.866667,74.983498,-746.469077)">
+                    <path d="M530.25,150C530.25,154.192 611.913,157.595 712.5,157.595L712.5,179.905C611.913,179.905 530.25,183.308 530.25,187.5L219.75,187.5C219.75,183.308 138.087,179.905 37.5,179.905L37.5,157.595C138.087,157.595 219.75,154.192 219.75,150L530.25,150Z" style="fill:var(--card-ornament,rgb(220,221,222));stroke:var(--card-line,rgb(35,31,32));stroke-width:1.23px;"/>
+                </g>
+            </g>
+            <path d="M1507.2,75L292.8,75C292.8,141.782 195.207,196 75,196L75,1604C195.207,1604 292.8,1658.218 292.8,1725L1507.2,1725C1507.2,1658.218 1604.793,1604 1725,1604L1725,196C1604.793,196 1507.2,141.782 1507.2,75Z" style="fill:none;stroke:var(--card-line,rgb(35,31,32));stroke-width:12.59px;"/>
+        </g>
+        <g transform="matrix(0.861421,0,0,0.898319,-490.868681,3.813052)">
+            <ellipse cx="700.435" cy="120.989" rx="87.065" ry="83.489" style="fill:var(--card-ornament,rgb(220,221,222));stroke:var(--card-line,rgb(35,31,32));stroke-width:9.47px;"/>
+        </g>
+    </g>
+</svg>

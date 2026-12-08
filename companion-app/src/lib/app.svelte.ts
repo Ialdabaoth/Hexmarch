@@ -45,9 +45,13 @@ export type View =
   // invite: the party whose invitation to show (the Atlas's party builder hands the referee here, one invite at a time)
   | { name: 'settings'; invite?: string }
   | { name: 'equipment' }
-  | { name: 'render'; id: string; mode: RenderMode };
+  | { name: 'render'; id: string; mode: RenderMode }
+  // Magic cards from the Rules tab's Panoply: equipment refs ("mm:fireball").
+  | { name: 'cards'; refs: string[] }
+  | { name: 'creature'; refs: string[] };
 
-export type RenderMode = 'postcard' | 'page';
+// cards: the character's magic, one 3 × 5 card each.
+export type RenderMode = 'postcard' | 'page' | 'cards';
 
 class AppState {
   // Sheets are the permanent record and live holds current HP and effects.

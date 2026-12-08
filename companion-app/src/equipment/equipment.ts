@@ -47,6 +47,8 @@ export interface MagicEntry {
   system: MagicSystem;
   page?: number;
   summary?: string;
+  // The book's full text, for printed cards; summary is the short form the app shows.
+  text?: string;
   // Schools, domains or glamour families, e.g. ["Flame", "Conjuration"].
   tags?: string[];
   circle?: number;

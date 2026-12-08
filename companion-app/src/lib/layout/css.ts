@@ -28,7 +28,7 @@ function checkSelector(sel: string): string {
 function checkBody(body: string): string {
   for (const decl of body.split(';')) {
     if (!decl.trim()) continue;
-    const m = /^\s*(-?[a-z][a-z-]*)\s*:\s*([^]*)$/.exec(decl);
+    const m = /^\s*(--[a-z][a-z0-9-]*|-?[a-z][a-z-]*)\s*:\s*([^]*)$/.exec(decl);
     if (!m) throw new LayoutError(`layout.css: can't read "${decl.trim()}"`);
     if (m[1] === 'font-family' || m[1] === 'font') {
       // Fonts come from the root stylesheet: only its families (and the generic ones) may be named.

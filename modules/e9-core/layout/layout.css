@@ -2,6 +2,15 @@
    Card rules sit under .face and page rules under .pg, since both share this file. */
 
 /* ---- Card ---- */
+/* A creature card's back: its name and the book's text, shrunk to fit. */
+.face.cback { gap: 1cqw; }
+.face .cb-name { font: 700 3.6cqw/1.1 Georgia, serif; margin: 0; }
+.face .cb-skills { display: flex; gap: 1.6cqw; align-items: center; }
+.face .cb-skillbox { flex: none; gap: 1.6cqw; }
+.face .cb-skilllist { font-size: 2.3cqw; }
+.face .cb-text { flex: 1; min-height: 0; overflow: hidden; font: 2.6cqw/1.3 Georgia, serif; }
+.face .cb-text p { margin: 0; white-space: pre-line; }
+.face .cb-page { font-size: 1.8cqw; color: #5b4a36; text-align: right; }
 .face { height: 100%; box-sizing: border-box; padding: 3.2cqw 3.6cqw; display: flex; flex-direction: column; gap: 2cqw; }
 .face > * { font-size: 2.2cqw; }
 /* Spare height is shared evenly between the rows of the front. */
@@ -180,3 +189,28 @@
 .form .x-book { left: 4.12%; top: 32.12%; width: 29.29%; }
 .form .x-pack { left: 39.06%; top: 32.12%; width: 27.24%; }
 .form .x-pack2 { left: 68.29%; top: 32.12%; width: 27.24%; }
+
+/* Magic cards (card-magic.html on card-magic.svg): 3 x 5 in portrait. Positions in % of the card; sizes in cqw
+   (1cqw = 0.03in printed). The app shrinks .fit and .fit-line text until it fits its box. */
+.card-form { position: absolute; inset: 0; font-family: Georgia, serif; color: #231f20; line-height: 1.15; }
+.card-form > div { position: absolute; overflow: hidden; }
+.c-icon { left: 8.9%; top: 5.35%; width: 15.6%; height: 9.35%; border-radius: 50%; }
+.c-icon-img { width: 100%; height: 100%; object-fit: contain; }
+.c-number { left: 9.2%; top: 15.1%; width: 15%; height: 5.2%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 8cqw; color: #fff; -webkit-text-stroke: 0.5cqw var(--card-line, #231f20); paint-order: stroke fill; }
+.c-title { left: 26%; top: 5.2%; width: 64.5%; height: 9.6%; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; font-size: 5.6cqw; white-space: nowrap; }
+.c-type { left: 26%; top: 15.1%; width: 64.5%; height: 3.2%; display: flex; align-items: center; justify-content: center; font-style: italic; font-size: 3.7cqw; white-space: nowrap; }
+.c-title, .c-type { color: var(--card-line, #231f20); }
+/* Card colours (Heph 2026-12-08): --card-ornament fills the light bands and circle, --card-line draws the borders,
+   title and type. Divine is gold; primal and arcane go by element; dweomers keep the art's grey. */
+.sys-divine { --card-ornament: #f2e4b5; --card-line: #6e4f0c; }
+.sys-primal.tag-stone, .sys-arcane.tag-earth { --card-ornament: #d6c189; --card-line: #4a3906; }
+.sys-primal.tag-water, .sys-arcane.tag-water { --card-ornament: #cfdcf0; --card-line: #1d3a6e; }
+.sys-primal.tag-air, .sys-arcane.tag-air { --card-ornament: #dcdee1; --card-line: #4a4f57; }
+.sys-primal.tag-flame, .sys-arcane.tag-flame { --card-ornament: #f2cdc4; --card-line: #8a1f12; }
+.sys-primal.tag-dream, .sys-arcane.tag-psychic { --card-ornament: #c6eaee; --card-line: #0d5c66; }
+.sys-primal.tag-wyrd, .sys-arcane.tag-aetheric { --card-ornament: #e6d7f0; --card-line: #4b2a6b; }
+.sys-arcane.tag-elemental { --card-ornament: #d3e9c9; --card-line: #23532b; }
+.c-text { left: 10%; top: 21.6%; width: 80%; height: 65.4%; font-size: 4.4cqw; }
+.c-text p { margin: 0 0 0.45em; white-space: pre-line; }
+.c-cantrip { font-style: italic; }
+.c-page { font-size: 0.8em; text-align: right; color: #555; }

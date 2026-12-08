@@ -1,6 +1,8 @@
 <script lang="ts">
   import { wikiForMonster } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
+  import { app } from '../lib/app.svelte';
+  import { isHuge } from '../lib/layout/creature-scope';
   import { BESTIARY, levelOf, type MonsterKind, type SaveKind, type WithRef, type Monster } from '../bestiary/bestiary';
 
   // The printed stat blocks, searchable by name and kind (Bestiary, pp. 143-186).
@@ -55,6 +57,8 @@
         </span>
       </button>
       <span class="small muted"><PageRef page={m.page} href={wikiForMonster(m.ref)} /></span>
+      <button class="ghost print" onclick={() => (app.view = { name: 'creature', refs: [m.ref] })}
+        title={isHuge(m) ? 'Print the whole entry on a letter page (huge creatures don\'t fit a card)' : 'Print an index card: the front like a character\'s, the back the book\'s text'}>Print</button>
     </div>
     <p class="small">{m.summary}</p>
     {#if open === m.ref}
@@ -81,6 +85,7 @@
   .top { flex-wrap: nowrap; align-items: center; gap: 0.5rem; }
   .head { width: 100%; display: flex; align-items: center; border: 0; background: transparent; padding: 0; text-align: left; min-height: 0; }
   .head .grow { display: flex; flex-direction: column; }
+  .print { min-height: 0; padding: 0.2rem 0.6rem; font-size: 0.85rem; }
   .monster { margin-bottom: 0.5rem; padding: 0.6rem; }
   .monster p { margin: 0.3rem 0 0; }
   dl { display: grid; grid-template-columns: 6rem 1fr; gap: 0.25rem 0.6rem; margin: 0.5rem 0 0; }
