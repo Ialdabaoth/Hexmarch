@@ -100,12 +100,17 @@ export interface Origin {
   // Kinds of this origin that bring their own enhanced ability (trolls: one per element).
   enhancedBy?: 'subtype';
   subtypes?: OriginSubtype[];
+  weight?: string;
+  page?: number;
+  features?: { name: string; summary: string }[];
 }
 
 export interface OriginSubtype {
   id: string;
   name: string;
   page?: number;
+  form?: string;
+  summary?: string;
   enhanced?: AbilityId[];
 }
 
@@ -313,6 +318,8 @@ export interface RulesetOptions {
   classes: CharacterClass[];
   // Classes taken out of this ruleset and what replaces them on older sheets.
   renamedClasses?: Record<string, ClassId>;
+  // The Rules page's foldouts, in order (COMPENDIUM_SECTIONS); all of them when left out.
+  compendium?: CompendiumSection[];
   quickNpc?: { die: string; page?: number; note?: string; results: QuickNpcRow[] };
   // The ruleset this one adds to ("e9"): see extendRules.
   extends?: string;
@@ -339,6 +346,9 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
   };
 }
 
+export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures'] as const;
+export type CompendiumSection = (typeof COMPENDIUM_SECTIONS)[number];
+
 export class Ruleset {
   constructor(readonly options: RulesetOptions) {}
 
@@ -348,6 +358,11 @@ export class Ruleset {
   get classes() { return this.options.classes; }
   get originRoll() { return this.options.originRoll; }
   get mechanics() { return this.options.mechanics; }
+  // The Rules page's foldouts: the ruleset's list, unknown names left out, or all of them.
+  get compendium(): CompendiumSection[] {
+    const list = this.options.compendium;
+    return Array.isArray(list) ? list.filter((x): x is CompendiumSection => (COMPENDIUM_SECTIONS as readonly string[]).includes(x)) : [...COMPENDIUM_SECTIONS];
+  }
   // The ruleset's equipment files, or the active campaign's, plus this device's own.
   get equipment(): Catalog {
     const ids = this.options.equipment;
