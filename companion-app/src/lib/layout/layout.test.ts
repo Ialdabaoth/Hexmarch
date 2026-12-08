@@ -51,6 +51,10 @@ describe('layout css', () => {
     );
   });
 
+  it('allows custom properties, e.g. a card colour per system', () => {
+    expect(scopeCss('.sys-arcane { --card-line: #1d3a6e }', '.s')).toBe('.s .sys-arcane { --card-line: #1d3a6e }');
+  });
+
   it('refuses what could load or escape', () => {
     for (const bad of [
       '.a { background: url(https://x) }',

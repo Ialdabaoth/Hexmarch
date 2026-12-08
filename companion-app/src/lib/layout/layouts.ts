@@ -21,14 +21,17 @@ export interface Layout {
   // A page's printed art (layout/page-N.svg, drawn for US letter): the page shows it full size and the
   // layout's values sit on top. Shown as a picture, so nothing in it can run; tests check it anyway.
   art: Partial<Record<Surface, string>>;
+  // An entry card's art as SVG source, drawn inline so layout.css can colour it (--card-ornament, --card-line).
+  artSvg: Partial<Record<Surface, string>>;
   problems: string[];
 }
 
 const html = import.meta.glob<string>('../../../../modules/*/layout/*.html', { eager: true, query: '?raw', import: 'default' });
 const artFiles = import.meta.glob<string>(['../../../../modules/*/layout/page-*.svg', '../../../../modules/*/layout/card-*.svg'], { eager: true, query: '?url', import: 'default' });
+const cardSvgs = import.meta.glob<string>('../../../../modules/*/layout/card-*.svg', { eager: true, query: '?raw', import: 'default' });
 const styles = import.meta.glob<string>('../../../../modules/*/layout/layout.css', { eager: true, query: '?raw', import: 'default' });
 
-export function buildLayout(module: string, files: Record<string, string>, css = '', art: Layout['art'] = {}): Layout {
+export function buildLayout(module: string, files: Record<string, string>, css = '', art: Layout['art'] = {}, artSvg: Layout['artSvg'] = {}): Layout {
   const scope = `lay-${module}`;
   const problems: string[] = [];
   const surfaces: Layout['surfaces'] = {};
@@ -52,7 +55,7 @@ export function buildLayout(module: string, files: Record<string, string>, css =
     if (!(e instanceof LayoutError)) throw e;
     problems.push(e.message);
   }
-  return { module, scope, surfaces, css: scoped, art, problems };
+  return { module, scope, surfaces, css: scoped, art, artSvg, problems };
 }
 
 function fromFiles(): Record<string, Layout> {
@@ -69,7 +72,12 @@ function fromFiles(): Record<string, Layout> {
       const m = new RegExp(`/modules/${module}/layout/(page-\\d|card-[a-z]+)\\.svg$`).exec(p);
       if (m && ([...PAGES, ...ENTRY_CARDS] as readonly string[]).includes(m[1])) art[m[1] as Surface] = url;
     }
-    out[module] = buildLayout(module, files, css, art);
+    const artSvg: Layout['artSvg'] = {};
+    for (const [p, src] of Object.entries(cardSvgs)) {
+      const m = new RegExp(`/modules/${module}/layout/(card-[a-z]+)\\.svg$`).exec(p);
+      if (m && (ENTRY_CARDS as readonly string[]).includes(m[1])) artSvg[m[1] as Surface] = src.replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<!--[^]*?-->/g, '').trim();
+    }
+    out[module] = buildLayout(module, files, css, art, artSvg);
     for (const p of out[module].problems) console.warn(`Layout ${module}: ${p}`);
   }
   return out;

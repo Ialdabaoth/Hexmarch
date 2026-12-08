@@ -12,6 +12,10 @@
   let lay = $derived(layoutFor(rules));
   let box: HTMLElement | undefined = $state();
   const MIN = 0.6;
+  const slug = (s: string | undefined) => (s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  // The art is drawn inline (so layout.css can colour it per system, e.g. .sys-arcane { --card-ornament: … }), once per
+  // card: its ids (clip paths) get the card's own prefix so one card's art never points into another's.
+  const ownIds = (svg: string, pre: string) => svg.replace(/\bid="([^"]+)"/g, `id="${pre}$1"`).replace(/url\(#([^)]+)\)/g, `url(#${pre}$1)`);
 
   // Where each entry's text goes on to another card: line numbers into its text split at "\n".
   let breaks = $state<Record<string, number[]>>({});
@@ -81,12 +85,15 @@
 
 {#if lay?.surfaces['card-magic']}
   <div class="cards" bind:this={box}>
-    {#each cards as c (c.key)}
+    {#each cards as c, i (c.key)}
       {#snippet slot(cls: string)}{#if magicIcon(c.e)}<img class={cls} src={magicIcon(c.e)} alt="" />{/if}{/snippet}
       {@const frame = { actions: {}, portrait: slot } satisfies LayoutFrame}
       <article class="entry-card {lay.scope}" data-key={c.key}>
-        {#if lay.art['card-magic']}<img class="card-art" src={lay.art['card-magic']} alt="" />{/if}
-        <div class="on-card"><LayoutNodes nodes={lay.surfaces['card-magic']!} scope={c.scope} {frame} /></div>
+        <div class="card-face sys-{slug(c.e.system)}">
+          {#if lay.artSvg['card-magic']}<div class="card-art">{@html ownIds(lay.artSvg['card-magic'], `c${i}-`)}</div>
+          {:else if lay.art['card-magic']}<img class="card-art" src={lay.art['card-magic']} alt="" />{/if}
+          <div class="on-card"><LayoutNodes nodes={lay.surfaces['card-magic']!} scope={c.scope} {frame} /></div>
+        </div>
       </article>
     {/each}
   </div>
@@ -98,7 +105,9 @@
   .cards { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
   /* 3 × 5 in portrait; values placed by the layout in % of the card, sized in cqw (1cqw = 0.03in printed). */
   .entry-card { position: relative; width: 100%; max-width: 3in; aspect-ratio: 3 / 5; background: #fff; color: #231f20; container-type: inline-size; overflow: hidden; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
+  .card-face { position: absolute; inset: 0; }
   .card-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .card-art :global(svg) { display: block; width: 100%; height: 100%; }
   .on-card { position: absolute; inset: 0; }
   @media print {
     .cards { display: block; }
