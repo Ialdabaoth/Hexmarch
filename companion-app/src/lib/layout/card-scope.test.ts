@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { iconKeys, magicCardScope, magicIcon, magicIconSvg, magicNumber, magicType } from './card-scope';
-import { LAYOUTS } from './layouts';
+import { layoutFor } from './layouts';
 import type { MagicEntry } from '../../equipment/equipment';
 
 const bolts: MagicEntry = { id: 'arcane-bolts', name: 'Arcane Bolts', system: 'arcane', circle: 1, tags: ['Aetheric', 'Conjuration'], cantrip: 'Magic Missile (aetheric)', page: 99, summary: 'Motes.' };
@@ -40,9 +40,10 @@ describe('magic cards', () => {
     expect(magicIcon({ ...bolts, system: 'divine', tags: ['Common', 'Divination'] }, div)).toBe('/dd.svg');
   });
 
-  it("e9-core's card layout parses and has Heph's art", () => {
-    const l = LAYOUTS['e9-core'];
+  it("Materia Mundi's card layout (mm-core, over e9-core) parses and has Heph's art and symbols", () => {
+    const l = layoutFor('mm')!;
     expect(l.problems).toEqual([]);
+    expect(magicIconSvg({ ...bolts, tags: ['Flame'] }, l.modules)).toContain('var(--card-line');
     expect(l.surfaces['card-magic']?.length).toBeGreaterThan(0);
     expect(l.art['card-magic']).toBeTruthy();
     const scope = magicCardScope(bolts);
