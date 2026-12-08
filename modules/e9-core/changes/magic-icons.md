@@ -1,0 +1,1 @@
+Magic card icons: Heph's symbols in layout/icons/ (abjuration, air, beast, blessing, conjuration, curse, divination, dream, earth/stone, flame, transmutation, water, wood, wyrd) fill a card's top-left circle, chosen by the first of the entry's tags that has one ("Flame Conjuration" shows flame, "Aetheric Conjuration" conjuration).
