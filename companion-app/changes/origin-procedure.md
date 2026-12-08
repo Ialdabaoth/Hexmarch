@@ -1,0 +1,1 @@
+Rolling an origin runs the ruleset's "origin" procedure (Materia Mundi's procedures file) when it has one, through the same runner the Atlas uses, and falls back to the origin roll tables otherwise. Kinds (faun, pucca, centaur, troll element) are picked by id from the origin's list, so every kind shows its name.

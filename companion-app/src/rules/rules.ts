@@ -8,6 +8,7 @@
 import mmOptions from '../../../modules/mm-core/rules.json';
 import e9Options from '../../../modules/e9-core/rules.json';
 import { CORE_RULES } from './core-modules';
+import { hasProcedure, proceduresFor, runProcedure, type ProcedureLib } from './procedures';
 import { catalogFor, type Catalog, type MagicSystem } from '../equipment/equipment';
 
 export type AbilityId = 'con' | 'str' | 'dex' | 'int' | 'wis' | 'cha';
@@ -99,12 +100,18 @@ export interface Origin {
   // Kinds of this origin that bring their own enhanced ability (trolls: one per element).
   enhancedBy?: 'subtype';
   subtypes?: OriginSubtype[];
+  weight?: string;
+  page?: number;
+  features?: { name: string; summary: string }[];
 }
 
 export interface OriginSubtype {
   id: string;
   name: string;
-  enhanced: AbilityId[];
+  page?: number;
+  form?: string;
+  summary?: string;
+  enhanced?: AbilityId[];
 }
 
 export interface ClassFeature {
@@ -215,6 +222,15 @@ export interface RollTableResult {
   choose?: boolean;
 }
 
+// What an origin procedure's "result" step gives (modules/mm-core/procedures/mm.json).
+interface OriginResult {
+  origin?: OriginId;
+  subtype?: string;
+  form?: string;
+  summary?: string;
+  choose?: string | boolean;
+}
+
 // Where an origin roll lands.
 export interface OriginRoll {
   origin: OriginId;
@@ -302,6 +318,8 @@ export interface RulesetOptions {
   classes: CharacterClass[];
   // Classes taken out of this ruleset and what replaces them on older sheets.
   renamedClasses?: Record<string, ClassId>;
+  // The Rules page's foldouts, in order (COMPENDIUM_SECTIONS); all of them when left out.
+  compendium?: CompendiumSection[];
   quickNpc?: { die: string; page?: number; note?: string; results: QuickNpcRow[] };
   // The ruleset this one adds to ("e9"): see extendRules.
   extends?: string;
@@ -328,6 +346,9 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
   };
 }
 
+export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures'] as const;
+export type CompendiumSection = (typeof COMPENDIUM_SECTIONS)[number];
+
 export class Ruleset {
   constructor(readonly options: RulesetOptions) {}
 
@@ -337,6 +358,11 @@ export class Ruleset {
   get classes() { return this.options.classes; }
   get originRoll() { return this.options.originRoll; }
   get mechanics() { return this.options.mechanics; }
+  // The Rules page's foldouts: the ruleset's list, unknown names left out, or all of them.
+  get compendium(): CompendiumSection[] {
+    const list = this.options.compendium;
+    return Array.isArray(list) ? list.filter((x): x is CompendiumSection => (COMPENDIUM_SECTIONS as readonly string[]).includes(x)) : [...COMPENDIUM_SECTIONS];
+  }
   // The ruleset's equipment files, or the active campaign's, plus this device's own.
   get equipment(): Catalog {
     const ids = this.options.equipment;
@@ -419,8 +445,15 @@ export class Ruleset {
     return cls.trainable;
   }
 
-  // Rolls on the origin table, following any "roll on another table" results.
+  // The ruleset's procedures (rules modules' procedures/*.json), loaded when first needed.
+  private procs?: ProcedureLib;
+  get procedures(): ProcedureLib {
+    return (this.procs ??= proceduresFor(this.id));
+  }
+
+  // Rolls the ruleset's "origin" procedure when it has one, otherwise its origin roll tables.
   rollOrigin(rollDie: (sides: number) => number): OriginRoll {
+    if (hasProcedure(this.procedures, 'origin')) return this.rollOriginProcedure(rollDie);
     const steps: OriginRollStep[] = [];
     let name = this.originRoll.start;
     for (let guard = 0; guard < 10; guard++) {
@@ -436,6 +469,17 @@ export class Ruleset {
       name = hit.table!;
     }
     throw new Error('Origin tables loop');
+  }
+
+  private rollOriginProcedure(rollDie: (sides: number) => number): OriginRoll {
+    const e = runProcedure(this.procedures, 'origin', rollDie);
+    const r = (e.result ?? {}) as OriginResult;
+    if (!r.origin || !this.origins.some((o) => o.id === r.origin)) {
+      throw new Error(`The origin procedure gave no origin of ${this.name}${e.warnings.length ? ': ' + e.warnings.join('; ') : ''}`);
+    }
+    const steps = e.rolls.map((x) => ({ table: x.label ?? x.roll, die: x.roll, roll: x.total }));
+    const { subtype, form, summary } = r;
+    return { origin: r.origin, ...(subtype ? { subtype } : {}), ...(form ? { form } : {}), ...(summary ? { summary } : {}), ...(r.choose ? { choose: true } : {}), steps };
   }
 
   // An origin with its subtype's enhanced abilities, when the subtype brings them (trolls).
@@ -473,7 +517,8 @@ export function rollDice(die: string, rollDie: (sides: number) => number): numbe
 
 // "Owl faun", "Arktoi (Bear)", or the origin's own name.
 export function originLabel(rules: Ruleset, origin: OriginId, subtype?: string, form?: string): string {
-  const name = subtype || rules.getOrigin(origin).name;
+  const o = rules.getOrigin(origin);
+  const name = (subtype && o.subtypes?.find((s) => s.id === subtype)?.name) || subtype || o.name;
   return form ? `${name} (${form})` : name;
 }
 
