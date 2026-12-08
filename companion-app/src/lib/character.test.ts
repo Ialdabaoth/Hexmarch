@@ -3,9 +3,9 @@ import {
   Character, freshState, attackThresholds, defaultTalents, quickFollower, rollAbilities, saveThreshold,
   talentSpreadValid, talentThreshold, xpToNext, zeroAbilities
 } from './character';
-import { createSheet, levelUp, readSheet } from './sheet';
+import { createSheet, levelUp, readSheet, writeSheet } from './sheet';
 import { thresholdCheck } from './checks';
-import { abilityFromRoll, maxFollowers, rulesFor } from '../rules/rules';
+import { abilityFromRoll, maxFollowers, originLabel, rulesFor } from '../rules/rules';
 
 const mm = rulesFor('mm');
 const e9 = rulesFor('e9');
@@ -37,10 +37,28 @@ describe('rules', () => {
     expect(origin(2)).toBe('human');
     expect(origin(4)).toBe('human');
     expect(origin(5)).toBe('dwarf');
-    expect(origin(6, 2)).toBe('elf');
-    expect(origin(6, 5)).toBe('gnome');
-    expect(origin(6, 6)).toBe('beastfolk');
-    expect(mm.rollOrigin(() => 6).steps.map((s) => s.table)).toEqual(['Origin', 'Fey origin']);
+    // The fey table is 2d6 (bestiary p. 133): each die is its own roll.
+    expect(origin(6, 1, 1)).toBe('elf');
+    expect(origin(6, 4, 4)).toBe('gnome');
+    const faun = mm.rollOrigin(((r) => () => r.shift()!)([6, 4, 5, 5]));
+    expect(faun).toMatchObject({ origin: 'beastfolk-wise', subtype: 'Owl faun' });
+    expect(faun.steps.map((s) => [s.table, s.roll])).toEqual([['Origin', 6], ['Fey origin', 9], ['Faun subtype', 5]]);
+    const pucca = mm.rollOrigin(((r) => () => r.shift()!)([6, 5, 5, 1, 1]));
+    expect(pucca).toMatchObject({ origin: 'beastfolk', subtype: 'Arktoi', form: 'Bear' });
+    expect(originLabel(mm, pucca.origin, pucca.subtype, pucca.form)).toBe('Arktoi (Bear)');
+  });
+
+  it('gives a troll the enhanced ability of its element, or lets the player pick on a 12', () => {
+    const troll = (...rolls: number[]) => mm.rollOrigin(() => rolls.shift()!);
+    const stone = troll(6, 6, 6, 1, 1);
+    expect(stone).toMatchObject({ origin: 'troll', subtype: 'Stone-troll' });
+    expect(mm.originFor('troll', stone.subtype).enhanced).toEqual(['con']);
+    expect(mm.originFor('troll', 'Flame-troll').enhanced).toEqual(['dex']);
+    expect(troll(6, 6, 6, 6, 6)).toMatchObject({ origin: 'troll', choose: true });
+    expect(mm.getOrigin('troll').classes).toEqual(['fighter+expert+druid']);
+    const a = zeroAbilities();
+    const s = createSheet({ rules: 'mm', name: 'Grum', origin: 'troll', subtype: 'Water-troll', classId: 'fighter+expert+druid', abilities: a, talentBase: defaultTalents(a), firstTraining: 'lore' });
+    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(s))))).toMatchObject({ origin: 'troll', subtype: 'Water-troll' });
   });
 
   it('matches the example sheet', () => {

@@ -6,6 +6,7 @@ import { WORN_SLOTS, damage as dice, grips, itemLabel, type WeaponItem } from '.
 import { byCircle } from '../magic';
 import type { SheetView } from '../render';
 import { writeParts } from '../sheet';
+import { originLabel } from '../../rules/rules';
 import type { Scope } from './values';
 
 export interface FrameFlags {
@@ -42,7 +43,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const d = {
     name: v.c.name,
     title: v.title,
-    origin: rules.getOrigin(v.c.origin).name,
+    origin: originLabel(rules, v.c.origin, v.c.data.subtype, v.c.data.form),
     level: v.c.level,
     brand: rules.id === 'mm' ? 'Materia Mundi' : rules.name,
     rulesName: rules.name,

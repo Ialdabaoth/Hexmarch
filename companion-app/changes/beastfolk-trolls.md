@@ -1,0 +1,1 @@
+New characters can roll the bestiary's fey origin table (2d6) down to a beastfolk kind (faun, pucca with its animal form, centaur) or a troll; the sheet shows the kind, and a troll takes its enhanced ability from its element, picked from a list.

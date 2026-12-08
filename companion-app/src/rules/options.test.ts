@@ -37,11 +37,12 @@ describe.each(RULESETS.map((r) => [`${r.id}-options.json`, r] as const))('%s', (
     const { start, tables } = rules.originRoll;
     expect(tables).toHaveProperty(start);
     for (const [name, t] of Object.entries(tables)) {
-      const sides = Number(t.die.replace(/^d/, ''));
-      for (let n = 1; n <= sides; n++) {
+      const [count, sides] = /^(\d*)d(\d+)$/.exec(t.die)!.slice(1).map((x) => Number(x) || 1);
+      for (let n = count; n <= count * sides; n++) {
         const hits = t.results.filter((r) => n >= r.min && n <= r.max);
         expect(hits, `${name} roll ${n}`).toHaveLength(1);
         const r = hits[0];
+        if (r.origin && r.subtype && rules.getOrigin(r.origin).enhancedBy === 'subtype') expect(rules.originFor(r.origin, r.subtype).enhanced, `${name} roll ${n}`).not.toEqual([]);
         if (r.origin) expect(originIds).toContain(r.origin);
         else expect(tables, `${name} -> ${r.table}`).toHaveProperty(r.table!);
       }

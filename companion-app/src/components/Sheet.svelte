@@ -11,7 +11,7 @@
   import { exportSheet } from '../lib/campaign';
   import { PARTS, partsIn, type Part } from '../lib/sheet';
   import { isWebImageUrl } from '../lib/portraits';
-  import { ABILITIES, TALENTS, type Difficulty } from '../rules/rules';
+  import { ABILITIES, TALENTS, originLabel, type Difficulty } from '../rules/rules';
   import { holdRoll } from '../lib/hold.svelte';
   import Followers from './Followers.svelte';
   import Magic from './Magic.svelte';
@@ -172,7 +172,7 @@
     <div class="grow">
       <input class="name" bind:value={c.data.name} onchange={save} aria-label="Character name" />
       <p class="muted small">
-        Level {c.level} {c.rules.getOrigin(c.origin).name} {cls.name} · Hit die {hitDieLabel(c)} · {cls.book ?? c.rules.name} <PageRef page={cls.page} href={wikiForClass(c.rules.id, c.classId.split('+')[0])} />
+        Level {c.level} {originLabel(c.rules, c.origin, c.data.subtype, c.data.form)} {cls.name} · Hit die {hitDieLabel(c)} · {cls.book ?? c.rules.name} <PageRef page={cls.page} href={wikiForClass(c.rules.id, c.classId.split('+')[0])} />
       </p>
       <div class="row portrait-actions">
         {#if c.data.portrait}<button class="ghost small clear" onclick={() => app.setPortrait(c!.data, '')}>Remove portrait</button>{/if}

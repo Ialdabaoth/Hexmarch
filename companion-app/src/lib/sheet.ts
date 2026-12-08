@@ -107,6 +107,9 @@ export interface SheetData {
   // An image: a data: URL (resized on the device) or an https:// link. Empty for none.
   portrait: string;
   origin: OriginId;
+  // What kind of that origin ("Owl faun", "Stone-troll"), and a pucca's animal form.
+  subtype?: string;
+  form?: string;
   class: {
     name: ClassId;
     xp: number;
@@ -282,6 +285,9 @@ export interface DraftCharacter {
   campaign?: string;
   name: string;
   origin: OriginId;
+  // What kind of that origin ("Owl faun", "Stone-troll"), and a pucca's animal form.
+  subtype?: string;
+  form?: string;
   classId: ClassId;
   abilities: Abilities;
   // Starting talent thresholds after ability adjustments (6, 5 or 4).
@@ -311,6 +317,8 @@ export function createSheet(d: DraftCharacter): SheetData {
     name: d.name.trim() || 'Unnamed',
     portrait: '',
     origin: d.origin,
+    ...(d.subtype?.trim() ? { subtype: d.subtype.trim() } : {}),
+    ...(d.form?.trim() ? { form: d.form.trim() } : {}),
     class: { name: d.classId, xp: 0, levelups: [first] },
     abilities: {
       con: d.abilities.con,
@@ -638,6 +646,8 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
     name: name.trim() || 'Unnamed',
     portrait: portrait(f.portrait),
     origin: f.origin,
+    ...(typeof f.subtype === 'string' && f.subtype.trim() ? { subtype: f.subtype.trim() } : {}),
+    ...(typeof f.form === 'string' && f.form.trim() ? { form: f.form.trim() } : {}),
     class: { name: cls.id, xp: Number.isInteger(f.class.xp) && f.class.xp >= 0 ? f.class.xp : 0, levelups },
     abilities,
     inventory: {
@@ -730,6 +740,8 @@ function joinParts(raw: object, existing?: (id: string) => SheetData | undefined
     portrait: have.includes('flavor') ? flavor.portrait : base.portrait,
     notes: have.includes('flavor') ? flavor.notes : base.notes,
     origin: have.includes('stats') ? stats.origin : base.origin,
+    ...((have.includes('stats') ? stats.subtype : base.subtype) ? { subtype: have.includes('stats') ? stats.subtype : base.subtype } : {}),
+    ...((have.includes('stats') ? stats.form : base.form) ? { form: have.includes('stats') ? stats.form : base.form } : {}),
     class: have.includes('stats') ? stats.class : base.class,
     abilities: have.includes('stats') ? stats.abilities : base.abilities,
     followers: have.includes('stats') ? stats.followers : base.followers,
@@ -750,7 +762,7 @@ export function writeParts(d: SheetData, parts: readonly Part[] = PARTS): Record
     ...(w.owner ? { owner: w.owner } : {})
   };
   if (parts.includes('flavor')) out.flavor = { name: w.name, portrait: w.portrait, notes: w.notes };
-  if (parts.includes('stats')) out.stats = { origin: w.origin, class: w.class, abilities: w.abilities, followers: w.followers };
+  if (parts.includes('stats')) out.stats = { origin: w.origin, ...(w.subtype ? { subtype: w.subtype } : {}), ...(w.form ? { form: w.form } : {}), class: w.class, abilities: w.abilities, followers: w.followers };
   if (parts.includes('gear')) out.gear = w.inventory;
   if (parts.includes('knowledge')) out.knowledge = w.knowledge;
   return out;
