@@ -50,7 +50,7 @@ Every file starts with the same header (`format`, `version`, `id`, `rules`, and 
   "stats": {
     "origin": "human",
     "class": {
-      "name": "scout",
+      "name": "expert",
       "xp": 1,
       "levelups": [
         { "level": 1, "hp": 5, "stealth": 1 },
@@ -140,15 +140,14 @@ Field names below are the ones inside each part (`inventory.armor` is `gear.armo
     another device a `cache:` portrait shows as empty.
   - Older files may hold the picture inline as `data:image/...;base64,...`; the app
     reads these and moves the picture into its store.
-- `rules`: the ruleset the character uses, `mm` (Materia Mundi), `e9`, or `e9mm`
-  (E9 for Materia Mundi). Older
-  files that say `1e` are read as `mm`.
-- `origin`: for `mm`, `human`, `barbarian`, `dwarf`, `elf`, `gnome` or `beastfolk`;
-  for `e9`, `human`, `elf`, `dwarf` or `gnome`.
-- `class.name`: for `mm`, `warrior`, `scout`, `wizard`, `priest`, `stalwart`, `delver`,
-  `dweomersmith`, `champion`, `hunter`, `bard` or `druid`; for `e9` and `e9mm`, `fighter`,
-  `expert`, `wizard` or `priest`. A combined class joins its parts with `+`, as in
-  `fighter+dweomersmith`; `e9mm` dwarves, elves, gnomes and beastfolk always use one (also `dweomersmith` and `druid`; older `champion`, `hunter` and `bard` parts read as `fighter` and `expert`).
+- `rules`: the ruleset the character uses, `mm` (Materia Mundi, second edition, built on E9)
+  or `e9`. Older files that say `1e` are read as `mm`.
+- `origin`: for `mm`, `human`, `dwarf`, `elf`, `gnome`, `beastfolk` or `beastfolk-wise`;
+  for `e9`, `human`.
+- `class.name`: `fighter`, `expert`, `wizard` or `priest`, and for `mm` also `druid` and
+  `dweomersmith`. A combined class joins its parts with `+`, as in `fighter+dweomersmith`;
+  `mm` dwarves, elves, gnomes and beastfolk always use one (elves use three:
+  `fighter+expert+druid`).
 - Magic-users carry their magic in `inventory`, since preparations are physical
   objects. `book` is the spellbook, prayer book or craftbook (a druid's known glamours),
   and `prepared` lists each preparation and what it holds. Magic from the equipment

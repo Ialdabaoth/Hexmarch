@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABILITIES, RULESETS, TALENTS, rulesFor } from './rules';
+import { ABILITIES, RULESETS, TALENTS, extendRules, rulesFor, type RulesetOptions } from './rules';
 
 // Guards hand edits to the files in options/.
 const abilityIds = new Set<string>(ABILITIES.map((a) => a.id));
@@ -25,7 +25,7 @@ describe.each(RULESETS.map((r) => [`${r.id}-options.json`, r] as const))('%s', (
   it('classes are complete', () => {
     for (const c of rules.classes) {
       expect(['fighter', 'expert', 'magic-user']).toContain(c.kind);
-      expect(abilityIds).toContain(c.prime);
+      if (c.prime) expect(abilityIds).toContain(c.prime);
       for (const t of [...(c.trainable ?? []), ...(c.expertise ?? []), ...Object.values(c.trainingSchedule ?? {})]) {
         expect(talentIds, `${c.id} -> ${t}`).toContain(t);
       }
@@ -59,5 +59,25 @@ describe.each(RULESETS.map((r) => [`${r.id}-options.json`, r] as const))('%s', (
 describe('older sheets', () => {
   it('reads the old "1e" rules id as Materia Mundi', () => {
     expect(rulesFor('1e').id).toBe('mm');
+  });
+});
+
+describe('extendRules', () => {
+  const base = rulesFor('e9').options;
+  const human = { ...base.origins[0], classes: ['fighter', 'druid'] };
+  const druid = { ...base.classes[0], id: 'druid', name: 'Druid' };
+  const add = { id: 'x', name: 'X', extends: 'e9', origins: [human], classes: [druid], mechanics: { throwMin: 4 } } as unknown as RulesetOptions;
+  const r = extendRules(base, add);
+
+  it('keeps the base, replaces by id and adds the rest after', () => {
+    expect(r.id).toBe('x');
+    expect(r.origins.find((o) => o.id === 'human')!.classes).toEqual(['fighter', 'druid']);
+    expect(r.classes.map((c) => c.id)).toEqual([...base.classes.map((c) => c.id), 'druid']);
+    expect(r.mechanics).toMatchObject({ ...base.mechanics, throwMin: 4 });
+    expect(r.originRoll).toBe(base.originRoll);
+  });
+
+  it('puts its own equipment file before the base ones', () => {
+    expect(r.equipment).toEqual(['x', ...new Set(base.equipment)].filter((id, i, all) => all.indexOf(id) === i));
   });
 });

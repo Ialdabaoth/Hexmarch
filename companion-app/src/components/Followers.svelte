@@ -138,7 +138,7 @@
           {/if}
           <div><label for="fm-{f.id}">Max HP</label><input id="fm-{f.id}" type="number" min="1" bind:value={f.hpMax} onchange={save} /></div>
         </div>
-        {#if classOf(f)}<p class="small muted">{classOf(f)!.name}; primes at +1.</p>{/if}
+        {#if classOf(f)}<p class="small muted">{classOf(f)!.name}</p>{/if}
         {#if f.traits.length}<p class="small">Traits: {f.traits.join(', ')}</p>{/if}
         {#if f.kind === 'follower'}
           <label for="fw-{f.id}">Pay</label><input id="fw-{f.id}" bind:value={f.wage} onchange={save} />

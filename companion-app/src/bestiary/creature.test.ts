@@ -127,7 +127,6 @@ describe('NPCs', () => {
   it('rolls a quick NPC from the table', () => {
     const s = resolveTemplate({ from: 'npc' }, { rules: mm, rng: MIN });
     expect(mm.hasClass(s.classId)).toBe(true);
-    expect(Object.values(s.abilities).some((v) => v === 1)).toBe(true);
     expect(() => resolveTemplate({ from: 'npc' })).toThrow(/rules/);
     expect(() => resolveTemplate({ from: 'npc:not-a-class' }, { rules: mm })).toThrow(/no class/);
   });

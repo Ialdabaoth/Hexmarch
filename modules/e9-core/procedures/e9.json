@@ -2,7 +2,6 @@
  "format": "hexmarch-procedures/1",
  "rules": [
   "e9",
-  "e9mm",
   "mm"
  ],
  "_comment": "E9's generic procedures (EVENTS_FORMAT.md section 7): sight-range by the hex's view grade, move by the party's speed, and the travel actions of the E9 System Reference Handbook, Second Edition, pp. 12-15 (navigate, pathfind, sneak, forced march, the third watch, bogged down). mm uses this file until mm-core has its own.",

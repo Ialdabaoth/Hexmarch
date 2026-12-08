@@ -1,0 +1,1 @@
+Second edition has no prime abilities: experience for the next level is one more than your level (two or three times that for combined classes), it resets to zero on a new level, and the class picker no longer shows primes.

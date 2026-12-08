@@ -23,8 +23,8 @@ an editable custom file.
 
 | File id | What it is | Editable in the app |
 | ------- | ---------- | ------------------- |
-| `mm`    | Materia Mundi Compendium, first edition (default for `mm`) | No |
-| `e9`    | E9 System Reference Handbook (`e9` and `e9mm` use `e9` then `mm`) | No |
+| `mm`    | Materia Mundi Compendium, second edition (`mm` uses `mm` then `e9`) | No |
+| `e9`    | E9 System Reference Handbook (`e9` uses `e9` then `mm`) | No |
 | `local` | This device's custom equipment | Yes |
 | any id  | A custom file named by a campaign URL (see Campaigns) | No, the referee republishes it |
 
@@ -52,8 +52,8 @@ place is fine.
   "format": "hexmarch-equipment",
   "version": 1,
   "id": "mm",
-  "name": "Materia Mundi Compendium (1st ed.)",
-  "rules": ["mm", "e9mm"],
+  "name": "Materia Mundi Compendium (2nd ed.)",
+  "rules": ["mm", "e9"],
   "currency": "sp",
   "items": [ ... ],
   "magic": [ ... ]
@@ -188,16 +188,6 @@ A dweomer's `effects` is a list; each effect has exactly one of these keys:
   weapon's size (light 1, medium 2, heavy 3). Carried ammunition such as a quiver
   adds its damage when it names `when.attack`. A damage type of plain `physical` is
   the weapon's own kind (Keen Blade).
-
-### E9 for Materia Mundi's magic weapons (`modules/mm-core/e9/equipment.json`)
-
-e9mm uses `["e9", "e9mm", "mm"]`. `modules/mm-core/e9/equipment.json` (was `e9mm-equipment.json`) holds only magic: the weapon
-dweomers that scaled with rarity (Earthbreaker, Firearm, Flametongue, Flying Blade,
-Frostbrand, Keen Blade, Sparkwhip, Thunderhammer, Venom Scythe, Windbow, Quiver of
-Elemental Bolts), now always uncommon and adding 1d6/2d6/3d6 by weapon size (Heph,
-2026-10-28). The earlier file wins on a name, so e9mm characters get these and
-Materia Mundi characters keep the Compendium's. An e9mm sheet that still points at
-`mm:flametongue` moves to `e9mm:flametongue` when it loads.
 
 How the app applies them:
 

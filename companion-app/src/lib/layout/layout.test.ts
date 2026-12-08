@@ -80,7 +80,7 @@ describe('the E9 layout', () => {
   const abilities = { con: 0, str: -1, dex: 0, int: 2, wis: 1, cha: 0 };
   const sheets = [
     createSheet({ name: 'Maeve', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) }),
-    createSheet({ name: 'Holly', origin: 'human', classId: 'scout', abilities, talentBase: defaultTalents(abilities), firstTraining: 'stealth' }),
+    createSheet({ name: 'Holly', origin: 'human', classId: 'expert', abilities, talentBase: defaultTalents(abilities), firstTraining: 'stealth' }),
     createSheet({ rules: 'e9', name: 'Ash', origin: 'human', classId: 'fighter', abilities, talentBase: defaultTalents(abilities) })
   ];
 
@@ -89,7 +89,7 @@ describe('the E9 layout', () => {
     expect(e9.problems).toEqual([]);
     expect(Object.keys(e9.surfaces).sort()).toEqual([...SURFACES].sort());
     expect(e9.css).toContain('.lay-e9-core .face .name');
-    for (const r of ['mm', 'e9', 'e9mm']) expect(layoutFor(r)?.module).toBe('e9-core');
+    for (const r of ['mm', 'e9']) expect(layoutFor(r)?.module).toBe('e9-core');
   });
 
   it('uses only values the sheet and the engine provide', () => {
@@ -115,7 +115,7 @@ describe('the E9 layout', () => {
   });
 
   it('carries a full form onto the next page', () => {
-    const many = createSheet({ name: 'Pack', origin: 'human', classId: 'scout', abilities, talentBase: defaultTalents(abilities) });
+    const many = createSheet({ name: 'Pack', origin: 'human', classId: 'expert', abilities, talentBase: defaultTalents(abilities) });
     many.inventory.items.push(...Array.from({ length: 20 }, (_, i) => ({ id: `x${i}`, name: `Thing ${i}`, qty: 1 })));
     const scope = sheetScope(sheetView(many), { live: false, edit: false });
     const nodes = parseLayout('<hexmarch-if key="d.items" over="17"><hexmarch-each list="d.items" as="i" from="17"><b><hexmarch-value key="i.label"></hexmarch-value></b></hexmarch-each></hexmarch-if>');

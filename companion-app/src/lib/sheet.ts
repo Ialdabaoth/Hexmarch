@@ -12,7 +12,7 @@ import {
 } from './gear';
 import { DAMAGE_TYPES, isBuiltIn, RARITIES, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
 import {
-  ABILITIES, DEFAULT_RULES, TALENTS, findRules, hasKind, normalizeRulesId, primesOf, rulesFor, scheduledTraining,
+  ABILITIES, DEFAULT_RULES, TALENTS, findRules, hasKind, normalizeRulesId, rulesFor, scheduledTraining,
   type AbilityId, type Attitude, type ClassId, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
 
@@ -359,7 +359,7 @@ export function levelUp(sheet: SheetData, choice: LevelUpChoice, rng: Rng = Math
   const feat = choice.feat?.trim();
   if (feat) entry.feat = feat;
   sheet.class.levelups.push(entry);
-  sheet.class.xp = primesOf(cls).every((p) => abilityScore(sheet, p) >= 1) ? 1 : 0;
+  sheet.class.xp = 0;
   return entry;
 }
 
@@ -485,7 +485,7 @@ function readEnchantment(rules: Ruleset, v: unknown): Enchantment | undefined {
     const match = rules.equipment.findMagic(written, 'dweomer');
     if (match) [entry, ref] = [match, match.ref];
   }
-  // A built-in dweomer this ruleset replaces with its own (e9mm's magic weapons) moves to it.
+  // A built-in dweomer this ruleset replaces with its own (a later file's entry of the same name) moves to it.
   if (entry && isBuiltIn(ref.split(':')[0])) {
     const own = rules.equipment.findMagic(entry.name, entry.system);
     if (own && own.ref !== ref && isBuiltIn(own.ref.split(':')[0])) [entry, ref] = [own, own.ref];

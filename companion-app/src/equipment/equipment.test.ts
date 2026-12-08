@@ -84,7 +84,7 @@ describe('mm magic', () => {
   });
   it('rarity counts as a level from 1 (common) to 4 (legendary)', () => {
     expect(magicLevel(resolve('mm:mirror-shield') as any)).toBe(3);
-    expect(magicLevel(resolve('mm:earthbreaker') as any)).toBeUndefined();
+    expect(magicLevel(resolve('mm:flying-blade') as any)).toBeUndefined();
     expect(magicLevels(resolve('mm:bag-of-holding') as any)).toEqual([2, 3, 4]);
     expect(magicLevel(resolve('mm:fireball') as any)).toBe(3);
   });

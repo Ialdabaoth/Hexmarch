@@ -5,7 +5,7 @@
   "name": "E9 System Reference Handbook, Second Edition",
   "rules": [
     "e9",
-    "e9mm"
+    "mm"
   ],
   "items": [
     {"id": "light-armor", "name": "Leather", "kind": "armor", "armorType": "light", "defense": 1, "encumbrance": 1, "properties": [], "page": 28},

@@ -319,7 +319,7 @@ export function saveTarget(stats: CreatureStats, kind: SaveKind, rules: Ruleset)
 }
 
 // "npc:<class>" or "npc" (rolled on the ruleset's quick NPC table): a level 1 classed
-// person, primes at +1. Replace "level" and adjust "abilities" to make them more.
+// person (the quick NPC table's listed abilities at +1). Replace "level" and adjust "abilities" to make them more.
 export function npcStats(rules: Ruleset, classId?: string, rng: Rng = Math.random): CreatureStats {
   let cls, origin: string | undefined, primes: AbilityKey[];
   if (classId) {
