@@ -8,7 +8,7 @@
     type Abilities
   } from '../lib/character';
   import {
-    ABILITIES, ABILITY_LABELS, DEFAULT_RULES, RULESETS, TALENTS, hasKind, isBuiltInRules, isPickableRules, rulesFor, settingsRules,
+    ABILITIES, ABILITY_LABELS, DEFAULT_RULES, RULESETS, TALENTS, hasKind, isBuiltInRules, isPickableRules, originLabel, rulesFor, settingsRules,
     type OriginRollStep,
     type AbilityId, type ClassId, type OriginId, type TalentId
   } from '../rules/rules';
@@ -24,6 +24,10 @@
   let name = $state('');
   let origin = $state<OriginId>(startRules.origins[0].id);
   let originSteps = $state<OriginRollStep[]>([]);
+  // What kind of that origin the roll gave ("Owl faun"), a pucca's form, and a line about it.
+  let subtype = $state('');
+  let form = $state('');
+  let summary = $state('');
   let abilities = $state<Abilities>(zeroAbilities());
   let rolls = $state<Partial<Record<AbilityId, number[]>>>({});
   let rolled = $state(false);
@@ -37,7 +41,8 @@
   let swapB = $state<AbilityId>('str');
   let swapped = $state(false);
 
-  let o = $derived(rules.getOrigin(origin));
+  // The origin with its subtype's enhanced ability, when the subtype brings one (trolls).
+  let o = $derived(rules.originFor(origin, subtype));
   let cls = $derived(rules.getClass(classId));
   let ready = $derived((rolled || manual) && talentSpreadValid(abilities, talentBase) && (!hasKind(cls, 'expert') || !!firstTraining));
 
@@ -57,6 +62,10 @@
 
   function pickOrigin(id: OriginId) {
     origin = id;
+    // Picking by hand clears what a roll gave; an origin with its own subtypes starts on the first.
+    subtype = rules.getOrigin(id).subtypes?.[0]?.name ?? '';
+    form = '';
+    summary = '';
     if (!rules.getOrigin(id).classes.includes(classId)) classId = rules.getOrigin(id).classes[0];
     rolled = false;
     swapped = false;
@@ -66,6 +75,10 @@
     const r = rollOrigin(rules);
     pickOrigin(r.origin);
     originSteps = r.steps;
+    // A troll's 12 lets the player choose: keep the first element until they pick.
+    if (r.subtype) subtype = r.subtype;
+    form = r.form ?? '';
+    summary = r.summary ?? '';
   }
 
   function doRollAbilities() {
@@ -124,7 +137,7 @@
   }
 
   async function create() {
-    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, classId, abilities, talentBase, firstTraining });
+    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, subtype, form, classId, abilities, talentBase, firstTraining });
     await app.add(sheet);
     app.view = { name: 'sheet', id: sheet.id };
   }
@@ -157,8 +170,15 @@
       </select>
       <button onclick={doRollOrigin}>Roll {rules.originRoll.tables[rules.originRoll.start].die}</button>
     </div>
+    {#if rules.getOrigin(origin).subtypes?.length}
+      <label class="small" for="origin-subtype">Kind</label>
+      <select id="origin-subtype" bind:value={subtype} onchange={() => (rolled = false)}>
+        {#each rules.getOrigin(origin).subtypes ?? [] as s}<option value={s.name}>{s.name} ({s.enhanced.map((a) => ABILITIES.find((x) => x.id === a)!.short).join(', ')} enhanced)</option>{/each}
+      </select>
+    {/if}
     <p class="small muted">
-      {#if originSteps.length}Rolled {originSteps.map((s) => `${s.table} ${s.roll}`).join(', ')}: {o.name}. {/if}
+      {#if originSteps.length}Rolled {originSteps.map((s) => `${s.table} ${s.roll}`).join(', ')}: {originLabel(rules, origin, subtype, form)}. {/if}
+      {#if summary}{summary} {/if}
       {#if o.enhanced.length}Enhanced: {o.enhanced.map((a) => ABILITIES.find((x) => x.id === a)!.short).join(', ')}. Deficient: {o.deficient.map((a) => ABILITIES.find((x) => x.id === a)!.short).join(', ')}.{:else}No adjusted abilities.{/if}
       Height {o.height} in. {o.note ?? ''}
     </p>

@@ -4,7 +4,7 @@
 import { Character, attackThresholds, carrying, equipment, freshState, type LiveState, hasExpertise, hitDieLabel, saveThreshold, xpToNext } from './character';
 import type { SheetData } from './sheet';
 import type { DamagePart } from './checks';
-import { ABILITIES, TALENTS, type Difficulty } from '../rules/rules';
+import { ABILITIES, TALENTS, originLabel, type Difficulty } from '../rules/rules';
 import { armorEffect, checkPreparations, emptySlots } from './magic';
 
 export function sheetView(data: SheetData, live?: LiveState) {
@@ -17,7 +17,7 @@ export function sheetView(data: SheetData, live?: LiveState) {
     c,
     live: !!live,
     cls,
-    title: `Level ${c.level} ${c.rules.getOrigin(c.origin).name} ${cls.name}`,
+    title: `Level ${c.level} ${originLabel(c.rules, c.origin, c.data.subtype, c.data.form)} ${cls.name}`,
     xp: `${c.xp} / ${xpToNext(c)}`,
     hitDie: hitDieLabel(c),
     attacks: attackThresholds(c),

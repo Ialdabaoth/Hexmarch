@@ -96,6 +96,15 @@ export interface Origin {
   note?: string;
   // Fighter feats this origin must pick from at a level, e.g. { "2": ["Battle-Trance: Mystic initiation"] }.
   feats?: Record<string, string[]>;
+  // Kinds of this origin that bring their own enhanced ability (trolls: one per element).
+  enhancedBy?: 'subtype';
+  subtypes?: OriginSubtype[];
+}
+
+export interface OriginSubtype {
+  id: string;
+  name: string;
+  enhanced: AbilityId[];
 }
 
 export interface ClassFeature {
@@ -197,6 +206,23 @@ export interface RollTableResult {
   // Either lands on an origin or sends you to roll on another table.
   origin?: OriginId;
   table?: string;
+  // What kind of that origin ("Owl faun", "Stone-troll"), a pucca's animal form, and a line about it.
+  subtype?: string;
+  form?: string;
+  summary?: string;
+  enhanced?: AbilityId[];
+  // The player picks the subtype (a troll's element on a 12).
+  choose?: boolean;
+}
+
+// Where an origin roll lands.
+export interface OriginRoll {
+  origin: OriginId;
+  subtype?: string;
+  form?: string;
+  summary?: string;
+  choose?: boolean;
+  steps: OriginRollStep[];
 }
 
 export interface RollTable {
@@ -394,19 +420,30 @@ export class Ruleset {
   }
 
   // Rolls on the origin table, following any "roll on another table" results.
-  rollOrigin(rollDie: (sides: number) => number): { origin: OriginId; steps: OriginRollStep[] } {
+  rollOrigin(rollDie: (sides: number) => number): OriginRoll {
     const steps: OriginRollStep[] = [];
     let name = this.originRoll.start;
     for (let guard = 0; guard < 10; guard++) {
       const table = this.originRoll.tables[name];
-      const roll = rollDie(dieSides(table.die));
+      const roll = rollDice(table.die, rollDie);
       steps.push({ table: table.name, die: table.die, roll });
       const hit = table.results.find((r) => roll >= r.min && roll <= r.max);
       if (!hit) throw new Error(`${table.name} table has no result for ${roll}`);
-      if (hit.origin) return { origin: hit.origin, steps };
+      if (hit.origin) {
+        const { subtype, form, summary, choose } = hit;
+        return { origin: hit.origin, ...(subtype ? { subtype } : {}), ...(form ? { form } : {}), ...(summary ? { summary } : {}), ...(choose ? { choose } : {}), steps };
+      }
       name = hit.table!;
     }
     throw new Error('Origin tables loop');
+  }
+
+  // An origin with its subtype's enhanced abilities, when the subtype brings them (trolls).
+  originFor(id: OriginId, subtype?: string): Origin {
+    const o = this.getOrigin(id);
+    if (o.enhancedBy !== 'subtype') return o;
+    const s = o.subtypes?.find((x) => x.name === subtype || x.id === subtype);
+    return { ...o, enhanced: s?.enhanced ?? [] };
   }
 
   // A one-roll follower: the ruleset's quick NPC table if it has one, otherwise an
@@ -414,7 +451,7 @@ export class Ruleset {
   rollQuickNpc(rollDie: (sides: number) => number): { classId: ClassId; origin: OriginId; primes: AbilityId[] } {
     const table = this.options.quickNpc;
     if (table) {
-      const n = rollDie(dieSides(table.die));
+      const n = rollDice(table.die, rollDie);
       const row = table.results.find((r) => n <= r.max) ?? table.results[table.results.length - 1];
       return { classId: row.class, origin: row.origin, primes: row.primes };
     }
@@ -425,8 +462,19 @@ export class Ruleset {
   }
 }
 
-function dieSides(die: string): number {
-  return Number(die.replace(/^d/, ''));
+// "d6" or "2d6", rolled one die at a time and added up.
+export function rollDice(die: string, rollDie: (sides: number) => number): number {
+  const m = /^(\d*)d(\d+)$/.exec(die.trim());
+  if (!m) throw new Error(`Can't roll "${die}"`);
+  let total = 0;
+  for (let i = 0; i < (Number(m[1]) || 1); i++) total += rollDie(Number(m[2]));
+  return total;
+}
+
+// "Owl faun", "Arktoi (Bear)", or the origin's own name.
+export function originLabel(rules: Ruleset, origin: OriginId, subtype?: string, form?: string): string {
+  const name = subtype || rules.getOrigin(origin).name;
+  return form ? `${name} (${form})` : name;
 }
 
 const E9 = e9Options as RulesetOptions;
