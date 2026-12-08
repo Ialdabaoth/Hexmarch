@@ -122,6 +122,14 @@ export interface ClassFeature {
   text?: string;
 }
 
+// What every class of a kind shares (2E: "Magic-User" features, E9 p. 11, Compendium p. 14),
+// printed before the class's own features. The book's words only, so no summary.
+export interface KindFeatures {
+  name?: string;
+  page?: number;
+  features: { name: string; level: number; text: string; summary?: string }[];
+}
+
 export interface CharacterClass {
   id: ClassId;
   name: string;
@@ -320,6 +328,8 @@ export interface RulesetOptions {
   classes: CharacterClass[];
   // Classes taken out of this ruleset and what replaces them on older sheets.
   renamedClasses?: Record<string, ClassId>;
+  // Features shared by every class of a kind, by kind ("magic-user").
+  kinds?: Partial<Record<ClassKind, KindFeatures>>;
   // The Rules page's foldouts, in order (COMPENDIUM_SECTIONS); all of them when left out.
   compendium?: CompendiumSection[];
   quickNpc?: { die: string; page?: number; note?: string; results: QuickNpcRow[] };
@@ -344,12 +354,25 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     origins: byId(base.origins, add.origins),
     classes: byId(base.classes, add.classes),
     renamedClasses: { ...base.renamedClasses, ...add.renamedClasses },
+    kinds: extendKinds(base.kinds, add.kinds),
     equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
   };
 }
 
 export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures', 'lore'] as const;
 export type CompendiumSection = (typeof COMPENDIUM_SECTIONS)[number];
+
+// A kind's shared features: the extending ruleset's replace the base's of the same name, new ones follow.
+function extendKinds(base: RulesetOptions['kinds'] = {}, add: RulesetOptions['kinds'] = {}): RulesetOptions['kinds'] {
+  const out: RulesetOptions['kinds'] = { ...base };
+  for (const [kind, k] of Object.entries(add) as [ClassKind, KindFeatures][]) {
+    const b = base[kind];
+    if (!b || !k) { out[kind] = k; continue; }
+    const named = (f: KindFeatures['features'][number]) => k.features?.find((x) => x.name === f.name) ?? f;
+    out[kind] = { ...b, ...k, features: [...b.features.map(named), ...(k.features ?? []).filter((f) => !b.features.some((x) => x.name === f.name))] };
+  }
+  return out;
+}
 
 export class Ruleset {
   constructor(readonly options: RulesetOptions) {}
@@ -360,6 +383,13 @@ export class Ruleset {
   get classes() { return this.options.classes; }
   get originRoll() { return this.options.originRoll; }
   get mechanics() { return this.options.mechanics; }
+
+  // The features a class has from its kinds (each kind once, a combined class's in part order), then its own.
+  classFeatures(cls: CharacterClass): ClassFeature[] {
+    const kinds = [...new Set((cls.parts ?? [cls]).map((p) => p.kind))];
+    const shared = kinds.flatMap((k) => (this.options.kinds?.[k]?.features ?? []).map((f) => ({ name: f.name, level: f.level, summary: f.summary ?? f.text, text: f.text })));
+    return [...shared, ...cls.features];
+  }
   // The Rules page's foldouts: the ruleset's list, unknown names left out, or all of them.
   get compendium(): CompendiumSection[] {
     const list = this.options.compendium;

@@ -199,7 +199,7 @@
     {#each ['Front', 'Back'] as label, i}
       <button class:on={page === i} onclick={() => { page = i; card?.showPage(i); }}>{label}</button>
     {/each}
-    <button class="print" onclick={() => (app.view = { name: 'render', id: active!.id, mode: 'postcard' })} title="Print the card or the full sheet, or save it as a PDF">Print</button>
+    <button class="print" onclick={() => (app.view = { name: 'render', id: active!.id, mode: 'page' })} title="Print the card or the full sheet, or save it as a PDF">Print</button>
   </div>
 {:else if app.mode === 'referee'}
   <div class="card empty">

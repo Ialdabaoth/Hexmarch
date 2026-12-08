@@ -1,0 +1,1 @@
+rules.json gains "kinds": features every class of a kind shares. "magic-user" holds the five Magic-User features in the E9 2E handbook's words (p. 11); the printed sheet lists them before the class's own. A ruleset that extends e9 rewords one by giving a feature of the same name.
