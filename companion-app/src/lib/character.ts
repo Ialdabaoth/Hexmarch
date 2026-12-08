@@ -7,7 +7,7 @@ import { rollDie, type Rng } from './dice';
 import type { DamagePart } from './checks';
 import {
   ABILITIES, TALENTS, NPC_TRAITS,
-  abilityFromRoll, primesOf, type AbilityId, type ClassId, type Origin, type OriginId, type Ruleset, type TalentId
+  abilityFromRoll, type AbilityId, type ClassId, type Origin, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
 import { damage, defense, gearLoad, usesBothHands } from './gear';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
@@ -218,13 +218,12 @@ export function equipment(c: Character) {
   };
 }
 
-// Experience needed for the next level (p. 12): equal to that level,
-// plus the penalty for a negative prime ability. A combined class uses its worst prime,
-// and gains a level in every one of its classes at once, so it pays for each of them.
+// Experience needed for the next level: more than the current level (E9 2E, Compendium 2E
+// p. 5). A combined class gains a level in every one of its classes at once, so it pays
+// two or three times as much (p. 12).
 export function xpToNext(c: Rated): number {
   const cls = c.rules.getClass(c.classId);
-  const prime = Math.min(...primesOf(cls).map((p) => c.abilities[p]));
-  return (c.level + 1 + (prime < 0 ? -prime : 0)) * (cls.parts?.length ?? 1);
+  return (c.level + 1) * (cls.parts?.length ?? 1);
 }
 
 export function rollTraits(rng: Rng = Math.random): string[] {

@@ -12,7 +12,7 @@ import {
 } from './gear';
 import { DAMAGE_TYPES, isBuiltIn, RARITIES, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
 import {
-  ABILITIES, DEFAULT_RULES, TALENTS, findRules, hasKind, normalizeRulesId, primesOf, rulesFor, scheduledTraining,
+  ABILITIES, DEFAULT_RULES, TALENTS, findRules, hasKind, normalizeRulesId, rulesFor, scheduledTraining,
   type AbilityId, type Attitude, type ClassId, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
 
@@ -359,7 +359,7 @@ export function levelUp(sheet: SheetData, choice: LevelUpChoice, rng: Rng = Math
   const feat = choice.feat?.trim();
   if (feat) entry.feat = feat;
   sheet.class.levelups.push(entry);
-  sheet.class.xp = primesOf(cls).every((p) => abilityScore(sheet, p) >= 1) ? 1 : 0;
+  sheet.class.xp = 0;
   return entry;
 }
 

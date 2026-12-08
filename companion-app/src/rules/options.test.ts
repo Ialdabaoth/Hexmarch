@@ -25,7 +25,7 @@ describe.each(RULESETS.map((r) => [`${r.id}-options.json`, r] as const))('%s', (
   it('classes are complete', () => {
     for (const c of rules.classes) {
       expect(['fighter', 'expert', 'magic-user']).toContain(c.kind);
-      expect(abilityIds).toContain(c.prime);
+      if (c.prime) expect(abilityIds).toContain(c.prime);
       for (const t of [...(c.trainable ?? []), ...(c.expertise ?? []), ...Object.values(c.trainingSchedule ?? {})]) {
         expect(talentIds, `${c.id} -> ${t}`).toContain(t);
       }

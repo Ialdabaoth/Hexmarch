@@ -8,7 +8,7 @@
     type Abilities
   } from '../lib/character';
   import {
-    ABILITIES, ABILITY_LABELS, DEFAULT_RULES, RULESETS, TALENTS, hasKind, isBuiltInRules, isPickableRules, primesOf, rulesFor, settingsRules,
+    ABILITIES, ABILITY_LABELS, DEFAULT_RULES, RULESETS, TALENTS, hasKind, isBuiltInRules, isPickableRules, rulesFor, settingsRules,
     type OriginRollStep,
     type AbilityId, type ClassId, type OriginId, type TalentId
   } from '../rules/rules';
@@ -219,7 +219,7 @@
       <h3>4. Class</h3>
       <select bind:value={classId}>
         {#each o.classes.map((id) => rules.getClass(id)) as c}
-          <option value={c.id}>{c.name} ({(c.parts ?? [c]).map((p) => p.kind).join(' + ')}, prime {primesOf(c).map((p) => ABILITIES.find((a) => a.id === p)!.short).join('/')})</option>
+          <option value={c.id}>{c.name} ({(c.parts ?? [c]).map((p) => p.kind).join(' + ')})</option>
         {/each}
       </select>
       <p class="small muted">

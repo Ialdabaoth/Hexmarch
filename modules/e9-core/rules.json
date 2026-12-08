@@ -119,7 +119,6 @@
       "name": "Fighter",
       "kind": "fighter",
       "page": 10,
-      "prime": "str",
       "hitDieBonus": 2,
       "gear": "Plate armor, shield, longsword, dungeoneer's kit",
       "improvedCritical": true,
@@ -146,7 +145,6 @@
       "name": "Expert",
       "kind": "expert",
       "page": 10,
-      "prime": "dex",
       "hitDieBonus": 0,
       "gear": "Leather, light crossbow, two daggers, lockpicking tools, dungeoneer's kit",
       "features": [
@@ -167,7 +165,6 @@
       "name": "Wizard",
       "kind": "magic-user",
       "page": 15,
-      "prime": "int",
       "hitDieBonus": 0,
       "martial": "Leather armor costs one preparation of each circle; chainmail, plate armor or a shield prevents casting prepared spells",
       "gear": "Dagger, inkbrush, spellbook, potion belt, dungeoneer's kit",
@@ -268,7 +265,6 @@
       "name": "Priest",
       "kind": "magic-user",
       "page": 15,
-      "prime": "cha",
       "hitDieBonus": 0,
       "gear": "Chainmail, holy symbol, prayer book, dungeoneer's kit",
       "trainingSchedule": {

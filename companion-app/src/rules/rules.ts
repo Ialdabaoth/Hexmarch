@@ -109,7 +109,8 @@ export interface CharacterClass {
   name: string;
   kind: ClassKind;
   page: number;
-  prime: AbilityId;
+  // First edition only: the ability that sped up experience. Second edition has no primes.
+  prime?: AbilityId;
   hitDieBonus: number;
   martial?: string;
   gear: string;
@@ -151,7 +152,7 @@ export function hasKind(cls: CharacterClass, kind: ClassKind): boolean {
 }
 
 export function primesOf(cls: CharacterClass): AbilityId[] {
-  return [...new Set((cls.parts ?? [cls]).map((p) => p.prime))];
+  return [...new Set((cls.parts ?? [cls]).flatMap((p) => (p.prime ? [p.prime] : [])))];
 }
 
 // Talents a magic-user part trains automatically at this level. Two parts training

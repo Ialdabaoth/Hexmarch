@@ -86,7 +86,7 @@ describe('rules', () => {
     expect(talentThreshold(c, 'stealth')).toBe(3);
     // Only fighters' attack throws improve with level (2E p. 9).
     expect(attackThresholds(c).ranged).toBe(12);
-    expect(sheet.class.xp).toBe(1); // Dex +2 prime restarts XP at one
+    expect(sheet.class.xp).toBe(0); // experience resets to zero on a new level (2E)
   });
 
   it('gives magic-users their scheduled training', () => {
@@ -127,7 +127,8 @@ describe('rules', () => {
     expect([6, 5, 4, 3, 2].map(maxFollowers)).toEqual([1, 2, 3, 4, 5]);
     const f = quickFollower(mm, seq([1, 1, 1, 2, 3], 20));
     expect(f.classId).toBe('fighter');
-    expect(f.abilities.str).toBe(1);
+    // No primes in 2E, so a follower starts at +0 everywhere.
+    expect(Object.values(f.abilities).every((v) => v === 0)).toBe(true);
   });
 });
 
@@ -208,11 +209,11 @@ describe('combined classes (Materia Mundi origins)', () => {
     expect(c.sheet.levels()[1].training.length).toBeGreaterThan(0);
   });
 
-  it('uses the worst prime for experience', () => {
+  it('costs three times the experience for an elf\'s three classes, whatever the abilities', () => {
     const elfA = { ...zeroAbilities(), str: 1, dex: -1, wis: 1 };
     const s = createSheet({ rules: 'mm', name: 'Ael', origin: 'elf', classId: 'fighter+expert+druid', abilities: elfA, talentBase: defaultTalents(elfA), firstTraining: 'lore' });
-    // Level 2 costs 2 + 1 for Dex -1, paid once for each of the three classes.
-    expect(xpToNext(new Character(s, freshState()))).toBe(9);
+    // 2E has no prime abilities: level 2 costs 2, paid once for each of the three classes.
+    expect(xpToNext(new Character(s, freshState()))).toBe(6);
   });
 
   it('costs twice the experience for two classes', () => {
