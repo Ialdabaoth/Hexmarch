@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 150 150" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:1.5;">
+    <g id="Divination" transform="matrix(0.095745,0,0,0.095745,-4.276596,-47.648936)">
+        <g transform="matrix(6.546489,0,0,6.829582,-7923.000719,-3220.810442)">
+            <ellipse cx="1336.747" cy="659.163" rx="107.691" ry="103.227" style="fill:none;stroke:black;stroke-width:4.55px;"/>
+        </g>
+        <g transform="matrix(2.545857,0,0,2.655948,-2575.166946,-469.704061)">
+            <ellipse cx="1336.747" cy="659.163" rx="107.691" ry="103.227" style="fill:none;stroke:black;stroke-width:11.71px;"/>
+        </g>
+        <g transform="matrix(0,-6.092593,7.595767,0,-8515.509725,19484.240083)">
+            <path d="M2987.766,1157.905C3012.602,1169.937 3032.766,1198.142 3032.766,1230.094C3032.766,1262.047 3012.602,1290.252 2987.766,1302.284C2962.93,1290.252 2942.766,1262.047 2942.766,1230.094C2942.766,1198.142 2962.93,1169.937 2987.766,1157.905Z" style="fill:none;stroke:black;stroke-width:4.42px;"/>
+        </g>
+    </g>
+</svg>

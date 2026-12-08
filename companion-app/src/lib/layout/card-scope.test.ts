@@ -26,11 +26,15 @@ describe('magic cards', () => {
   });
 
   it('pick an icon by tag, then system, then form', () => {
-    expect(iconKeys(bolts)).toEqual(['aetheric', 'conjuration', 'arcane']);
+    expect(iconKeys(bolts)).toEqual(['arcane-aetheric', 'aetheric', 'arcane-conjuration', 'conjuration', 'arcane']);
     const files = { '../modules/e9-core/layout/icons/arcane.svg': '/a.svg', '../modules/e9-core/layout/icons/conjuration.svg': '/c.svg' };
     expect(magicIcon(bolts, files)).toBe('/c.svg');
     expect(magicIcon({ ...bolts, tags: [] }, files)).toBe('/a.svg');
     expect(magicIcon({ ...bolts, system: 'divine', tags: [] }, files)).toBe('');
+    // a system's own icon for a tag comes before the shared one (Heph: divination2 is the divine one)
+    const div = { ...files, '../modules/e9-core/layout/icons/divination.svg': '/d.svg', '../modules/e9-core/layout/icons/divine-divination.svg': '/dd.svg' };
+    expect(magicIcon({ ...bolts, tags: ['Divination'] }, div)).toBe('/d.svg');
+    expect(magicIcon({ ...bolts, system: 'divine', tags: ['Common', 'Divination'] }, div)).toBe('/dd.svg');
   });
 
   it("e9-core's card layout parses and has Heph's art", () => {
