@@ -3,7 +3,7 @@
   import type { RollRequest, SheetView } from '../lib/render';
   import { app } from '../lib/app.svelte';
   import type { Difficulty } from '../rules/rules';
-  import { layoutFor } from '../lib/layout/layouts';
+  import { layoutFor, sizeStyle } from '../lib/layout/layouts';
   import { sheetScope } from '../lib/layout/sheet-scope';
   import type { Check } from '../lib/layout/parse';
   import LayoutNodes, { type LayoutFrame } from './layout/LayoutNodes.svelte';
@@ -117,7 +117,7 @@
 
 <div class="cards layout-{layout}" bind:this={scroller} {onscroll}>
   {#each [['card-front', 'Front'], ['card-back', 'Back']] as const as [surface, label] (surface)}
-    <section class="pc {lay?.scope ?? ''}" aria-label={label}>
+    <section class="pc {lay?.scope ?? ''}" aria-label={label} style={sizeStyle(lay, surface)}>
       {#if lay?.surfaces[surface]}
         <LayoutNodes nodes={lay.surfaces[surface]} {scope} {frame} />
       {:else}
@@ -152,7 +152,7 @@
   .pc {
     container-type: inline-size;
     width: 100%;
-    aspect-ratio: 5 / 3;
+    aspect-ratio: var(--sheet-ar);
     background: #fffdf8;
     color: #1d1712;
     border: 1px solid #c9b896;
@@ -167,9 +167,9 @@
   @media print {
     .cards { display: block; }
     .pc {
-      width: 5in;
+      width: var(--sheet-w);
       /* A hair under the page height so rounding never spills onto an extra page. */
-      height: calc(3in - 2px);
+      height: calc(var(--sheet-h) - 2px);
       break-inside: avoid;
       aspect-ratio: auto;
       border: 0;

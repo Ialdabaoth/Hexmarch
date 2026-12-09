@@ -3,7 +3,7 @@
   import { app } from '../lib/app.svelte';
   import { BESTIARY, isHuge } from '../bestiary/bestiary';
   import { settingsRules } from '../rules/rules';
-  import { layoutFor } from '../lib/layout/layouts';
+  import { layoutFor, pageRule, sizeLabel, sizeStyle } from '../lib/layout/layouts';
   import { creatureScope, levelLabel, textBlocks, type PrintMonster } from '../lib/layout/creature-scope';
   import type { Scope } from '../lib/layout/values';
   import LayoutNodes, { type LayoutFrame } from './layout/LayoutNodes.svelte';
@@ -99,7 +99,7 @@
 
 <svelte:head>
   {#if lay?.css}{@html `<style data-layout="${lay.module}">${lay.css}</style>`}{/if}
-  {@html `<style>@page { size: ${pages.length && !small.length ? 'letter' : '5in 3in'}; margin: ${pages.length && !small.length ? '0.6in' : '0'}; }</style>`}
+  {@html `<style>${pages.length && !small.length ? pageRule(lay, 'page-1', '0.6in') : pageRule(lay, 'card-front')}</style>`}
 </svelte:head>
 
 <div class="no-print toolbar">
@@ -109,15 +109,15 @@
     <button class="primary" onclick={savePdf} disabled={!monsters.length}>Save as PDF</button>
   </div>
   <p class="small muted">
-    {#if small.length}A 5×3 index card per creature, front and back.{/if}
-    {#if pages.length}Huge creatures print their whole entry on a letter page.{/if}
+    {#if small.length}A {sizeLabel(lay, 'card-front')} card per creature, front and back.{/if}
+    {#if pages.length}Huge creatures print their whole entry on a {sizeLabel(lay, 'page-1')} page.{/if}
     In the print dialog, choose "Save as PDF" (on iPhone, pinch out on the preview, then Share).
   </p>
 </div>
 
 <div bind:this={box}>
   {#each faces as f (f.key)}
-    <section class="pc {lay?.scope ?? ''}" data-key={f.key} aria-label="{f.m.name}, {f.surface === 'card-front' ? 'front' : 'back'}">
+    <section class="pc {lay?.scope ?? ''}" data-key={f.key} style={sizeStyle(lay, f.surface) ?? sizeStyle(lay, 'card-front')} aria-label="{f.m.name}, {f.surface === 'card-front' ? 'front' : 'back'}">
       {#if lay?.surfaces[f.surface]}<LayoutNodes nodes={lay.surfaces[f.surface]!} scope={f.scope} {frame} />
       {:else}<p class="missing">This ruleset's module has no {f.surface === 'card-front' ? 'front' : 'back'} for a creature card.</p>{/if}
     </section>
@@ -154,8 +154,8 @@
 
 <style>
   .toolbar { margin-bottom: 1rem; }
-  /* The same card as a character's (Postcard.svelte), 5 × 3 in. */
-  .pc { container-type: inline-size; width: 100%; max-width: 5in; aspect-ratio: 5 / 3; margin: 0 auto 1rem; background: #fffdf8; color: #1d1712; border: 1px solid #c9b896; border-radius: 6px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.12); overflow: hidden; position: relative; }
+  /* The same card as a character's (Postcard.svelte), at the layout's size. */
+  .pc { container-type: inline-size; width: 100%; max-width: var(--sheet-w); aspect-ratio: var(--sheet-ar); margin: 0 auto 1rem; background: #fffdf8; color: #1d1712; border: 1px solid #c9b896; border-radius: 6px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.12); overflow: hidden; position: relative; }
   .pc :global(.tap) { all: unset; box-sizing: border-box; }
   .missing { padding: 1rem; color: #7a6a55; }
   .page { max-width: 7.3in; margin: 0 auto 1rem; padding: 0.6in; background: #fff; color: #1d1712; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); font-family: Georgia, serif; }
@@ -172,7 +172,7 @@
   .chart .track { width: 35%; }
   .chart tr { break-inside: avoid; }
   @media print {
-    .pc { width: 5in; max-width: none; height: calc(3in - 2px); aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: #fff; break-after: page; }
+    .pc { width: var(--sheet-w); max-width: none; height: calc(var(--sheet-h) - 2px); aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: #fff; break-after: page; }
     .page { max-width: none; padding: 0; margin: 0; box-shadow: none; break-after: page; }
   }
 </style>
