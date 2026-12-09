@@ -24,6 +24,9 @@ export interface GithubStore {
   branch: string;
   // A folder inside the repo, '' for its root; one repo can hold several campaigns.
   dir: string;
+  // 'table': Scribe asks the referee's table server (table.ts) for a 1-hour publish key each time, instead of using
+  // a pasted token.
+  via?: 'table';
 }
 export interface GitlabStore {
   kind: 'gitlab';
@@ -51,14 +54,14 @@ export type FileName = (typeof FILES)[number];
 const slug = (s: string) => /^[A-Za-z0-9._-]+$/.test(s);
 
 // "owner/repo" or a github.com address, plus an optional folder.
-export function githubStore(repo: string, dir = '', branch = 'main'): GithubStore {
+export function githubStore(repo: string, dir = '', branch = 'main', via?: 'table'): GithubStore {
   const m = repo.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '').split('/');
   if (m.length !== 2 || !slug(m[0]) || !slug(m[1])) throw new PublishError('Give the repository as owner/name, for example heph/kells-1422.');
   const d = dir.trim().replace(/^\/+|\/+$/g, '');
   if (d && !d.split('/').every(slug)) throw new PublishError('The folder may hold only letters, numbers, dots, dashes and underscores.');
   const b = branch.trim() || 'main';
   if (!/^[A-Za-z0-9._/-]+$/.test(b)) throw new PublishError("That branch name won't work.");
-  return { kind: 'github', owner: m[0], repo: m[1], branch: b, dir: d };
+  return { kind: 'github', owner: m[0], repo: m[1], branch: b, dir: d, ...(via ? { via } : {}) };
 }
 
 // "user/name" or a project's address on GitLab, plus an optional folder; `host` for a GitLab other than gitlab.com.

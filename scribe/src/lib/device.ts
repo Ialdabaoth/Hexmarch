@@ -9,7 +9,7 @@
 
 import type { Built } from './campaign';
 import type { RootChoice } from './rules';
-import { checkUpload, envelope, pointer, publishParts, snapshot, upload, type Envelope, type UploadReport, type Pointer, type Services, type Snapshot } from '../../../engine';
+import { checkUpload, envelope, pointer, publishParts, snapshot, upload, PublishError, TABLE_SERVER, tablePublishKey, tableServer, type Envelope, type UploadReport, type Pointer, type Services, type Snapshot, type Store } from '../../../engine';
 
 export const SCRIBE_FORMAT = 'hexmarch-scribe-campaign';
 
@@ -200,6 +200,15 @@ export async function publishSecret(id: string): Promise<string> {
 }
 export const savePublishSecret = (id: string, secret: string) => idbSet(secretKey(id), secret.trim());
 
+// The key to publish with: a fresh 1-hour key from the referee's table server when the GitHub store says so, else
+// the pasted one kept on this device.
+export async function secretFor(id: string, store: Store, f: typeof fetch = fetch): Promise<string> {
+  if (store.kind !== 'github' || store.via !== 'table') return publishSecret(id);
+  const server = tableServer(await idbGet(TABLE_SERVER));
+  if (!server) throw new PublishError("This device doesn't know your table server yet. In Scribe's Hosting, open its setup page from this device.");
+  return tablePublishKey(server, store.owner, store.repo, f);
+}
+
 // The embedded Atlas (Preview in Atlas) moves parties on Scribe's own copy of the play state: it is kept as
 // play:<id>, with the knowledge and receipts Publish would send, so Publish sees it even across browser profiles.
 export async function savePlayState(id: string, state: Record<string, unknown>, now = new Date()): Promise<void> {
@@ -218,8 +227,8 @@ export async function publishAgain(id: string, now = new Date(), f: typeof fetch
   if (!rec.published || !rec.services) return { ok: false, firstPublish: true, error: 'Publish the campaign once in Scribe first.' };
   const store = rec.services.store;
   if (!store || store.kind === 'manual') return { ok: false, error: 'This campaign lives on your own host, so publish it from Scribe and upload the files by hand.' };
-  const secret = await publishSecret(id);
   try {
+    const secret = await secretFor(id, store, f);
     const out = await publishOnDevice(id, rec.services, now, (x) =>
       upload(store, secret, { 'campaign.json': x.pointer, 'snapshot.json': x.snapshot }, `Publish ${String(rec.manifest.title ?? id)}, revision ${x.snapshot.revision}`, f)
     );

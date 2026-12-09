@@ -3,11 +3,12 @@
   import { ROOTS, RULES_MANIFESTS, type RootChoice } from './lib/rules';
   import { loadSite, type SiteModule } from './lib/data';
   import { buildCampaign, describeProblem, startsOf, type Built, type Choices } from './lib/campaign';
-  import { applyUpdate, backUrl, campaignMessage, idbGet, idbSet, playFor, publishAgain, publishedMessage, type PublishResult, publishOnDevice, savePlayState, publishSecret, saveOnDevice, savePublishSecret, savedCampaign, testUpload, type SavedCampaign, type UpdateResult } from './lib/device';
+  import { applyUpdate, backUrl, campaignMessage, idbGet, idbSet, playFor, publishAgain, publishedMessage, type PublishResult, publishOnDevice, savePlayState, publishSecret, saveOnDevice, savePublishSecret, savedCampaign, secretFor, testUpload, type SavedCampaign, type UpdateResult } from './lib/device';
   import { applyAtlas, atlasEvent, type State } from './lib/parties';
   import { isWebhook, pingChoice, pingFrom, testPost, type PingKind } from './lib/discord';
   import type { UploadCheck, UploadReport } from '../../engine';
   import { BACKLOG_SCRIPT, BACKLOG_URLS, BOT_TOKENS, backlogUrls, botAppId, botTokens, inviteLink as botInviteLink, isBacklogUrl, readBacklog, testBot, webhookInfo, withBacklogUrl, withBotToken, type GatewayStatus } from '../../engine';
+  import { TABLE_DEPLOY, TABLE_SERVER, readTableHash, tableCheck, tableServer, tableSetupLink, tableUrl, type TableGithub, type TableServer } from '../../engine';
   import { appsScriptCode, appsScriptStore, githubStore, gitlabStore, handOff, messageLink, takeHandOffs, newKey, readMessageHash, servicesFor, staticServices, upload, type Services, type StoreKind } from '../../engine';
 
   const VERSION = __SCRIBE_VERSION__;
@@ -251,6 +252,41 @@
   );
   let ghDir = $state('');
   let ghBranch = $state('main');
+  // How Scribe gets its GitHub key (Heph 2026-12-09, turnkey setup): from the referee's own table server, a key that
+  // dies within the hour (recommended), or a token pasted by hand as before.
+  let ghVia = $state<'table' | 'key'>('table');
+  // The table server: address and app secret on this device only (engine/table.ts). Its setup page hands them back
+  // to Scribe as #table=...&secret=..., possibly in a new window, so every window reads them again on focus.
+  let table = $state<TableServer | null>(null);
+  let tableTyped = $state('');
+  let tableGithub = $state<TableGithub | null>(null);
+  let tableError = $state('');
+  async function loadTable() {
+    const came = readTableHash(location.hash);
+    if (came) {
+      await idbSet(TABLE_SERVER, came);
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    const t = tableServer(await idbGet(TABLE_SERVER));
+    if (t?.url !== table?.url || t?.secret !== table?.secret) table = t;
+    if (t) tableTyped = t.url;
+    tableError = '';
+    if (!t) return (tableGithub = null);
+    try {
+      tableGithub = (await tableCheck(t)).github;
+    } catch (e) {
+      tableGithub = null;
+      tableError = (e as Error).message;
+    }
+  }
+  loadTable();
+  addEventListener('focus', () => void loadTable());
+  async function forgetTable() {
+    await idbSet(TABLE_SERVER, null);
+    table = tableGithub = null;
+    tableTyped = '';
+  }
+  const tableSetup = $derived(tableUrl(tableTyped) ? tableSetupLink(tableTyped, location.href) : '');
   // GitLab (Heph 2026-11-17): the same four steps, on gitlab.com or a GitLab of the referee's own (Advanced).
   let glUser = $state('');
   let glName = $state('');
@@ -266,13 +302,13 @@
     const post = postKind === 'none' ? '' : postUrl;
     if (postKind === 'discord' && post.trim() && !isWebhook(post)) throw new Error("That isn't a whole Discord webhook address. Copy it again with Copy Webhook URL.");
     const sv = storeKind === 'manual' ? staticServices(folder, post) : servicesFor(
-          storeKind === 'github' ? githubStore(ghRepo, ghDir, ghBranch) : storeKind === 'gitlab' ? gitlabStore(glProject, glDir, glBranch, glSite) : appsScriptStore(scriptUrl),
+          storeKind === 'github' ? githubStore(ghRepo, ghDir, ghBranch, ghVia === 'table' ? 'table' : undefined) : storeKind === 'gitlab' ? gitlabStore(glProject, glDir, glBranch, glSite) : appsScriptStore(scriptUrl),
           post
         );
     if (ping === null) throw new Error("That isn't a Discord user or role ID. With Developer Mode on, right-click or long-press the person or role and Copy User ID or Copy Role ID.");
     return ping && post ? { ...sv, ping } : sv;
   }
-  const storeReady = $derived(storeKind === 'manual' ? !!folder : storeKind === 'github' ? !!ghRepo && !!secret : storeKind === 'gitlab' ? !!glProject && !!secret : !!scriptUrl && !!secret);
+  const storeReady = $derived(storeKind === 'manual' ? !!folder : storeKind === 'github' ? !!ghRepo && (ghVia === 'table' ? !!tableGithub?.ready : !!secret) : storeKind === 'gitlab' ? !!glProject && !!secret : !!scriptUrl && !!secret);
   async function copyScript() {
     try {
       await navigator.clipboard.writeText(appsScriptCode(scriptKey));
@@ -304,6 +340,7 @@
           ghName = st.repo;
           ghDir = st.dir;
           ghBranch = st.branch;
+          ghVia = st.via === 'table' ? 'table' : 'key';
         }
         if (st?.kind === 'gitlab') {
           const cut = st.project.lastIndexOf('/');
@@ -322,10 +359,12 @@
     justPublished = false;
     try {
       const sv = services();
-      if (sv.store && sv.store.kind !== 'manual') await savePublishSecret(campaignKey, secret);
+      const viaTable = sv.store?.kind === 'github' && sv.store.via === 'table';
+      if (sv.store && sv.store.kind !== 'manual' && !viaTable) await savePublishSecret(campaignKey, secret);
       publishing = true;
+      const key = sv.store ? await secretFor(campaignKey, sv.store) : '';
       const out = await publishOnDevice(campaignKey, sv, new Date(), (f) =>
-        upload(sv.store ?? { kind: 'manual', folder: sv.folder }, secret, { 'campaign.json': f.pointer, 'snapshot.json': f.snapshot }, `Publish ${String(record?.manifest.title ?? campaignKey)}, revision ${f.snapshot.revision}`)
+        upload(sv.store ?? { kind: 'manual', folder: sv.folder }, key, { 'campaign.json': f.pointer, 'snapshot.json': f.snapshot }, `Publish ${String(record?.manifest.title ?? campaignKey)}, revision ${f.snapshot.revision}`)
       );
       record = out.record;
       folder = sv.folder;
@@ -664,6 +703,36 @@
               <label class="field">Repository name <input type="text" bind:value={ghName} placeholder={suggestedName} autocapitalize="off" /></label>
             </li>
             <li>
+              <div class="field"><button type="button" class="tip" data-tip="With your table server, Scribe asks it for a key each time it publishes; GitHub ends that key within the hour, and it can only change files in this repository. The server is yours: a free Cloudflare Worker under your own account, set up once for all your campaigns. Or make a key on GitHub yourself and paste it, as before.">How Scribe saves there</button>
+                <select bind:value={ghVia} aria-label="How Scribe saves there">
+                  <option value="table">My table server (recommended)</option>
+                  <option value="key">A key I paste</option>
+                </select></div>
+            </li>
+            {#if ghVia === 'table'}
+              {#if !table}
+                <li>
+                  <a href={TABLE_DEPLOY} target="_blank" rel="noopener">Deploy your table server</a> on Cloudflare: sign in or make a free account,
+                  keep the name, and press <button type="button" class="tip" data-tip="Cloudflare copies the Hexmarch table server into a new repository on your GitHub account and runs it under your own Cloudflare account, for free. It takes a minute or two."><strong>Deploy</strong></button>.
+                </li>
+                <li>
+                  Paste the address Cloudflare shows for it, then <button type="button" class="tip" data-tip="The first browser to open the setup page claims the server, so open it now, from this device. It sends you back to Scribe when it's done.">open its setup page</button>{#if tableSetup}: <a href={tableSetup} target="_blank" rel="noopener">open it now</a>{/if}.
+                  <label class="field">Server address <input type="url" bind:value={tableTyped} placeholder="https://hexmarch-table.you.workers.dev" autocapitalize="off" autocomplete="off" /></label>
+                  {#if tableTyped.trim() && !tableSetup}<p class="bad small">That isn't a whole https address. Copy it again from Cloudflare.</p>{/if}
+                </li>
+              {:else}
+                <li>
+                  <button type="button" class="tip" data-tip="Your own table server, which this device can use. Its address and app secret stay on this device.">Table server</button>: <a href={tableSetupLink(table.url, location.href)} target="_blank" rel="noopener">{table.url.replace(/^https:\/\//, '')}</a>
+                  <button class="quiet" onclick={forgetTable}>Forget</button>
+                  {#if tableError}<p class="bad small">{tableError}</p>
+                  {:else if !tableGithub}<p class="small muted">Checking…</p>
+                  {:else if !tableGithub.slug}<p class="small">Next: <a href={tableSetupLink(table.url, location.href)} target="_blank" rel="noopener">open its setup page</a> and press <strong>Create my GitHub App</strong>.</p>
+                  {:else if !tableGithub.ready}<p class="small">Next: <a href={tableGithub.install_url} target="_blank" rel="noopener">pick the repositories</a> your GitHub App may write to, including {ghRepo || 'this one'}.</p>
+                  {:else}<p class="small">✓ Your GitHub App <a href={tableGithub.html_url} target="_blank" rel="noopener">{tableGithub.slug}</a> is ready. Check that it may write to {ghRepo || 'this repository'} (<a href={tableGithub.install_url} target="_blank" rel="noopener">pick repositories</a>), then press Publish (below).</p>{/if}
+                </li>
+              {/if}
+            {:else}
+            <li>
               Make a <button type="button" class="tip" data-tip="The key stays on this device and never goes into your campaign or its links. It can only touch this one repository.">key</button>
               so Scribe can save there: <a href={tokenLink} target="_blank" rel="noopener">open the key page</a>. Check that your
               repository is picked and <strong>Contents</strong> says <strong>Read and write</strong>, then press <strong>Generate token</strong> and copy it.
@@ -671,6 +740,7 @@
             <li>Paste the key here, then press Publish (below).
               <label class="field">Key <input type="password" bind:value={secret} autocomplete="off" /></label>
             </li>
+            {/if}
           </ol>
           <details class="small">
             <summary>Advanced</summary>
