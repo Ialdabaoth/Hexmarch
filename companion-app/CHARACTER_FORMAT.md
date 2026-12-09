@@ -151,7 +151,9 @@ Field names below are the ones inside each part (`inventory.armor` is `gear.armo
   give it (rules.json class `"resources"`), keyed by their ids: a wizard's `spellbook`
   and `prepared`, a priest's `prayerbook`, a druid's `glamours`, a dweomersmith's
   `craftbook`. A list or a slots pool is a list of entries; a slots pool's entries
-  also say whether they are `spent`. A counter pool keeps its uses, `{ "used": 2 }`;
+  also say whether they are `spent`; a pool that prepares by tag keeps
+  `{ "tag": "Stone", "circle": 2, "spent": false }` instead of an entry. A list the
+  rules mark `"all"` (every miracle, every glamour) keeps nothing. A counter pool keeps its uses, `{ "used": 2 }`;
   a free pool keeps nothing. Exported files carry `resources` in the `gear` part.
   Magic from the equipment file has a `ref` and its name in `magic`; its circle comes
   from the file. Anything else is written in with its `circle`: the spell circle, or
