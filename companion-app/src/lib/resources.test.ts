@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { armorEffect, byCircle, checkPreparations, knownLimit, emptySlots } from './magic';
+import { byCircle, checkPreparations, emptySlots, listLimit, poolEffect } from './resources';
+import type { ClassResources } from '../rules/rules';
 
 const STD = [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]];
 const c = (...circles: number[]) => circles.map((circle) => ({ circle }));
@@ -26,32 +27,44 @@ describe('checkPreparations', () => {
   });
 });
 
-describe('wizard armor', () => {
-  const MM = { light: [1, 1, 1, 1, 1], blockedBy: ['medium', 'heavy'] };
-  const E9 = { light: [1, 1], blockedBy: ['medium', 'heavy', 'shield'] };
+describe('pool effects (wizard armor)', () => {
+  const effects = (light: number[], blocked: string[]): ClassResources => ({
+    effects: [{ pool: 'prepared', less: light, when: { armor: ['light'] } }, { block: 'prepared', when: { armor: blocked } }]
+  });
+  const MM = effects([1, 1, 1, 1, 1], ['medium', 'heavy']);
+  const E9 = effects([1, 1], ['medium', 'heavy', 'shield']);
+  const wearing = (type?: string, shield = false) => ({ armor: type ? { type, name: `${type} coat` } : undefined, held: shield ? [{ shield: true, name: 'Buckler' }] : [] });
   it('light armor costs one of each circle (MM)', () => {
-    const { penalty, blockedBy } = armorEffect(MM, 'light', false);
+    const { penalty, blockedBy } = poolEffect(MM, 'prepared', wearing('light'));
     expect(blockedBy).toBeUndefined();
     expect(checkPreparations(STD, 5, [], penalty).allowed).toEqual([1, 1, 0]);
   });
   it('light armor costs a first and second (E9)', () => {
-    expect(checkPreparations(STD, 5, [], armorEffect(E9, 'light', false).penalty).allowed).toEqual([1, 1, 1]);
+    expect(checkPreparations(STD, 5, [], poolEffect(E9, 'prepared', wearing('light')).penalty).allowed).toEqual([1, 1, 1]);
   });
-  it('heavier armor or an E9 shield blocks casting', () => {
-    expect(armorEffect(MM, 'heavy', false).blockedBy).toBe('heavy armor');
-    expect(armorEffect(MM, undefined, true).blockedBy).toBeUndefined();
-    expect(armorEffect(E9, undefined, true).blockedBy).toBe('a shield');
-    expect(armorEffect(undefined, 'heavy', true)).toEqual({ penalty: [] });
+  it('heavier armor or an E9 shield blocks casting, named by the item', () => {
+    expect(poolEffect(MM, 'prepared', wearing('heavy')).blockedBy).toBe('heavy coat');
+    expect(poolEffect(MM, 'prepared', wearing(undefined, true)).blockedBy).toBeUndefined();
+    expect(poolEffect(E9, 'prepared', wearing(undefined, true)).blockedBy).toBe('Buckler');
+    expect(poolEffect(undefined, 'prepared', wearing('heavy', true))).toEqual({ penalty: [], blockedBy: undefined, lessened: false });
+    expect(poolEffect(E9, 'other', wearing('heavy')).blockedBy).toBeUndefined();
   });
 });
 
-describe('knownLimit', () => {
+describe('same-rank slots', () => {
+  it('holds "same" keeps each entry to its own rank', () => {
+    expect(checkPreparations(STD, 7, c(1), [], 'same').over).toEqual([0]);
+    expect(checkPreparations(STD, 3, c(1, 2), [], 'same').over).toEqual([]);
+  });
+});
+
+describe('listLimit', () => {
   const KNOWN = [4, 6, 8, 10, 12, 15, 20, 30, null];
-  it('follows the druid table', () => {
-    expect(knownLimit(KNOWN, 1)).toBe(4);
-    expect(knownLimit(KNOWN, 8)).toBe(30);
-    expect(knownLimit(KNOWN, 9)).toBeNull();
-    expect(knownLimit(undefined, 3)).toBeUndefined();
+  it('follows a list size table', () => {
+    expect(listLimit({ id: 'g', label: 'G', size: KNOWN }, 1)).toBe(4);
+    expect(listLimit({ id: 'g', label: 'G', size: KNOWN }, 8)).toBe(30);
+    expect(listLimit({ id: 'g', label: 'G', size: KNOWN }, 9)).toBeNull();
+    expect(listLimit({ id: 'g', label: 'G' }, 3)).toBeUndefined();
   });
 });
 

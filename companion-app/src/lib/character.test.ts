@@ -4,6 +4,7 @@ import {
   talentSpreadValid, talentThreshold, xpToNext, zeroAbilities
 } from './character';
 import { createSheet, levelUp, readSheet, writeSheet } from './sheet';
+import { preparedOf } from './resources';
 import { rollName, thresholdCheck } from './checks';
 import { abilityFromRoll, maxFollowers, originLabel, rulesFor } from '../rules/rules';
 
@@ -218,7 +219,7 @@ describe('combined classes (Materia Mundi origins)', () => {
     const s = dwarf();
     const cls = mm2.getClass('fighter+dweomersmith');
     expect(cls.hitDieBonus).toBe(2);
-    expect(cls.magic).toBeDefined();
+    expect(preparedOf(cls)?.pool.id).toBe('prepared');
     levelUp(s, { hpRoll: 4, feat: 'Cleave' });
     const c = new Character(s, freshState());
     // Fighter part: attack throws improve with level.

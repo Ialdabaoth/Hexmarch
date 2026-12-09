@@ -93,7 +93,7 @@ interface EffectCommon {
   // A condition the app shows but doesn't check: "vs. unholy", "to hide".
   vs?: string;
   // Conditions the app checks: the armor worn, or the kind of attack.
-  when?: { armor?: ('none' | 'light' | 'medium' | 'heavy')[]; attack?: 'melee' | 'ranged' };
+  when?: { armor?: string[]; attack?: 'melee' | 'ranged' };
   // For potions and other passing effects: how long it lasts.
   lasts?: string;
   times?: number;
@@ -138,15 +138,18 @@ export function fixedRarity(e: MagicEntry): boolean {
   return entryRarities(e).length === 1;
 }
 
+// Entries of a system the rules list by rarity (Materia Mundi dweomers) take their circle from the rarity.
+const byRarity = (e: MagicEntry, sys?: MagicSystemDef) => sys?.by === 'rarity' && sys.id === e.system;
+
 // Its preparation circle, when it has exactly one. sys = the entry's magic system from the rules.
 export function magicLevel(e: MagicEntry, sys?: MagicSystemDef): number | undefined {
-  if (e.system !== 'dweomer') return e.circle;
+  if (!byRarity(e, sys)) return e.circle;
   return e.rarity ? rarityCircle(e, e.rarity, sys) : undefined;
 }
 
 // Every circle the entry can be prepared at: none for a rarity the rules give no circle for its form.
 export function magicLevels(e: MagicEntry, sys?: MagicSystemDef): number[] {
-  if (e.system !== 'dweomer') return e.circle ? [e.circle] : [];
+  if (!byRarity(e, sys)) return e.circle ? [e.circle] : [];
   return entryRarities(e).flatMap((r) => rarityCircle(e, r, sys) ?? []);
 }
 
@@ -246,11 +249,12 @@ export class Catalog {
     return this.items.find((i) => i.kind === 'armor' && !i.barding && i.armorType === type);
   }
 
-  magicOf(system: MagicSystem | undefined): WithRef<MagicEntry>[] {
-    return system ? this.magic.filter((m) => m.system === system) : [];
+  magicOf(system: MagicSystem | MagicSystem[] | undefined): WithRef<MagicEntry>[] {
+    const ids = system === undefined ? [] : Array.isArray(system) ? system : [system];
+    return this.magic.filter((m) => ids.includes(m.system));
   }
 
-  findMagic(name: string, system: MagicSystem | undefined): WithRef<MagicEntry> | undefined {
+  findMagic(name: string, system: MagicSystem | MagicSystem[] | undefined): WithRef<MagicEntry> | undefined {
     const n = name.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'");
     return this.magicOf(system).find((m) => m.name.toLowerCase() === n || m.id === n);
   }
@@ -340,7 +344,6 @@ export function resolve(ref: string): EquipmentItem | MagicEntry | undefined {
 export class EquipmentError extends Error {}
 
 const ITEM_KINDS = ['armor', 'weapon', 'gear', 'mount', 'service'];
-const SYSTEMS = ['arcane', 'divine', 'primal', 'dweomer'];
 const EFFECT_KINDS = ['bonus', 'set', 'damage', 'convert', 'resist', 'easier', 'harder', 'text'];
 
 // Checks a file from a campaign URL, an import, or the custom editor, and says what's
@@ -350,7 +353,7 @@ export function checkEquipment(d: unknown): asserts d is EquipmentFileData {
   const fail = (why: string) => {
     throw new EquipmentError(`${f?.name ? `${f.name}: ` : ''}${why}`);
   };
-  if (!f || typeof f !== 'object' || f.format !== 'hexmarch-equipment') fail('not a Materia Mundi equipment file');
+  if (!f || typeof f !== 'object' || f.format !== 'hexmarch-equipment') fail('not a Hexmarch equipment file');
   if (typeof f!.id !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f!.id)) fail('needs an "id" in lower-case letters, digits and dashes');
   if (!Array.isArray(f!.items) || !Array.isArray(f!.magic)) fail('needs "items" and "magic" lists');
   const ids = new Set<string>();
@@ -362,7 +365,8 @@ export function checkEquipment(d: unknown): asserts d is EquipmentFileData {
   }
   for (const i of f!.items!) if (!ITEM_KINDS.includes(i.kind)) fail(`"${i.id}" has an unknown kind "${i.kind}"`);
   for (const m of f!.magic!) {
-    if (!SYSTEMS.includes(m.system)) fail(`"${m.id}" has an unknown system "${m.system}"`);
+    // Which systems exist is the rules' business; a file only has to name one.
+    if (typeof m.system !== 'string' || !m.system.trim()) fail(`"${m.id}" needs a magic system`);
     if (m.effects !== undefined && (!Array.isArray(m.effects) || m.effects.some((e) => !e || typeof e !== 'object' || !EFFECT_KINDS.some((k) => k in e))))
       fail(`"${m.id}" has an effect the app can't read; each needs one of ${EFFECT_KINDS.join(', ')}`);
   }

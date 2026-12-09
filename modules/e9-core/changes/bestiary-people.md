@@ -1,0 +1,1 @@
+- rules "bestiary" gains "people": {"kinds": ["mortal"]}, the kinds run as NPCs.

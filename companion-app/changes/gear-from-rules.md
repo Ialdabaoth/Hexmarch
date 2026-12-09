@@ -1,0 +1,1 @@
+- Weapons and load follow the rules: weapon sizes, how many hands each takes, what may go in the off hand and the damage each size deals come from rules "hands", and the load states (encumbered, burdened) and dash speed come from rules "load" and the "dash" formula. The validator checks those formulas too.

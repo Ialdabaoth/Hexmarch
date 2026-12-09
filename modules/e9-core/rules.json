@@ -50,6 +50,14 @@
     {"step": "training", "do": "train", "label": "Level 1 skill training", "when": "has(me.kinds, 'expert')"},
     {"step": "name", "do": "name", "label": "Name"}
   ],
+  "levelup": [
+    {"step": "_about", "do": "say", "label": "Gaining a level (E9 2E p. 12), step by step; me is the character at the new level. hp = roll the hit die; train = pick a skill (class trainable, or any); schedule = the class's trainingSchedule; feat = name a feat (unique: not one already taken); say = show the label.", "when": "false"},
+    {"step": "throws", "do": "say", "label": "Every throw drops by 1.", "when": "mechanics.attackProgression == 'all' or has(me.kinds, 'fighter')"},
+    {"step": "saves", "do": "say", "label": "Saving throws drop by 1.", "when": "not (mechanics.attackProgression == 'all' or has(me.kinds, 'fighter'))"},
+    {"step": "hp", "do": "hp", "label": "Roll a hit die for more HP"},
+    {"step": "train", "do": "train", "label": "Skill to train", "when": "has(me.kinds, 'expert')"},
+    {"step": "schedule", "do": "schedule", "label": "Trains"}
+  ],
   "modifiers": {"hold": "slide", "spectrum": [{"id": "hard", "label": "Hard"}, {"id": "normal", "label": "Normal"}, {"id": "easy", "label": "Easy"}]},
   "formulas": {
     "throw": "clamp(15 - x, mechanics.throwMin, 20)",
@@ -60,6 +68,7 @@
     "startinghp": "max(1, 6 + me.con + me.hitdiebonus)",
     "damagebonus": "me.str",
     "capacity": "6 + me.str",
+    "dash": "if(x > floor(capacity() / 2), mechanics.dash.encumbered, mechanics.dash.paces)",
     "followers": "max(0, 7 - me.bearing)"
   },
   "scores": [
@@ -72,7 +81,7 @@
     {"max": 18, "score": 3, "label": "Prodigy"}
   ],
   "attitudes": {"roll": "2d6", "table": [{"max": 3, "name": "Hostile"}, {"max": 5, "name": "Unfriendly"}, {"max": 8, "name": "Indifferent"}, {"max": 10, "name": "Friendly"}, {"max": 12, "name": "Helpful"}], "direct": {"Helpful": "easy", "Friendly": "normal"}, "disgruntled": ["Hostile", "Unfriendly"]},
-  "retinue": {"direct": "bearing", "morale": "fear", "beasts": "survival"},
+  "retinue": {"direct": "bearing", "morale": "fear", "beasts": "survival", "start": {"follower": {"hp": 6, "attitude": "Friendly", "wage": "1 silver dinar/day + half share"}, "beast": {"hp": 4, "attitude": "Friendly"}}},
   "npcTraits": [
     ["Forgiving", "Kind", "Honorable", "Cowardly", "Cruel", "Vindictive"],
     ["Naive", "Optimistic", "Hopeful", "Doubtful", "Pessimistic", "Cynical"],
@@ -88,18 +97,45 @@
     "elements": ["cold", "acid", "lightning", "thunder", "radiant", "fire", "poison", "psychic"]
   },
   "bestiary": {
-    "_about": "How the apps treat bestiary creatures (Heph 2026-12-08: nothing hard-coded). huge = what prints as a whole page instead of a card: creatures of these kinds or whose size starts with one of these words. companions = kinds a character can keep as a beast companion (with a fixed level). ranged = words in a creature's attack line that make an attack ranged (each matches at the start of a word).",
+    "_about": "How the apps treat bestiary creatures (Heph 2026-12-08: nothing hard-coded). huge = what prints as a whole page instead of a card: creatures of these kinds or whose size starts with one of these words. companions = kinds a character can keep as a beast companion (with a fixed level). people = kinds that are people, run as NPCs; the first is the kind the app gives the NPCs it makes. ranged = words in a creature's attack line that make an attack ranged (each matches at the start of a word).",
     "huge": {"kinds": [], "sizes": ["Huge"]},
-    "companions": {"kinds": ["animal"]},
+    "companions": {"kinds": ["animal"]}, "people": {"kinds": ["mortal"]},
     "ranged": ["range", "thrown", "spit", "breath", "shot", "bow", "sling"]
   },
   "magic": {
-    "_about": "How the apps show magic (Heph 2026-12-08: nothing hard-coded, the rules say what to render). systems: one per kind of magic, by the id equipment magic[].system uses; heading = its Panoply list, noun = what one entry is called, tags = what its tags are called, by = circle or rarity, card = a printed card's type line from {name}, {noun}, {tags} and {form}. circles = the circle names, in order.",
-    "circles": ["First", "Second", "Third", "Fourth", "Fifth"],
+    "_about": "How the apps show magic (Heph 2026-12-08: nothing hard-coded, the rules say what to render). systems: one per kind of magic, by the id equipment magic[].system uses; heading = its Panoply list, noun = what one entry is called, tags = what its tags are called, by = circle or rarity, card = a printed card's type line from {name}, {noun}, {tags} and {form}.",
     "systems": [
       {"id": "arcane", "name": "Arcane", "noun": "Spell", "heading": "Arcane Spells", "tags": "Schools", "by": "circle", "card": "{name} {noun} ({tags})"},
       {"id": "divine", "name": "Divine", "noun": "Miracle", "heading": "Divine Miracles", "tags": "Domains", "by": "circle", "card": "{name} {noun} ({tags})"}
     ]
+  },
+  "hands": {
+    "_about": "How weapons are held and what they deal (E9 2E p. 35). sizes = weapon sizes, smallest first; grips = the hands each size can be held in (a shield always takes one); offhand = what else may go in the off hand; damage = rows tried in order, the first matching the weapon's sizes, grip and ranged wins: dice, add = a formula added (the weapon's own bonus always is), offhand = a weapon in the off hand adds offhandDice; unarmed = with nothing in the main hand.",
+    "sizes": ["light", "medium", "heavy"],
+    "grips": {"light": ["one"], "medium": ["one", "two"], "heavy": ["two"]},
+    "offhand": {"sizes": ["light"], "ranged": false},
+    "damage": [
+      {"ranged": true, "sizes": ["heavy"], "dice": "2d6"},
+      {"ranged": true, "dice": "d6"},
+      {"sizes": ["light"], "dice": "d6", "offhand": true},
+      {"sizes": ["heavy"], "dice": "2d6", "add": "damagebonus()"},
+      {"sizes": ["medium"], "grip": "two", "dice": "2d6"},
+      {"sizes": ["medium"], "dice": "d6", "add": "damagebonus()", "offhand": true}
+    ],
+    "unarmed": {"dice": "d6", "offhand": true},
+    "offhandDice": "d6"
+  },
+  "load": [
+    {"_about": "Load states (E9 2E p. 32), each starting past its formula: past half your capacity (round down) you are encumbered (dash 10, no evade); past your capacity you are burdened (3 paces a round, slow actions, no dash or evade).", "label": "encumbered", "over": "floor(capacity() / 2)"},
+    {"label": "burdened", "over": "capacity()"}
+  ],
+  "ranks": {
+    "_about": "Named ordered scales (CHARACTER_MODEL 4.1): field = the catalog entry field it is read from, label = what one step is called, values = the scale lowest first, names = what the player reads, short = a badge or a printed line. Order is all the app knows: lower means earlier.",
+    "circle": {"field": "circle", "label": "Circle", "values": [1, 2, 3, 4, 5], "names": ["First Circle", "Second Circle", "Third Circle", "Fourth Circle", "Fifth Circle"], "short": ["1st", "2nd", "3rd", "4th", "5th"]}
+  },
+  "events": {
+    "_about": "Refresh events: what each one's button says. A pool's refresh names one (CHARACTER_MODEL 4.3).",
+    "rest": "Renew at sunrise/sunset"
   },
   "kinds": {
     "magic-user": {
@@ -117,6 +153,7 @@
   "mechanics": {
     "attackProgression": "fighters",
     "throwMin": 5,
+    "maxLevel": 10,
     "npcTalentThresholds": [
       { "from": 0, "threshold": 5 },
       { "from": 3, "threshold": 4 },
@@ -126,8 +163,7 @@
     "dash": { "paces": 20, "encumbered": 10, "page": 26 },
     "move": { "paces": 5, "slowed": 3, "page": 26 },
     "hitDie": "d6",
-    "abilityMax": 6,
-    "encumbrance": { "encumberedAt": "half", "roundDown": true, "page": 32, "note": "Past half your capacity (round down) you are encumbered: dash 10, no evade. Past your capacity you are burdened: 3 paces a round, slow actions, no dash or evade." }
+    "abilityMax": 6
   },
   "time": { "round": 0.1, "turn": 10, "hour": 60, "watch": 240 },
   "movement": {
@@ -292,67 +328,13 @@
         "6": "lore",
         "8": "craft"
       },
-      "magic": {
-        "system": "arcane",
-        "book": "Spellbook",
-        "prepared": "Prepared spell",
-        "circleWord": "Circle",
-        "slots": [
-          [
-            1
-          ],
-          [
-            2
-          ],
-          [
-            2,
-            1
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            2,
-            2,
-            1
-          ],
-          [
-            2,
-            2,
-            2
-          ],
-          [
-            0,
-            3,
-            2,
-            1
-          ],
-          [
-            0,
-            2,
-            2,
-            2
-          ],
-          [
-            0,
-            0,
-            3,
-            2,
-            1
-          ]
-        ],
-        "armor": {
-          "light": [
-            1,
-            1
-          ],
-          "blockedBy": [
-            "medium",
-            "heavy",
-            "shield"
-          ]
-        }
+      "resources": {
+        "lists": [{"id": "spellbook", "label": "Spellbook", "holds": {"system": "arcane"}, "rank": "circle"}],
+        "pools": [{"id": "prepared", "label": "Prepared spell", "kind": "slots", "rank": "circle", "from": "spellbook", "table": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]], "holds": "lower", "refresh": "rest"}],
+        "effects": [
+          {"pool": "prepared", "less": [1, 1], "when": {"armor": ["light"]}},
+          {"block": "prepared", "when": {"armor": ["medium", "heavy", "shield"]}}
+        ]
       },
       "features": [
         {
@@ -395,56 +377,9 @@
         "6": "intuition",
         "8": "bearing"
       },
-      "magic": {
-        "system": "divine",
-        "book": "Prayer book",
-        "prepared": "Prayer strip",
-        "circleWord": "Circle",
-        "slots": [
-          [
-            1
-          ],
-          [
-            2
-          ],
-          [
-            2,
-            1
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            2,
-            2,
-            1
-          ],
-          [
-            2,
-            2,
-            2
-          ],
-          [
-            0,
-            3,
-            2,
-            1
-          ],
-          [
-            0,
-            2,
-            2,
-            2
-          ],
-          [
-            0,
-            0,
-            3,
-            2,
-            1
-          ]
-        ]
+      "resources": {
+        "lists": [{"id": "prayerbook", "label": "Prayer book", "holds": {"system": "divine"}, "rank": "circle"}],
+        "pools": [{"id": "prepared", "label": "Prayer strip", "kind": "slots", "rank": "circle", "from": "prayerbook", "table": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]], "holds": "lower", "refresh": "rest"}]
       },
       "features": [
         {

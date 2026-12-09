@@ -5,15 +5,16 @@
 // (sheet.hp() is max HP, sheet.con() is permanent Con). The live Character in
 // character.ts adds current HP and temporary boosts or debuffs on top.
 
-import { rollDie, type Rng } from './dice';
+import { roll, rollDie, type Rng } from './dice';
+import { preparedOf } from './resources';
 import {
-  type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
+  type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, eitherGrip, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
   weaponStats, WORN_SLOTS, type ArmorItem, type CarriedItem, type Hands, type WeaponItem, type WornSlot
 } from './gear';
 import { DAMAGE_TYPES, isBuiltIn, RARITIES, entryRarities, fixedRarity, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
 import {
-  ABILITIES, DEFAULT_RULES, TALENTS, findRules, hasKind, normalizeRulesId, rulesFor, scheduledTraining,
-  type AbilityId, type Attitude, type ClassId, type OriginId, type Ruleset, type TalentId
+  ABILITIES, DEFAULT_RULES, TALENTS, findRules, normalizeRulesId, rulesFor, scheduledTraining,
+  type AbilityId, type Attitude, type LevelStep, type ClassId, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
 
 export const FORMAT = 'hexmarch-character';
@@ -295,6 +296,8 @@ export interface DraftCharacter {
   // Starting talent thresholds after ability adjustments (6, 5 or 4).
   talentBase: Record<TalentId, number>;
   firstTraining?: TalentId;
+  // From a creation "feat" step.
+  firstFeat?: string;
 }
 
 export function createSheet(d: DraftCharacter): SheetData {
@@ -313,7 +316,9 @@ export function createSheet(d: DraftCharacter): SheetData {
       : d.abilities[a] ?? 0;
   // Experts train a talent at level one too (p. 11).
   const first: LevelupEntry = { level: 1, hp: rules.startingHp(rules.me(d.classId, d.abilities, 1)) };
-  if (hasKind(cls, 'expert') && d.firstTraining) first[d.firstTraining] = 1;
+  // A creation train step (E9 experts, p. 11) trains a skill at level one too; the builder asks only when it applies.
+  if (d.firstTraining) first[d.firstTraining] = 1;
+  if (d.firstFeat?.trim()) first.feat = d.firstFeat.trim();
   const kit = parseKit(rules, cls.gear);
   return {
     format: FORMAT,
@@ -330,7 +335,7 @@ export function createSheet(d: DraftCharacter): SheetData {
     abilities: Object.fromEntries(rules.abilities.map((a) => [a.id, entry(a.id)])),
     inventory: {
       ...kit,
-      ...defaultLoadout(kit.armor, kit.weapons),
+      ...defaultLoadout(rules, kit.armor, kit.weapons),
       book: [],
       prepared: []
     },
@@ -340,8 +345,9 @@ export function createSheet(d: DraftCharacter): SheetData {
   };
 }
 
-export function rollHitDie(hitDieBonus: number, con: number, rng: Rng = Math.random): number {
-  return Math.max(1, rollDie(6, rng) + con + hitDieBonus);
+// One hit die for a level: the rules' die (mechanics.hitDie) plus their "hitbonus" formula, at least 1.
+export function rollHitDie(rules: Ruleset, me: Record<string, unknown>, rng: Rng = Math.random): number {
+  return Math.max(1, roll(rules.mechanics.hitDie ?? 'd6', rng).total + rules.named('hitbonus', me));
 }
 
 export interface LevelUpChoice {
@@ -350,20 +356,28 @@ export interface LevelUpChoice {
   hpRoll?: number;
 }
 
-// Gaining a level (p. 12) adds an entry to the chronicle: the hit die rolled and
-// any talent training. Prime +1 or better restarts XP at one.
+// The rules' level-up steps that apply to this character at the level it is gaining.
+export function levelSteps(sheet: SheetData): { steps: LevelStep[]; me: Record<string, unknown>; level: number } {
+  const rules = rulesFor(sheet.rules);
+  const level = sheet.class.levelups.length + 1;
+  const me = rules.me(sheet.class.name, Object.fromEntries(rules.abilities.map((a) => [a.id, abilityScore(sheet, a.id)])), level);
+  return { steps: rules.levelup.filter((s) => rules.stepApplies(s, me)), me, level };
+}
+
+// Gaining a level (rules.json "levelup") adds an entry to the chronicle: the hit die rolled, any skill training
+// (picked by a "train" step, fixed by a "schedule" step) and a feat or note. XP restarts at 0.
 export function levelUp(sheet: SheetData, choice: LevelUpChoice, rng: Rng = Math.random): LevelupEntry {
   const rules = rulesFor(sheet.rules);
   const cls = rules.getClass(sheet.class.name);
-  const next = sheet.class.levelups.length + 1;
-  const con = abilityScore(sheet, 'con');
-  const entry: LevelupEntry = { level: next, hp: choice.hpRoll ?? rollHitDie(cls.hitDieBonus, con, rng) };
-  // A combined class can do both: its expert part picks, its magic-user part trains on schedule.
-  if (hasKind(cls, 'expert') && choice.training && rules.trainableAt(cls, next).includes(choice.training)) {
+  const { steps, me, level: next } = levelSteps(sheet);
+  const has = (d: LevelStep['do']) => steps.some((s) => s.do === d);
+  const entry: LevelupEntry = { level: next, hp: choice.hpRoll ?? (has('hp') ? rollHitDie(rules, me, rng) : 0) };
+  // A combined class can do both: one part picks, another trains on schedule.
+  if (has('train') && choice.training && rules.trainableAt(cls, next).includes(choice.training)) {
     entry[choice.training] = 1;
   }
-  // Each class part that trains a talent this level counts, even the same talent twice.
-  for (const t of scheduledTraining(cls, next)) entry[t] = (entry[t] ?? 0) + 1;
+  // Each class part that trains a skill this level counts, even the same skill twice.
+  if (has('schedule')) for (const t of scheduledTraining(cls, next)) entry[t] = (entry[t] ?? 0) + 1;
   const feat = choice.feat?.trim();
   if (feat) entry.feat = feat;
   sheet.class.levelups.push(entry);
@@ -403,7 +417,6 @@ function portrait(v: unknown): string {
   return /^cache:[\w-]+$/.test(p) || /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(p) || /^https:\/\/\S+$/.test(p) ? p : '';
 }
 
-const SIZES = ['light', 'medium', 'heavy'] as const;
 const count = (v: unknown, fallback = 0) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : fallback);
 const text = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback);
 
@@ -414,7 +427,8 @@ function readArmor(rules: Ruleset, a: any): ArmorItem {
   const entry = resolveItem(text(a?.ref));
   if (entry?.kind === 'armor') return { id, ref: a.ref, name: text(a?.name) || entry.name, ...armorStats(entry), bonus, ...(enchantment ? { enchantment } : {}) };
   // No reference, or one this device can't find: the sheet's own numbers.
-  const type = SIZES.includes(a?.type) ? a.type : 'light';
+  const types = rules.gear.armor.map((k) => k.type);
+  const type = types.includes(a?.type) ? a.type : types[0];
   const { ref, ...base } = newArmor(rules, type, text(a?.name) || undefined);
   const encumbrance = count(a?.encumbrance, base.encumbrance);
   const keep = text(a?.ref) || (encumbrance === base.encumbrance ? ref : '');
@@ -433,7 +447,7 @@ function readWeapon(rules: Ruleset, w: any): WeaponItem {
     ...(text(w?.ref) ? { ref: text(w.ref) } : base.ref ? { ref: base.ref } : {}),
     name: base.name,
     type: base.type,
-    size: SIZES.includes(w?.size) ? w.size : base.size,
+    size: (rules.hands.sizes ?? []).includes(w?.size) ? w.size : base.size,
     encumbrance: count(w?.encumbrance, base.encumbrance),
     reach: count(w?.reach, base.reach),
     range: count(w?.range, base.range),
@@ -491,7 +505,7 @@ function readEnchantment(rules: Ruleset, v: unknown): Enchantment | undefined {
   let entry: MagicEntry | undefined = ref ? resolveMagic(ref) : undefined;
   const written = text(o.name).trim();
   if (!ref && written) {
-    const match = rules.equipment.findMagic(written, 'dweomer');
+    const match = rules.equipment.findMagic(written, rules.enchantSystems);
     if (match) [entry, ref] = [match, match.ref];
   }
   // A built-in dweomer this ruleset replaces with its own (a later file's entry of the same name) moves to it.
@@ -530,7 +544,7 @@ function readGear(rules: Ruleset, inv: any): Pick<SheetData['inventory'], 'armor
   const legacy = inv.armor && !Array.isArray(inv.armor);
   const armor: ArmorItem[] = legacy
     ? Number(inv.armor.rating) > 0 || text(inv.armor.worn)
-      ? [{ ...newArmor(rules, SIZES[Math.min(2, Math.max(1, Number(inv.armor.rating) || 1)) - 1], text(inv.armor.worn) || undefined) }]
+      ? [{ ...newArmor(rules, rules.gear.armor[Math.min(2, Math.max(1, Number(inv.armor.rating) || 1)) - 1]?.type ?? '', text(inv.armor.worn) || undefined) }]
       : []
     : (Array.isArray(inv.armor) ? inv.armor : []).map((a: any) => readArmor(rules, a));
   const weapons: WeaponItem[] = (Array.isArray(inv.weapons) ? inv.weapons : []).map((w: any) => {
@@ -542,14 +556,15 @@ function readGear(rules: Ruleset, inv: any): Pick<SheetData['inventory'], 'armor
     return item;
   });
   if (legacy || !Array.isArray(inv.wielded)) {
-    const loadout = defaultLoadout(armor, weapons);
+    const loadout = defaultLoadout(rules, armor, weapons);
     return { armor, weapons, worn: armor[0]?.id ?? '', wielded: loadout.wielded };
   }
   const has = (list: { id: string }[], id: unknown) => (typeof id === 'string' && list.some((g) => g.id === id) ? id : '');
   const main = has(weapons, inv.wielded[0]);
   let off = has(weapons, inv.wielded[1]);
-  // The same id in both hands means a medium weapon held two-handed; nothing else can be.
-  if (off && off === main && weapons.find((w) => w.id === main)?.size !== 'medium') off = '';
+  // The same id in both hands means a weapon held two-handed by choice; only one that can go either way can be.
+  const mainWeapon = weapons.find((w) => w.id === main);
+  if (off && off === main && !(mainWeapon && !mainWeapon.shield && eitherGrip(rules, mainWeapon))) off = '';
   return { armor, weapons, worn: has(armor, inv.worn), wielded: [main, off] };
 }
 
@@ -558,7 +573,10 @@ function circle(v: unknown): number {
   return Number.isInteger(n) && n >= 1 && n <= 9 ? n : 1;
 }
 
-function blankFollowerFields(kind: Follower['kind']): Follower {
+// What a follower or beast starts with where its saved entry gives nothing (rules "retinue".start).
+function blankFollowerFields(rules: Ruleset, kind: Follower['kind']): Follower {
+  const start = rules.retinue.start?.[kind] ?? {};
+  const hp = start.hp ?? 1;
   return {
     id: newId(),
     name: kind === 'beast' ? 'Beast companion' : 'Follower',
@@ -566,11 +584,11 @@ function blankFollowerFields(kind: Follower['kind']): Follower {
     level: 1,
     abilities: zeroAbilities(),
     hitDice: 1,
-    hpMax: kind === 'beast' ? 4 : 6,
-    hp: kind === 'beast' ? 4 : 6,
-    attitude: 'Friendly',
+    hpMax: hp,
+    hp,
+    attitude: start.attitude ?? '',
     traits: [],
-    wage: kind === 'beast' ? '' : '1 silver dinar/day + half share',
+    wage: start.wage ?? '',
     notes: ''
   };
 }
@@ -585,7 +603,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
   // parts takes the rest from the character with the same id already on the device.
   const f = (isInParts(raw) ? joinParts(raw, existing) : raw) as Record<string, any>;
   const name = typeof f.name === 'string' ? f.name : '';
-  if (f.format !== FORMAT) fail(name, 'not a Materia Mundi character sheet');
+  if (f.format !== FORMAT) fail(name, 'not a Hexmarch character sheet');
   const rules = findRules(f.rules);
   if (!rules) fail(name, f.campaign ? `made for the campaign "${f.campaign}"; that campaign isn't on this device` : `unknown rules "${f.rules}"`);
   if (!rules.hasOrigin(f.origin)) fail(name, `${rules.name} has no origin "${f.origin}"`);
@@ -658,11 +676,11 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
       ...readGear(rules, inv),
       items: (Array.isArray(inv.items) ? inv.items : []).flatMap((x: unknown) => readItem(rules, x)),
       equipped: readEquipped(inv.equipped),
-      book: (Array.isArray(inv.book) ? inv.book : []).map((b: any) => readMagic(rules, cls.magic?.system, b)),
-      prepared: (Array.isArray(inv.prepared) ? inv.prepared : []).map((p: any) => ({ ...readMagic(rules, cls.magic?.system, p), spent: p?.spent === true }))
+      book: (Array.isArray(inv.book) ? inv.book : []).map((b: any) => readMagic(rules, preparedOf(cls)?.list.holds?.system, b)),
+      prepared: (Array.isArray(inv.prepared) ? inv.prepared : []).map((p: any) => ({ ...readMagic(rules, preparedOf(cls)?.list.holds?.system, p), spent: p?.spent === true }))
     },
     followers: (Array.isArray(f.followers) ? f.followers : []).map((x: any) => {
-      const base = blankFollowerFields(x?.kind === 'beast' ? 'beast' : 'follower');
+      const base = blankFollowerFields(rules, x?.kind === 'beast' ? 'beast' : 'follower');
       return { ...base, ...x, kind: base.kind, id: typeof x?.id === 'string' ? x.id : base.id, abilities: { ...base.abilities, ...x?.abilities } };
     }),
     knowledge: readKnowledge(f.knowledge),

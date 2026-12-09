@@ -1,0 +1,1 @@
+- New "hands" block (weapon sizes, grips, off hand, damage rows, unarmed, off-hand die) and "load" states (encumbered past half the capacity formula, burdened past all of it), plus a "dash" formula; mechanics.encumbrance is gone.

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import type { Character } from '../lib/character';
-  import { defense, fitsMainHand, fitsOffHand, type WeaponItem } from '../lib/gear';
+  import { defense, eitherGrip, fitsMainHand, fitsOffHand, twoHandsOnly, type WeaponItem } from '../lib/gear';
 
   // Choose what to wear, or what goes in each hand, from what the character carries.
   // With a medium weapon in the main hand, leaving the off hand empty means holding the
@@ -12,7 +12,8 @@
 
   let inv = $derived(c.data.inventory);
   let main = $derived(inv.weapons.find((w) => w.id === inv.wielded[0]));
-  let mediumMain = $derived(main?.size === 'medium' && !main.shield);
+  // A main weapon that can be held one- or two-handed: an empty off hand means both hands on it.
+  let mediumMain = $derived(!!main && !main.shield && eitherGrip(c.rules, main));
   let title = $derived({ armor: 'Wear armor', main: 'Main hand', off: 'Off hand' }[slot]);
   let current = $derived(slot === 'armor' ? inv.worn : slot === 'main' ? inv.wielded[0] : inv.wielded[1]);
   let noneLabel = $derived(slot === 'armor' ? 'No armor' : slot === 'off' && mediumMain ? '(Wield main weapon two-handed)' : 'Empty hand');
@@ -27,7 +28,7 @@
       id: w.id,
       name: w.name,
       detail: describe(w),
-      ok: slot === 'main' ? fitsMainHand(w) : fitsOffHand(main, [inv.wielded[0], ''], w),
+      ok: slot === 'main' ? fitsMainHand(w) : fitsOffHand(c.rules, main, [inv.wielded[0], ''], w),
       on: w.id === current
     }));
   });
@@ -35,7 +36,7 @@
   function describe(w: WeaponItem) {
     if (w.shield) return 'shield';
     const parts: string[] = [w.size, w.ranged ? 'ranged' : 'melee'];
-    if (w.size === 'heavy') parts.push('two hands');
+    if (twoHandsOnly(c.rules, w)) parts.push('two hands');
     if (w.bonus) parts.push(`+${w.bonus}`);
     return parts.join(', ');
   }
@@ -45,12 +46,12 @@
       inv.worn = id;
     } else if (slot === 'main') {
       const next = inv.weapons.find((w) => w.id === id);
-      // Keep the off-hand item if it still fits; otherwise a medium weapon goes two-handed.
+      // Keep the off-hand item if it still fits; otherwise a weapon that can go two-handed does.
       const off = inv.weapons.find((w) => w.id === inv.wielded[1] && w.id !== inv.wielded[0]);
-      const keepOff = off && off.id !== id && fitsOffHand(next, [id, ''], off);
-      inv.wielded = [id, keepOff ? off.id : next?.size === 'medium' ? id : ''];
+      const keepOff = off && off.id !== id && fitsOffHand(c.rules, next, [id, ''], off);
+      inv.wielded = [id, keepOff ? off.id : next && !next.shield && eitherGrip(c.rules, next) ? id : ''];
     } else {
-      // "Empty" with a medium main weapon means both hands on it.
+      // "Empty" with a main weapon that can go two-handed means both hands on it.
       inv.wielded = [inv.wielded[0], id || (mediumMain ? inv.wielded[0] : '')];
     }
     app.persist();

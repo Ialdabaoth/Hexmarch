@@ -190,18 +190,18 @@ export function hasExpertise(c: Pick<Character, 'rules' | 'classId'>, talent: Ta
   return c.rules.getClass(c.classId).expertise?.includes(talent) ?? false;
 }
 
-// Carrying capacity is the ruleset's "<base>+str" (6 + Str unless it says otherwise); past
-// half of it you're encumbered, past all of it burdened. Load counts armor, heavy weapons,
-// shields and polearms; the rest of the pack is up to the player. Dash speed comes from the
-// ruleset too, 20 paces or 10 while encumbered unless it says otherwise.
+// Load against the rules' load states (rules.json "load": E9 encumbered past half the "capacity" formula, burdened
+// past all of it). Load counts armor and weapons; the rest of the pack is up to the player. Dash speed is the rules'
+// "dash" formula of the load (x). threshold is where the first state starts, for the printed sheet's box.
 export function carrying(c: Pick<Character, 'abilities' | 'data' | 'rules'>) {
-  const m = c.rules.mechanics;
-  const capacity = c.rules.named('capacity', c.rules.me(undefined, c.abilities, 0));
-  const threshold = Math.floor(capacity / 2);
+  const me = c.rules.me(undefined, c.abilities, 0);
+  const capacity = c.rules.named('capacity', me);
   const load = gearLoad(c.data.inventory.armor, c.data.inventory.weapons);
-  const encumbered = load > threshold;
-  const dash = encumbered ? (m.dash?.encumbered ?? 10) : (m.dash?.paces ?? 20);
-  return { capacity, threshold, load, encumbered, burdened: load > capacity, dash };
+  const states = c.rules.load.map((s) => ({ label: s.label, at: c.rules.formula(s.over, me) }));
+  const passed = states.filter((s) => load > s.at);
+  const threshold = states[0]?.at ?? capacity;
+  const dash = c.rules.hasFormula('dash') ? c.rules.named('dash', me, load) : undefined;
+  return { capacity, threshold, load, encumbered: passed.length > 0, state: passed.at(-1)?.label, next: states.find((s) => load <= s.at), dash };
 }
 
 const twice = (expr: string, yes: boolean) => (yes ? `(${expr})×2` : expr);
@@ -213,7 +213,7 @@ export function equipment(c: Character) {
   const worn = inv.armor.find((a) => a.id === inv.worn);
   const main = inv.weapons.find((w) => w.id === inv.wielded[0]);
   const off = inv.weapons.find((w) => w.id === inv.wielded[1]);
-  const bothHands = usesBothHands(main, inv.wielded);
+  const bothHands = usesBothHands(c.rules, main, inv.wielded);
   const attack = main?.ranged ? 'ranged' : 'melee';
   const kind = (c.magic.damageTypes() ?? [physicalType(main)]).map(damageTypeName).join(' or ');
   const extra = c.magic.extraDamage(attack).map((x) => ({ ...x, type: x.types.map(damageTypeName).join(' or ') }));
@@ -222,7 +222,7 @@ export function equipment(c: Character) {
   // Bonus dice from magic, rolled apart from the weapon's own (a keen blade's too).
   const dice = extra.filter((x) => x.dice !== 'equal');
   const bonus = c.magic.amount('damage', attack);
-  const base = damage(main, bothHands ? undefined : off, bothHands, c.rules.named('damagebonus', meOf(c))) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
+  const base = damage(c.rules, main, bothHands ? undefined : off, bothHands, (f) => c.rules.formula(f, meOf(c))) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
   const set = c.magic.setDefense()?.amount ?? 0;
   return {
     worn,
@@ -263,9 +263,9 @@ export function rollTraits(rng: Rng = Math.random, table: string[][] = NPC_TRAIT
 }
 
 // A beast companion from the bestiary: its book level, ability adjustments and a rolled hit point total.
-export function beastFollower(m: WithRef<Monster>, rng: Rng = Math.random): Follower {
+export function beastFollower(rules: Ruleset, m: WithRef<Monster>, rng: Rng = Math.random): Follower {
   const hp = rollHp(m.hp, rng);
-  return { ...blankFollower('beast'), name: m.name, ref: m.ref, abilities: { ...zeroAbilities(), ...m.adjustments }, hitDice: levelOf(m) ?? 1, hpMax: hp, hp };
+  return { ...blankFollower(rules, 'beast'), name: m.name, ref: m.ref, abilities: { ...zeroAbilities(), ...m.adjustments }, hitDice: levelOf(m) ?? 1, hpMax: hp, hp };
 }
 
 // One-roll minion (p. 258), from the ruleset's quick NPC table.
@@ -275,7 +275,7 @@ export function quickFollower(rules: Ruleset, rng: Rng = Math.random): Follower 
   for (const p of row.primes) abilities[p] = 1;
   const hp = rules.startingHp(rules.me(row.classId, abilities, 1));
   return {
-    ...blankFollower('follower'),
+    ...blankFollower(rules, 'follower'),
     name: `${rules.getOrigin(row.origin).name} ${rules.getClass(row.classId).name}`,
     classId: row.classId,
     origin: row.origin,

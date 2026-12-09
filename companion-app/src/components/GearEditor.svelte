@@ -24,7 +24,7 @@
   let addMagicRef = $state('');
   // Magic items worn or carried rather than wielded: rings, amulets, potions and the like.
   const CARRIED: string[] = ['amulet', 'belt', 'boots', 'crown', 'ring', 'wondrous', 'potion'];
-  let carriedMagic = $derived(file.magicOf('dweomer').filter((m) => CARRIED.includes(m.form ?? '')).sort((a, b) => a.name.localeCompare(b.name)));
+  let carriedMagic = $derived(file.magicOf(c.rules.enchantSystems).filter((m) => CARRIED.includes(m.form ?? '')).sort((a, b) => a.name.localeCompare(b.name)));
 
   function addMagicItem() {
     const m = carriedMagic.find((x) => x.ref === addMagicRef);
@@ -104,7 +104,7 @@
   }
 
   const held = (id: string) => (inv.wielded[0] === id ? 'main hand' : inv.wielded[1] === id ? 'off hand' : '');
-  const hands = (w: WeaponItem) => (grips(w).length > 1 ? 'one or two hands' : grips(w)[0] === 'two' ? 'two hands' : 'one hand');
+  const hands = (w: WeaponItem) => (grips(c.rules, w).length > 1 ? 'one or two hands' : grips(c.rules, w)[0] === 'two' ? 'two hands' : 'one hand');
   const weaponLabel = (k: EquipmentItem) => `${k.name} (${k.shield ? 'shield' : `${k.size}${k.ranged ? ' ranged' : ''}`})`;
   const cost = (k: EquipmentItem) => (k.cost !== undefined ? ` · ${k.cost} ${file.currency ?? ''}`.trimEnd() : '');
 
@@ -184,7 +184,7 @@
         <label>Type <input bind:value={w.type} onchange={save} /></label>
         <label>Size
           <select bind:value={w.size} onchange={save}>
-            <option value="light">light</option><option value="medium">medium</option><option value="heavy">heavy</option>
+            {#each c.rules.hands.sizes ?? [] as z}<option value={z}>{z}</option>{/each}
           </select>
         </label>
         <label>Enc. <input type="number" inputmode="numeric" bind:value={w.encumbrance} onchange={save} /></label>

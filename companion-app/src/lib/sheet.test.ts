@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Character, freshState, defaultTalents, quickFollower, talentThreshold } from './character';
-import { createSheet, importFile, levelUp, readSheet, writeSheet } from './sheet';
+import { createSheet, importFile, levelSteps, levelUp, readSheet, writeSheet } from './sheet';
 import { RULESETS, rulesFor } from '../rules/rules';
 import { magicLevel, resolve, type MagicEntry } from '../equipment/equipment';
 
@@ -200,5 +200,48 @@ describe('magic items (item + dweomer)', () => {
   it('accepts a bare dweomer reference', () => {
     const s = sheetWith({ armor: [{ id: 'a1', type: 'heavy', enchantment: 'mm:orichalc-plate' }] });
     expect(s.inventory.armor[0].enchantment).toEqual({ ref: 'mm:orichalc-plate', name: 'Orichalc Plate' });
+  });
+});
+
+describe('level-up steps from the rules (rules.json "levelup")', () => {
+  const make = (classId: string) => createSheet({ name: 'L', rules: 'e9', origin: 'human', classId, abilities, talentBase: defaultTalents(abilities) });
+  const dos = (classId: string, levels = 0) => {
+    const s = make(classId);
+    for (let i = 0; i < levels; i++) levelUp(s, { hpRoll: 3 });
+    return levelSteps(s).steps.map((x) => x.step);
+  };
+  it('gives each class its own steps', () => {
+    // E9 2E has no feats (they are Materia Mundi's, in the mm-feats option).
+    expect(dos('fighter')).toEqual(['throws', 'hp', 'schedule']);
+    expect(dos('expert')).toEqual(['saves', 'hp', 'train', 'schedule']);
+    expect(dos('wizard')).toEqual(['saves', 'hp', 'schedule']);
+  });
+  it('rolls the rules hit die plus the hitbonus formula', () => {
+    const s = make('fighter');
+    const e = levelUp(s, { feat: 'Cleave' }, () => 0.99);
+    // d6 rolls 6; Con -1 plus the fighter's hit die bonus.
+    expect(e.hp).toBe(6 - 1 + rulesFor('e9').getClass('fighter').hitDieBonus);
+    expect(e.feat).toBe('Cleave');
+  });
+});
+
+describe('options change level-up steps by name', () => {
+  it('replaces a step field by field and adds new ones after', async () => {
+    const { extendRules } = await import('../rules/rules');
+    const base = rulesFor('e9').options;
+    const out = extendRules(base, { id: 'x', name: 'X', levelup: [{ step: 'feat', do: 'feat', label: 'Feat', when: 'mod(me.level, 2) == 0', unique: true }, { step: 'extra', do: 'say', label: 'More.' }] } as any);
+    const out2 = extendRules(out, { id: 'y', name: 'Y', levelup: [{ step: 'feat', when: 'mod(me.level, 2) == 1' }] } as any);
+    expect(out.levelup!.find((s) => s.step === 'feat')).toMatchObject({ when: 'mod(me.level, 2) == 0' });
+    expect(out2.levelup!.find((s) => s.step === 'feat')).toMatchObject({ when: 'mod(me.level, 2) == 1' });
+    expect(out.levelup!.at(-1)!.step).toBe('extra');
+    expect(out2.levelup!.find((s) => s.step === 'feat')).toMatchObject({ do: 'feat', unique: true });
+    expect(out.creation!.map((s) => s.step)).toEqual(base.creation!.map((s) => s.step));
+  });
+});
+
+describe('a creation feat step', () => {
+  it('records the level-one feat in the chronicle', () => {
+    const s = createSheet({ name: 'F', rules: 'e9', origin: 'human', classId: 'fighter', abilities, talentBase: defaultTalents(abilities), firstFeat: ' Cleave ' });
+    expect(s.class.levelups[0].feat).toBe('Cleave');
   });
 });

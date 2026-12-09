@@ -3,7 +3,7 @@
 // inventory, never saved. Of several bonuses to the same thing only the highest counts
 // (Compendium p. 55); an effect with a "vs." condition is shown, not added.
 
-import { ABILITIES, SPECTRUM_ENDS, TALENTS, type ArmorType, type Ruleset } from '../rules/rules';
+import { ABILITIES, SPECTRUM_ENDS, TALENTS, type Ruleset } from '../rules/rules';
 import {
   RARITIES, resolveMagic,
   type Amount, type DamageKind, type DamageType, type EffectTarget, type MagicEffect, type MagicEntry
@@ -25,7 +25,8 @@ export interface ActiveEffect {
 }
 
 export interface Situation {
-  armor: 'none' | ArmorType;
+  // The worn armor's type, or "none".
+  armor: string;
   attack?: 'melee' | 'ranged';
 }
 

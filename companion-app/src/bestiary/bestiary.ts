@@ -8,7 +8,8 @@ import type { Ruleset } from '../rules/rules';
 // Every module's bestiary file (modules/<module>/bestiary.json); each says which rulesets it is for.
 const FILES = import.meta.glob<BestiaryFile>('../../../modules/*/bestiary.json', { eager: true, import: 'default' });
 
-export type SaveKind = 'death' | 'hold' | 'blast' | 'trick' | 'curse' | 'fear';
+// A save by its lower-case name, as the rules' abilities name them (E9 "death").
+export type SaveKind = string;
 // The rules' ability ids.
 export type AbilityKey = string;
 // A creature's kind, as its bestiary file names it ("animal", "fey beast"): the files say which kinds there are.

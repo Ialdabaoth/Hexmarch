@@ -1,0 +1,1 @@
+- "retinue" gains "start": what a follower or beast begins with (hit points, attitude, wage).

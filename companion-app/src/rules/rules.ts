@@ -9,7 +9,7 @@ import mmOptions from '../../../modules/mm-core/rules.json';
 import e9Options from '../../../modules/e9-core/rules.json';
 import { CORE_RULES } from './core-modules';
 import { hasProcedure, proceduresFor, runProcedure, type ProcedureLib } from './procedures';
-import { catalogFor, type Catalog, type MagicSystem } from '../equipment/equipment';
+import { catalogFor, type Catalog } from '../equipment/equipment';
 import { formula, formulaNumber, namedScope } from './formula';
 import { validateRules } from './validate';
 
@@ -21,7 +21,8 @@ export type TalentId = string;
 export type OriginId = string;
 export type ClassId = string;
 
-export type ClassKind = 'fighter' | 'expert' | 'magic-user';
+// A class's kind (E9 fighter, expert, magic-user): the rules' own word, which formulas test with has(me.kinds, ...).
+export type ClassKind = string;
 
 export interface Ability {
   id: AbilityId;
@@ -83,9 +84,22 @@ export type CheckDice = Pick<CheckDef, 'dice' | 'spectrum' | 'critical'>;
 //   `up` (v > 0) or `down` (v < 0), and the player picks which.
 // - class: pick a class the origin allows. train: pick a skill the class can train at level 1. name: the name.
 // `when` is a formula on me (the class so far); false skips the step.
+// Gaining a level (rules.json "levelup"), step by step, like creation. me is the character at the new level.
+// hp: roll the hit die (mechanics.hitDie + the "hitbonus" formula); train: pick a skill the class may train
+// (class "trainable", or any); schedule: the class's fixed trainingSchedule; feat: name a feat (class "feats"
+// suggested, origin "feats" forced), not one already taken when "unique"; say: show the label. A level with no
+// feat step offers a free note instead.
+export interface LevelStep {
+  step: string;
+  do: 'hp' | 'train' | 'schedule' | 'feat' | 'say';
+  label: string;
+  when?: string;
+  unique?: boolean;
+}
+
 export interface CreationStep {
   step: string;
-  do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'name';
+  do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'feat' | 'name';
   label: string;
   about?: string;
   group?: string;
@@ -225,30 +239,13 @@ export interface CharacterClass {
   // Fighter feats to suggest at level-up.
   feats?: string[];
   features: ClassFeature[];
-  // Magic-users: what holds their known magic and what each preparation is, and how
-  // many preparations of each circle (or rarity) they hold at each level, from level 1.
-  magic?: {
-    // Which kind of magic, for picking from the equipment files.
-    system?: MagicSystem;
-    book: string;
-    prepared: string;
-    circleWord: string;
-    slots: number[][];
-    // Wizards: light armor costs this many preparations of each circle; these armor
-    // types (or "shield") stop prepared magic being cast at all.
-    armor?: { light: number[]; blockedBy: string[] };
-    // Druids: how many glamours they can know at each level, null for all of them.
-    known?: (number | null)[];
-  };
+  // What the class keeps and spends (rules.json class "resources", CHARACTER_MODEL 4): lists such as a
+  // spellbook, pools such as prepared spells, and what changes them.
+  resources?: ClassResources;
   // The book the page number points to, when it isn't the ruleset's own.
   book?: string;
   // Set on a combined class such as "fighter+dweomersmith": the classes it is made of.
   parts?: CharacterClass[];
-}
-
-// A combined class counts as every kind its parts are.
-export function hasKind(cls: CharacterClass, kind: ClassKind): boolean {
-  return (cls.parts ?? [cls]).some((p) => p.kind === kind);
 }
 
 export function primesOf(cls: CharacterClass): AbilityId[] {
@@ -265,7 +262,6 @@ export function scheduledTraining(cls: CharacterClass, level: number): TalentId[
 // lists one as "fighter+dweomersmith" to make it that origin's only class.
 function combine(parts: CharacterClass[]): CharacterClass {
   const union = <T>(lists: (T[] | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []))];
-  const experts = parts.filter((p) => p.kind === 'expert');
   const gear = new Map<string, string>();
   for (const p of parts) for (const g of p.gear.split(/,\s*/)) gear.set(g.toLowerCase(), g);
   return {
@@ -279,14 +275,14 @@ function combine(parts: CharacterClass[]): CharacterClass {
     // Proficiencies come from the first class listed, usually the fighter.
     martial: parts.find((p) => p.martial)?.martial,
     gear: [...gear.values()].join(', '),
-    // Any expert part without a list may train anything.
-    trainable: experts.some((p) => !p.trainable) ? undefined : union(experts.map((p) => p.trainable)),
-    anyTalentAt: union(experts.map((p) => p.anyTalentAt)),
+    // The parts' lists together; a combination where no part lists any may train anything.
+    trainable: parts.some((p) => p.trainable) ? union(parts.map((p) => p.trainable)) : undefined,
+    anyTalentAt: union(parts.map((p) => p.anyTalentAt)),
     expertise: union(parts.map((p) => p.expertise)),
     improvedCritical: parts.some((p) => p.improvedCritical),
     feats: union(parts.map((p) => p.feats)),
     features: parts.flatMap((p) => p.features),
-    magic: parts.find((p) => p.magic)?.magic,
+    resources: parts.find((p) => p.resources)?.resources,
     parts
   };
 }
@@ -351,20 +347,51 @@ export interface Mechanics {
   attackProgression: 'all' | 'fighters';
   // Best possible saving or attack throw threshold.
   throwMin: number;
+  // The highest level a character can reach.
+  maxLevel?: number;
   // NPC talent thresholds by level band: the last row whose "from" is at or below the level.
   npcTalentThresholds?: { from: number; threshold: number }[];
   // Dash speed in paces a round, and while encumbered (E9 2E p. 26).
   dash?: { paces: number; encumbered: number };
-  // Carrying capacity as "<base>+str"; past half of it you're encumbered (E9 2E p. 32).
-  encumbrance?: { encumberedAt: 'half' };
   // How high magic can lift an ability past its group's range (E9 +6).
   abilityMax?: number;
   // The hit die every class rolls (E9 d6); a class's hitDieBonus and the rules' "hitbonus" formula add to it.
   hitDie?: string;
 }
 
-export type ArmorType = 'light' | 'medium' | 'heavy';
-export type WeaponSize = 'light' | 'medium' | 'heavy';
+// Armor types and weapon sizes are the rules' own words (rules.json "hands".sizes, equipment armor types).
+export type ArmorType = string;
+export type WeaponSize = string;
+export type Grip = 'one' | 'two';
+
+// How weapons are held and what they deal (rules.json "hands", E9 2E p. 35). Damage rows are tried in order and
+// the first that matches the weapon's size, grip and ranged-ness wins; "add" is a formula (damagebonus) and the
+// weapon's own bonus is always added. A row with "offhand" lets a weapon in the off hand add offhandDice.
+export interface DamageRow {
+  sizes?: string[];
+  grip?: Grip;
+  ranged?: boolean;
+  dice: string;
+  add?: string;
+  offhand?: boolean;
+}
+export interface HandsRules {
+  // Weapon sizes, smallest first.
+  sizes?: string[];
+  // How many hands each size can be held in; a shield always takes one.
+  grips?: Record<string, Grip[]>;
+  // What may go in the off hand besides a shield.
+  offhand?: { sizes?: string[]; ranged?: boolean };
+  damage?: DamageRow[];
+  // With nothing in the main hand.
+  unarmed?: { dice: string; add?: string; offhand?: boolean };
+  offhandDice?: string;
+}
+// How heavy a load gets: each state starts past its formula (encumbered past half your capacity).
+export interface LoadState {
+  label: string;
+  over: string;
+}
 
 // A kind of armor from the ruleset's equipment chapter.
 export interface ArmorKind {
@@ -411,6 +438,10 @@ export interface MagicSystemDef {
   card?: string;
   // A Panoply list of the cantrips its entries carry, under this heading.
   cantrips?: string;
+  // Its entries are worked into items (Materia Mundi dweomers: rings, potions, enchanted weapons).
+  enchants?: boolean;
+  // Items its magic is worked into wear from good to fair to poor without upkeep (Compendium p. 64: arcane).
+  wears?: boolean;
   // The only tags that may give a printed card its symbol (arcane: the four schools, never an element).
   iconTags?: string[];
   // Book pages beside its lists.
@@ -423,9 +454,61 @@ export interface MagicSystemDef {
   circles?: ({ forms?: string[]; except?: string[] } & Partial<Record<'common' | 'uncommon' | 'rare' | 'legendary', number>>)[];
 }
 export interface MagicRules {
-  circles?: string[];
   systems?: MagicSystemDef[];
   rarities?: { id: string; name: string; letter?: string }[];
+}
+
+// A named ordered scale (rules.json "ranks", CHARACTER_MODEL 4.1): order is all the app knows; the sheet stores
+// a rank by its place, from 1.
+export interface RankDef {
+  // The catalog entry field the rank is read from.
+  field?: string;
+  // What one step of it is called ("Circle").
+  label?: string;
+  values?: (number | string)[];
+  // What the player reads, in full and on a badge or printed line.
+  names?: string[];
+  short?: string[];
+}
+
+// A class's lists, pools and the effects on them (CHARACTER_MODEL 4.2-4.5).
+export interface ResourceList {
+  id: string;
+  label: string;
+  // What catalog entries may go in it; free text is always allowed too.
+  holds?: { system?: string };
+  rank?: string;
+  // How many it may hold at each level from 1; null means any number.
+  size?: (number | null)[];
+}
+export interface ResourcePool {
+  id: string;
+  // What one of it is called ("Prepared spell").
+  label: string;
+  kind: 'slots' | 'counter' | 'free';
+  rank?: string;
+  // The list it is filled from.
+  from?: string;
+  // slots: one row per level from 1, slots of each rank value in order.
+  table?: number[][];
+  // slots: "lower" = a slot holds its rank or any lower one, "same" = only its own.
+  holds?: 'lower' | 'same';
+  // The rules event that brings it back (rules.json "events").
+  refresh?: string;
+}
+export interface ResourceEffect {
+  // less: slots taken off each rank of this pool.
+  pool?: string;
+  less?: number[];
+  // This pool can't be spent while the condition holds.
+  block?: string;
+  // armor: worn armor types, or "shield" for a held shield.
+  when?: { armor?: string[] };
+}
+export interface ClassResources {
+  lists?: ResourceList[];
+  pools?: ResourcePool[];
+  effects?: ResourceEffect[];
 }
 
 export interface RulesetOptions {
@@ -448,12 +531,18 @@ export interface RulesetOptions {
   // The ruleset this one adds to ("e9"): see extendRules.
   extends?: string;
   magic?: MagicRules;
+  ranks?: Record<string, RankDef>;
+  // What each refresh event's button says ("rest": "Renew at sunrise/sunset").
+  events?: Record<string, string>;
   bestiary?: BestiaryRules;
+  hands?: HandsRules;
+  load?: LoadState[];
   attributes?: AttributeGroup[];
   checks?: Record<string, CheckDef>;
   // What holding a roll offers, for every check that doesn't say otherwise.
   modifiers?: RollModifiers;
   creation?: CreationStep[];
+  levelup?: LevelStep[];
   // Named formulas the others use (E9 "throw": a save or attack target from x).
   formulas?: Record<string, string>;
   scores?: ScoreRow[];
@@ -472,6 +561,8 @@ export interface RulesetOptions {
 export interface BestiaryRules {
   huge?: { kinds?: string[]; sizes?: string[] };
   companions?: { kinds?: string[] };
+  // Kinds whose creatures are people, run as NPCs; the first is the kind the app gives the NPCs it makes.
+  people?: { kinds?: string[] };
   ranged?: string[];
 }
 
@@ -494,7 +585,16 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     renamedClasses: { ...base.renamedClasses, ...add.renamedClasses },
     kinds: extendKinds(base.kinds, add.kinds),
     magic: extendMagic(base.magic, add.magic),
+    // A rank with a base one's id takes the fields it gives (mm-core can add a derive table); "_" keys are notes.
+    ranks: Object.fromEntries([...new Set([...Object.keys(base.ranks ?? {}), ...Object.keys(add.ranks ?? {})])].filter((k) => !k.startsWith('_')).map((k) => [k, { ...base.ranks?.[k], ...add.ranks?.[k] }])),
+    events: { ...base.events, ...add.events },
     bestiary: { ...base.bestiary, ...add.bestiary },
+    hands: { ...base.hands, ...add.hands },
+    // Steps: one with a base step's name changes that step field by field (an option can change just its "when"),
+    // new ones follow.
+    creation: bySteps(base.creation, add.creation),
+    levelup: bySteps(base.levelup, add.levelup),
+    load: add.load ?? base.load,
     damage: { ...base.damage, ...add.damage },
     attributes: extendAttributes(base.attributes, add.attributes),
     checks: Object.fromEntries([...new Set([...Object.keys(base.checks ?? {}), ...Object.keys(add.checks ?? {})])].map((k) => [k, { ...base.checks?.[k], ...add.checks?.[k] } as CheckDef])),
@@ -502,6 +602,10 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     modifiers: { ...base.modifiers, ...add.modifiers },
     equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
   };
+}
+
+function bySteps<T extends { step: string }>(base: T[] = [], add: Partial<T>[] = []): T[] {
+  return [...base.map((x) => ({ ...x, ...add.find((y) => y.step === x.step) })), ...(add.filter((y) => !base.some((x) => x.step === y.step)) as T[])];
 }
 
 // Attributes: a group with a base one's id takes the fields it gives (an option can change just a formula), and its
@@ -520,12 +624,11 @@ function extendAttributes(base: AttributeGroup[] = [], add: Partial<AttributeGro
 export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures', 'lore'] as const;
 export type CompendiumSection = (typeof COMPENDIUM_SECTIONS)[number];
 
-// Magic: a system with a base one's id adds its fields to it, new systems follow; circles and rarities replace.
+// Magic: a system with a base one's id adds its fields to it, new systems follow; rarities replace.
 function extendMagic(base: MagicRules = {}, add: MagicRules = {}): MagicRules {
   const a = add.systems ?? [];
   const b = base.systems ?? [];
   return {
-    circles: add.circles ?? base.circles,
     rarities: add.rarities ?? base.rarities,
     systems: [...b.map((x) => ({ ...x, ...a.find((y) => y.id === x.id) })), ...a.filter((y) => !b.some((x) => x.id === y.id))]
   };
@@ -562,7 +665,7 @@ export class Ruleset {
   // The Rules page's foldouts: the ruleset's list, unknown names left out, or all of them.
   get magic(): Required<MagicRules> {
     const m = this.options.magic ?? {};
-    return { circles: m.circles ?? [], systems: m.systems ?? [], rarities: m.rarities ?? [] };
+    return { systems: m.systems ?? [], rarities: m.rarities ?? [] };
   }
 
   get attributes(): AttributeGroup[] { return this.options.attributes ?? ROOT.attributes ?? []; }
@@ -588,10 +691,15 @@ export class Ruleset {
   }
   get attitudes(): AttitudeRules { return this.options.attitudes ?? ROOT.attitudes!; }
   get attitudeNames(): string[] { return this.attitudes.table.map((r) => r.name); }
+  get hands(): HandsRules { return this.options.hands ?? {}; }
+  get load(): LoadState[] { return this.options.load ?? []; }
+  get ranks(): Record<string, RankDef> { return this.options.ranks ?? {}; }
+  get events(): Record<string, string> { return this.options.events ?? {}; }
   get retinue(): RetinueRules { return this.options.retinue ?? {}; }
   get creation(): CreationStep[] { return this.options.creation ?? []; }
   // Whether a creation step applies to a character so far (its "when" formula on me).
-  stepApplies(step: CreationStep, me: Record<string, unknown>): boolean {
+  get levelup(): LevelStep[] { return this.options.levelup ?? []; }
+  stepApplies(step: { when?: string }, me: Record<string, unknown>): boolean {
     return !step.when || !!formula(step.when, namedScope(this.formulas, me, this.mechanics));
   }
   // An attribute's label by id, from the rules' attribute groups.
@@ -603,6 +711,11 @@ export class Ruleset {
 
   get bestiary(): BestiaryRules {
     return this.options.bestiary ?? {};
+  }
+
+  // The systems whose entries are worked into items (rules "enchants").
+  get enchantSystems(): string[] {
+    return this.magic.systems.filter((s) => s.enchants).map((s) => s.id);
   }
 
   magicSystem(id: string): MagicSystemDef | undefined {
@@ -703,6 +816,11 @@ export class Ruleset {
     return formulaNumber(src, { ...namedScope(this.formulas, me, this.mechanics), x });
   }
 
+  // Any formula text worked out the same way (a load state's "over"), with the named formulas callable.
+  formula(src: string, me: Record<string, unknown>, x = 0): number {
+    return formulaNumber(src, { ...namedScope(this.formulas, me, this.mechanics), x });
+  }
+
   // What a character is to the rules' formulas: its scores by id, its level, its class id, that class's kinds and
   // hit die bonus. Anything else the formulas name comes from the rules' own attributes.
   me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number): Record<string, unknown> {
@@ -727,9 +845,9 @@ export class Ruleset {
     return bonus === 0 ? die : `${die}${bonus > 0 ? '+' : ''}${bonus}`;
   }
 
+  // What a "train" step may pick at this level: the class's list, or any skill.
   trainableAt(cls: CharacterClass, level: number): TalentId[] {
-    if (!hasKind(cls, 'expert')) return [];
-    if (!cls.trainable || cls.anyTalentAt?.includes(level)) return TALENTS.map((t) => t.id);
+    if (!cls.trainable || cls.anyTalentAt?.includes(level)) return this.skills.map((t) => t.id);
     return cls.trainable;
   }
 
@@ -885,7 +1003,9 @@ export interface AttitudeRules { roll: string; table: { max: number; name: strin
 
 // Which attributes run a retinue (rules.json "retinue"): the skill that directs followers, the save a follower's
 // morale is, the skill beast companions are managed by.
-export interface RetinueRules { direct?: string; morale?: string; beasts?: string }
+export interface RetinueRules {
+  // What a saved follower or beast starts with where its entry gives nothing.
+  start?: Partial<Record<'follower' | 'beast', { hp?: number; attitude?: string; wage?: string }>>; direct?: string; morale?: string; beasts?: string }
 export const ATTITUDES: string[] = ROOT.attitudes!.table.map((r) => r.name);
 export type Attitude = string;
 

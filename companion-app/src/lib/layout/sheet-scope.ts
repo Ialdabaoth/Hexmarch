@@ -2,10 +2,11 @@
 // (stats, gear, knowledge, flavor, as in CHARACTER_FORMAT.md version 4) and the root's derived values
 // under d.*. E9 and Materia Mundi keep their own rules engine (rules.ts), so d.* is that engine's
 // results as plain data; a root with only derive.json fills d.* from its tables instead.
-import { WORN_SLOTS, damage as dice, grips, itemLabel, type WeaponItem } from '../gear';
-import { byCircle } from '../magic';
+import { WORN_SLOTS, damage as dice, grips, itemLabel, twoHandsOnly, type WeaponItem } from '../gear';
+import { byCircle } from '../resources';
 import type { SheetView } from '../render';
 import { writeParts } from '../sheet';
+import { meOf } from '../character';
 import { originLabel } from '../../rules/rules';
 import type { Scope } from './values';
 
@@ -21,7 +22,6 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const inv = data.inventory;
   const g = v.gear;
   const parts = JSON.parse(JSON.stringify(writeParts(data))) as Record<string, unknown>;
-  const circleTag = (n: number) => (v.cls.magic?.circleWord === 'Rarity' ? v.circle(n) : String(n));
 
   // Preparations and empty slots together, by circle; filled slots come before empty ones of the same circle.
   const prepLines = [
@@ -33,9 +33,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const prepShown = prepLines.length <= prepRows + 1 ? prepLines.length : prepRows;
   const blocked = !!v.magicBlockedBy;
 
-  const held = (w: WeaponItem) => (inv.wielded[0] === w.id ? (inv.wielded[1] === w.id || w.size === 'heavy' ? 'both hands' : 'main') : inv.wielded[1] === w.id ? 'off' : '');
-  const str = v.c.abilities.str;
-  const weaponDamage = (w: WeaponItem) => (w.shield ? 'shield' : grips(w).map((x) => dice(w, undefined, x === 'two', str)).filter((d, i, all) => all.indexOf(d) === i).join(' / '));
+  const held = (w: WeaponItem) => (inv.wielded[0] === w.id ? (inv.wielded[1] === w.id || twoHandsOnly(rules, w) ? 'both hands' : 'main') : inv.wielded[1] === w.id ? 'off' : '');
+  const weaponDamage = (w: WeaponItem) => (w.shield ? 'shield' : grips(rules, w).map((x) => dice(rules, w, undefined, x === 'two', (f) => rules.formula(f, meOf(v.c)))).filter((d, i, all) => all.indexOf(d) === i).join(' / '));
   const reach = (w: WeaponItem) => (w.ranged ? `range ${w.range}` : [w.reach ? `reach ${w.reach}` : '', w.range ? `thrown ${w.range}` : ''].filter(Boolean).join(', '));
   const rules = v.c.rules;
   const talentName = (id: string) => v.talents.find((x) => x.id === id)?.name ?? id;
@@ -58,7 +57,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     // The sheet's Run Speed box is the ruleset's dash speed.
     carry: { load: v.carry.load, capacity: v.carry.capacity, threshold: v.carry.threshold, encumbered: v.carry.encumbered, run: v.carry.dash },
     mainName: g.main?.name ?? (v.live ? 'Empty' : ''),
-    mainHeavy: g.main?.size === 'heavy',
+    mainHeavy: twoHandsOnly(rules, g.main),
     bothHands: g.bothHands,
     offName: g.bothHands ? 'Main weapon two-handed' : g.off?.name ?? (v.live ? 'Empty' : ''),
     offNote: g.off ? (g.off.shield ? 'Shield' : '+d6') : '',
@@ -93,14 +92,14 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     levels: v.levels.map((l) => ({ level: l.level, hp: l.hp, trained: l.training.length ? `Trained ${l.training.map(talentName).join(', ')}` : '', feat: l.feat ?? '' })),
     cls: { name: v.cls.name, book: v.cls.book ?? rules.name, page: v.cls.page, martial: v.cls.martial ?? '' },
     // Empty for a class without prepared magic.
-    magic: { prepared: v.cls.magic ? `${v.cls.magic.prepared}s` : '', book: v.cls.magic?.book ?? '' },
+    magic: { prepared: v.prep ? `${v.prep.pool.label}s` : '', book: v.prep?.list.label ?? '' },
     magicBlocked: blocked,
     prepLines: prepLines.slice(0, prepShown).map((l) => ({
       ...l,
-      tag: circleTag(l.circle),
+      tag: v.circle(l.circle),
       empty: !l.filled,
       magic: l.magic || '—',
-      text: l.filled ? `${l.spent ? '☒' : '☐'} ${circleTag(l.circle)} ${l.magic}` : `☐ ${circleTag(l.circle)}`,
+      text: l.filled ? `${l.spent ? '☒' : '☐'} ${v.circle(l.circle)} ${l.magic}` : `☐ ${v.circle(l.circle)}`,
       // A filled preparation can't be cast while blocked, but a spent one can still be prepared again.
       off: l.filled ? !l.spent && blocked : blocked
     })),

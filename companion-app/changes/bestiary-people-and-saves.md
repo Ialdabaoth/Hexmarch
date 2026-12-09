@@ -1,0 +1,1 @@
+- Creatures follow the rules: which bestiary kinds are people (NPCs) and which are beasts comes from rules "bestiary" (people, companions), saves come from the rules' abilities, and a classed NPC's hit points per level use the rules' hit die and "hitbonus" formula.

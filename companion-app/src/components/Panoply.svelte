@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rankName } from '../lib/resources';
   import { wikiForCantrip, wikiForEntry, wikiPage } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
@@ -33,12 +34,12 @@
   let tree = $derived.by((): Node[] => {
     const items = catalog.items;
     const magic = catalog.magic;
-    const { circles: circleNames, systems, rarities } = rules.magic;
+    const { systems, rarities } = rules.magic;
     const of = (id: string) => magic.filter((m) => m.system === id);
-    // One list per circle, up to the highest circle the data has for that system.
-    const circles = (id: string): Node[] =>
+    // One list per rank (the system's "by", e.g. circle), up to the highest the data has for that system.
+    const circles = (id: string, rank: string | undefined): Node[] =>
       Array.from({ length: Math.max(0, ...of(id).map((m) => m.circle ?? 0)) }, (_, i) => ({
-        label: `${circleNames[i] ?? i + 1} Circle`,
+        label: rankName(rules, rank, i + 1),
         entries: of(id).filter((m) => m.circle === i + 1).map((m) => entry(m)).sort(byName)
       }));
     const rarityOf = (m: MagicEntry) => m.rarities ?? (m.rarity ? [m.rarity] : []);
@@ -68,7 +69,7 @@
         children: [
           ...(sys.cantrips ? [{ label: sys.cantrips, entries: cantrips(sys.id) }] : []),
           ...(sys.links ?? []).map((l) => ({ label: l.label, href: wikiPage(l.wiki) })),
-          ...(sys.by === 'rarity' ? byRarity(sys) : circles(sys.id))
+          ...(sys.by === 'rarity' ? byRarity(sys) : circles(sys.id, sys.by))
         ]
       }));
     return [

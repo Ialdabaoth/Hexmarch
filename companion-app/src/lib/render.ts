@@ -6,7 +6,7 @@ import type { SheetData } from './sheet';
 import type { DamagePart } from './checks';
 import type { RollMod } from './roll-mods';
 import { originLabel, type CheckDice } from '../rules/rules';
-import { armorEffect, checkPreparations, emptySlots } from './magic';
+import { checkPreparations, emptySlots, poolEffect, preparedOf, rankShort } from './resources';
 import { attributeGroups } from './attributes';
 
 export function sheetView(data: SheetData, live?: LiveState) {
@@ -14,7 +14,8 @@ export function sheetView(data: SheetData, live?: LiveState) {
   const cls = c.rules.getClass(c.classId);
   const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
   const gear = equipment(c);
-  const armor = armorEffect(cls.magic?.armor, gear.worn?.type, !!(gear.main?.shield || gear.off?.shield));
+  const prep = preparedOf(cls);
+  const effect = poolEffect(prep?.res, prep?.pool.id ?? '', { armor: gear.worn, held: [gear.main, gear.off].filter((h) => !!h) });
   return {
     c,
     live: !!live,
@@ -26,10 +27,12 @@ export function sheetView(data: SheetData, live?: LiveState) {
     carry: carrying(c),
     gear,
     magic: c.magic.lines(),
-    // What stops prepared magic being cast, e.g. "heavy armor" for a wizard.
-    magicBlockedBy: armor.blockedBy,
+    // The class's list and slots pool (rules "resources"), if it has prepared magic.
+    prep,
+    // What stops prepared magic being cast, e.g. a wizard's chain mail: the item's name.
+    magicBlockedBy: effect.blockedBy,
     // The circle of each slot this level hasn't filled yet (spent preparations still fill theirs).
-    emptySlots: cls.magic ? emptySlots(checkPreparations(cls.magic.slots, c.level, data.inventory.prepared, armor.penalty)) : [],
+    emptySlots: prep ? emptySlots(checkPreparations(prep.pool.table ?? [], c.level, data.inventory.prepared, effect.penalty, prep.pool.holds)) : [],
     // Every attribute group the rules give, with values (rules.json "attributes").
     groups: attributeGroups(c),
     abilities: c.rules.abilities.map((a) => ({ ...a, score: signed(c.abilities[a.id]), threshold: saveThreshold(c, a.id) })),
@@ -38,8 +41,8 @@ export function sheetView(data: SheetData, live?: LiveState) {
     features: c.rules.classFeatures(cls).filter((f) => f.level <= c.level),
     levels: c.sheet.levels(),
     signed,
-    // Rarities print as C/U/R/L to keep the line short.
-    circle: (n: number) => (cls.magic?.circleWord === 'Rarity' ? 'CURL'[n - 1] ?? `R${n}` : `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`)
+    // A rank's short name (rules.json "ranks"), to keep printed lines short.
+    circle: (n: number) => rankShort(c.rules, prep?.pool.rank, n)
   };
 }
 
