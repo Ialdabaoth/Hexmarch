@@ -1,0 +1,3 @@
+**New characters are built from the rules' creation steps** (Heph 2026-12-09): the builder shows the steps `rules.json` "creation" lists, in that order and with its labels: origin, rolling scores (dice, an origin's enhanced and deficient dice, typing them in, which origins may swap a pair), spreading skills (base, moved values and the most moved), class, level 1 training (only when its "when" formula holds) and name. Nothing about E9 is left in the builder.
+
+The saved sheet reads its skills the same way: which abilities hold skill tallies, the starting threshold and the range a threshold stays in come from the rules (E9: dex, int, wis and cha hold skills, start at 5+, stay between 2+ and 6+), so saved E9 and Materia Mundi characters load unchanged.

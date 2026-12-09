@@ -1,0 +1,1 @@
+E9's ability-driven mechanics are now named formulas: melee, ranged, npcattack, hitbonus, startinghp, damagebonus, capacity and followers (numbers unchanged), plus mechanics "hitDie": "d6", attitudes "disgruntled" and a "retinue" block (direct by Bearing, morale = the Fear save, beasts by Survival).

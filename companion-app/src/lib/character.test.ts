@@ -73,9 +73,9 @@ describe('rules', () => {
   });
 
   it('gives fighters their hit die bonus', () => {
-    expect(mm.startingHp('fighter', 0)).toBe(8);
-    expect(mm.startingHp('expert', -1)).toBe(5);
-    expect(mm.startingHp('wizard', -3)).toBe(3);
+    expect(mm.startingHp(mm.me('fighter', { con: 0 }, 1))).toBe(8);
+    expect(mm.startingHp(mm.me('expert', { con: -1 }, 1))).toBe(5);
+    expect(mm.startingHp(mm.me('wizard', { con: -3 }, 1))).toBe(3);
   });
 
   it('drops the lowest die for enhanced abilities', () => {
@@ -131,8 +131,8 @@ describe('rules', () => {
         { label: 'Aid', target: 'hp', amount: 3 }
       ]
     });
-    expect(c.str).toBe(1);
-    expect(c.sheet.str()).toBe(0);
+    expect(c.abilities.str).toBe(1);
+    expect(c.sheet.ability('str')).toBe(0);
     expect(attackThresholds(c).melee).toBe(13);
     expect(c.sheet.save('str')).toBe(14);
     expect(talentThreshold(c, 'stealth')).toBe(5);
@@ -180,8 +180,8 @@ describe('E9 rules', () => {
   });
 
   it('gives fighters 8 + Con and others 6 + Con (p. 5)', () => {
-    expect(e9.startingHp('fighter', 1)).toBe(9);
-    expect(e9.startingHp('priest', -1)).toBe(5);
+    expect(e9.startingHp(e9.me('fighter', { con: 1 }, 1))).toBe(9);
+    expect(e9.startingHp(e9.me('priest', { con: -1 }, 1))).toBe(5);
   });
 
   it('lets experts train any talent at any level (p. 15)', () => {
@@ -289,5 +289,15 @@ describe('checks', () => {
     expect(easy.outcome).toBe('success');
     expect(easy.detail).toBe('2D6 vs. 9+: [~~1~~, 4, 5] → 9');
     expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 6, improvedCritical: true }, seq([5, 6], 6)).outcome).toBe('critical');
+  });
+});
+
+describe('creation from the rules (rules.json "creation")', () => {
+  it('lists the steps in order and skips one whose "when" fails', () => {
+    const e9 = rulesFor('e9');
+    expect(e9.creation.map((s) => s.do)).toEqual(['origin', 'roll', 'spread', 'class', 'train', 'name']);
+    const train = e9.creation.find((s) => s.do === 'train')!;
+    expect(e9.stepApplies(train, e9.me('expert', {}, 1))).toBe(true);
+    expect(e9.stepApplies(train, e9.me('fighter', {}, 1))).toBe(false);
   });
 });

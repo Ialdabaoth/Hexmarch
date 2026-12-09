@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formula, formulaNumber, FormulaError } from './formula';
+import { formula, formulaNumber, FormulaError, namedScope } from './formula';
 
 const scores = [{ max: 3, score: -3 }, { max: 8, score: -1 }, { max: 12, score: 0 }, { max: 18, score: 3 }];
 
@@ -40,5 +40,12 @@ describe('rules formulas', () => {
     expect(() => formula('1 +', {})).toThrow(FormulaError);
     expect(() => formula('alert(1)', {})).toThrow(FormulaError);
     expect(() => formula('x.constructor', { x: {} })).toThrow(FormulaError);
+  });
+
+  it("calls the rules' named formulas by name, and has() looks in a list", () => {
+    const f = { throw: 'clamp(15 - x, 5, 20)', melee: "throw(me.str + if(has(me.kinds, 'fighter'), me.level, 1))", loop: 'loop(x)' };
+    expect(formula('melee()', namedScope(f, { str: 2, level: 4, kinds: ['fighter'] }, {}))).toBe(9);
+    expect(formula('melee()', namedScope(f, { str: 2, level: 4, kinds: ['expert'] }, {}))).toBe(12);
+    expect(() => formula('loop(1)', namedScope(f, {}, {}))).toThrow(/circle/);
   });
 });

@@ -21,7 +21,7 @@
       {"id": "curse", "label": "Curse", "hint": "a magic spell", "ability": "wis"},
       {"id": "fear", "label": "Fear", "hint": "morale checks", "ability": "cha"}
     ]},
-    {"group": "skills", "label": "Skills", "type": "target", "check": "skill", "fields": {"ability": "abilities"}, "items": [
+    {"group": "skills", "label": "Skills", "type": "target", "range": [2, 6], "check": "skill", "fields": {"ability": "abilities"}, "items": [
       {"id": "agility", "label": "Agility", "ability": "dex", "hint": "Climb, balance, precise athletics"},
       {"id": "finesse", "label": "Finesse", "ability": "dex", "hint": "Pick locks, disarm traps, craft or repair"},
       {"id": "stealth", "label": "Stealth", "ability": "dex", "hint": "Move silently, hide, ambush, pick pockets"},
@@ -42,8 +42,26 @@
     "skill": {"label": "check", "dice": "d6", "against": "target", "pass": "atleast", "spectrum": {"easy": "2d6kh1", "hard": "2d6kl1"}},
     "attack": {"label": "attack", "dice": "d20", "against": "target", "pass": "atleast", "spectrum": {"easy": "2d20kh1", "hard": "2d20kl1"}, "critical": {"roll": 20, "improved": {"target": 9, "by": 10}}}
   },
+  "creation": [
+    {"step": "origin", "do": "origin", "label": "Origin"},
+    {"step": "abilities", "do": "roll", "label": "Abilities", "group": "abilities", "roll": {"dice": "3d6", "enhanced": "4d6kh3", "deficient": "4d6kl3"}, "enter": true, "swap": {"origins": ["human"], "label": "Swap one pair (if your referee allows it)"}},
+    {"step": "skills", "do": "spread", "label": "Skills", "group": "skills", "spread": {"by": "ability", "base": 5, "up": 4, "down": 6, "max": 3}, "about": "Each point above or below +0 moves one linked skill to 4+ or 6+. At ±1 or ±2 one skill is the odd one out: tap a skill to make it the odd one out."},
+    {"step": "class", "do": "class", "label": "Class"},
+    {"step": "training", "do": "train", "label": "Level 1 skill training", "when": "has(me.kinds, 'expert')"},
+    {"step": "name", "do": "name", "label": "Name"}
+  ],
   "modifiers": {"hold": "slide", "spectrum": [{"id": "hard", "label": "Hard"}, {"id": "normal", "label": "Normal"}, {"id": "easy", "label": "Easy"}]},
-  "formulas": {"throw": "clamp(15 - x, mechanics.throwMin, 20)"},
+  "formulas": {
+    "throw": "clamp(15 - x, mechanics.throwMin, 20)",
+    "melee": "throw(me.str + if(mechanics.attackProgression == 'all' or has(me.kinds, 'fighter'), me.level, 1))",
+    "ranged": "throw(me.dex + if(mechanics.attackProgression == 'all' or has(me.kinds, 'fighter'), me.level, 1))",
+    "npcattack": "throw(me.str + me.level)",
+    "hitbonus": "me.con + me.hitdiebonus",
+    "startinghp": "max(1, 6 + me.con + me.hitdiebonus)",
+    "damagebonus": "me.str",
+    "capacity": "6 + me.str",
+    "followers": "max(0, 7 - me.bearing)"
+  },
   "scores": [
     {"max": 3, "score": -3, "label": "Disabled"},
     {"max": 5, "score": -2, "label": "Impaired"},
@@ -53,7 +71,8 @@
     {"max": 17, "score": 2, "label": "Exceptional"},
     {"max": 18, "score": 3, "label": "Prodigy"}
   ],
-  "attitudes": {"roll": "2d6", "table": [{"max": 3, "name": "Hostile"}, {"max": 5, "name": "Unfriendly"}, {"max": 8, "name": "Indifferent"}, {"max": 10, "name": "Friendly"}, {"max": 12, "name": "Helpful"}], "direct": {"Helpful": "easy", "Friendly": "normal"}},
+  "attitudes": {"roll": "2d6", "table": [{"max": 3, "name": "Hostile"}, {"max": 5, "name": "Unfriendly"}, {"max": 8, "name": "Indifferent"}, {"max": 10, "name": "Friendly"}, {"max": 12, "name": "Helpful"}], "direct": {"Helpful": "easy", "Friendly": "normal"}, "disgruntled": ["Hostile", "Unfriendly"]},
+  "retinue": {"direct": "bearing", "morale": "fear", "beasts": "survival"},
   "npcTraits": [
     ["Forgiving", "Kind", "Honorable", "Cowardly", "Cruel", "Vindictive"],
     ["Naive", "Optimistic", "Hopeful", "Doubtful", "Pessimistic", "Cynical"],
@@ -106,7 +125,9 @@
     ],
     "dash": { "paces": 20, "encumbered": 10, "page": 26 },
     "move": { "paces": 5, "slowed": 3, "page": 26 },
-    "encumbrance": { "capacity": "6+str", "encumberedAt": "half", "roundDown": true, "page": 32, "note": "Past half your capacity (round down) you are encumbered: dash 10, no evade. Past your capacity you are burdened: 3 paces a round, slow actions, no dash or evade." }
+    "hitDie": "d6",
+    "abilityMax": 6,
+    "encumbrance": { "encumberedAt": "half", "roundDown": true, "page": 32, "note": "Past half your capacity (round down) you are encumbered: dash 10, no evade. Past your capacity you are burdened: 3 paces a round, slow actions, no dash or evade." }
   },
   "time": { "round": 0.1, "turn": 10, "hour": 60, "watch": 240 },
   "movement": {

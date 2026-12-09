@@ -2,10 +2,10 @@
   import { wikiPage } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
-  import { beastFollower, blankFollower, quickFollower, talentThreshold, type Character, type Follower } from '../lib/character';
+  import { beastFollower, blankFollower, meOf, quickFollower, talentThreshold, type Character, type Follower } from '../lib/character';
   import { BESTIARY, levelOf } from '../bestiary/bestiary';
   import { thresholdCheck } from '../lib/checks';
-  import { loyaltyStep, maxFollowers } from '../rules/rules';
+  import { loyaltyStep } from '../rules/rules';
   import { holdRoll } from '../lib/hold.svelte';
   import { combine, stepMod, worst, type RollMod } from '../lib/roll-mods';
 
@@ -17,11 +17,17 @@
 
   let followers = $derived(c.data.followers.filter((f) => f.kind === 'follower'));
   let beasts = $derived(c.data.followers.filter((f) => f.kind === 'beast'));
-  let limit = $derived(maxFollowers(talentThreshold(c, 'bearing')));
-  // Hunters and druids manage beast companions by Survival (Referee's Guide, Managing Followers).
-  let beastLimit = $derived(c.classId === 'hunter' || c.classId === 'druid' ? maxFollowers(talentThreshold(c, 'survival')) : null);
+  // How many followers, and how many hit dice of beast companions, the rules' "followers" and "beasts" formulas
+  // allow (E9: by Bearing; MM druids by Survival). Without a "beasts" formula there are no beast companions.
+  let me = $derived(meOf(c));
+  let limit = $derived(c.rules.named('followers', me));
+  let beastLimit = $derived(c.rules.hasFormula('beasts') ? c.rules.named('beasts', me) || null : null);
   let beastHd = $derived(beasts.reduce((s, b) => s + b.hitDice, 0));
-  let disgruntled = $derived(followers.some((f) => f.attitude === 'Hostile' || f.attitude === 'Unfriendly'));
+  let disgruntled = $derived(followers.some((f) => c.rules.attitudes.disgruntled?.includes(f.attitude)));
+  // The skills and save the rules run a retinue by (rules.json "retinue").
+  let ret = $derived(c.rules.retinue);
+  let directSkill = $derived(ret.direct ?? '');
+  let directAt = $derived(directSkill ? talentThreshold(c, directSkill) : 0);
   let overLimit = $derived(followers.length > limit);
 
   function save() {
@@ -45,13 +51,13 @@
   }
 
   function followerAttack(f: Follower): number {
-    return classOf(f) ? c.rules.attack(f.classId!, f.abilities.str, f.level) : c.rules.throw(f.abilities.str + f.level);
+    return c.rules.named(classOf(f) ? 'melee' : 'npcattack', c.rules.me(f.classId, f.abilities, f.level));
   }
 
   // Loyalty sets the base difficulty; holding the button adds circumstances on top.
   async function morale(f: Follower, circumstance: RollMod) {
     await app.record(
-      thresholdCheck({ who: `${f.name} (${c.name})`, label: 'Morale (save vs. Fear)', dice: c.rules.throwDice('save'), threshold: c.rules.throw(f.abilities.cha + f.level), mod: combine(c.rules.modifiers('save'), followerMod(f), circumstance) })
+      thresholdCheck({ who: `${f.name} (${c.name})`, label: `Morale (${c.rules.attributeLabel(ret.morale ?? '')})`, dice: c.rules.throwDice('save'), threshold: c.rules.derivedById(ret.morale ?? '', c.rules.me(f.classId, f.abilities, f.level)), mod: combine(c.rules.modifiers('save'), followerMod(f), circumstance) })
     );
   }
 
@@ -70,7 +76,7 @@
 
   async function direct(f: Follower, circumstance: RollMod) {
     await app.record(
-      thresholdCheck({ who: c.name, label: `Direct ${f.name} (Bearing)`, dice: c.rules.throwDice('skill'), threshold: talentThreshold(c, 'bearing'), mod: combine(c.rules.modifiers('skill'), followerMod(f), circumstance) })
+      thresholdCheck({ who: c.name, label: `Direct ${f.name} (${c.rules.attributeLabel(directSkill)})`, dice: c.rules.throwDice('skill'), threshold: directAt, mod: combine(c.rules.modifiers('skill'), followerMod(f), circumstance) })
     );
   }
 
@@ -99,10 +105,10 @@
 </script>
 
 <p class="small muted">
-  Followers {followers.length} / {limit} (from Bearing {talentThreshold(c, 'bearing')}+).
-  {#if beastLimit !== null}Beast companions {beastHd} / {beastLimit} HD (from Survival).{/if}
+  Followers {followers.length} / {limit} (from {c.rules.attributeLabel(directSkill)} {directAt}+).
+  {#if beastLimit !== null}Beast companions {beastHd} / {beastLimit} HD (from {c.rules.attributeLabel(ret.beasts ?? '')}).{/if}
 </p>
-{#if overLimit}<p class="small failure">Over your Bearing limit: managing followers is harder until some leave.</p>{/if}
+{#if overLimit}<p class="small failure">Over your {c.rules.attributeLabel(directSkill)} limit: managing followers is harder until some leave.</p>{/if}
 {#if disgruntled}<p class="small failure">A disgruntled follower makes managing the rest harder.</p>{/if}
 
 {#each c.data.followers as f (f.id)}

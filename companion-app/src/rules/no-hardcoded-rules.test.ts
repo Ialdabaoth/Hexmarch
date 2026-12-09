@@ -7,18 +7,16 @@ import { describe, expect, it } from 'vitest';
 // Some are the same word meaning something else (the dice "Hold" button, the "Lore" foldout).
 const KNOWN: Record<string, string[]> = {
   'bestiary/bestiary.ts': ['Blast', 'Curse', 'Death', 'Fear', 'Hold', 'Trick'],
-  'bestiary/creature.ts': ['fey beast', 'Friendly', 'Helpful', 'Hostile', 'Indifferent', 'Unfriendly'],
-  'components/Builder.svelte': ['Expert', 'Human'],
+  'bestiary/creature.ts': ['fey beast'],
   'components/Creatures.svelte': ['Hold'],
   'components/DicePanel.svelte': ['Hold'],
   'components/EnchantmentField.svelte': ['Arcane', 'Dweomer'],
-  'components/Followers.svelte': ['Bearing', 'Druid', 'Fear', 'Helpful', 'Hold', 'Hostile', 'Survival', 'Unfriendly'],
+  'components/Followers.svelte': ['Hold'],
   'components/GearEditor.svelte': ['Dweomer'],
   'components/HoldMenu.svelte': ['Hold'],
   'components/Lore.svelte': ['Lore'],
   'components/Render.svelte': ['Glamour', 'Miracle', 'Spell'],
   'components/Rules.svelte': ['Lore'],
-  'components/Sheet.svelte': ['Hold'],
   'components/XpPanel.svelte': ['Expert', 'Fighter'],
   'components/layout/LayoutNodes.svelte': ['Hold'],
   'equipment/equipment.ts': ['Arcane', 'Divine', 'Dweomer', 'Materia Mundi', 'Primal', 'physical'],
@@ -26,7 +24,7 @@ const KNOWN: Record<string, string[]> = {
   'lib/sheet.ts': ['Dweomer', 'Expert', 'Friendly', 'Materia Mundi'],
   'lib/wiki.ts': ['Arcane'],
   'rules/lore.ts': ['Lore'],
-  'rules/rules.ts': ['Agility', 'Alertness', 'Bearing', 'Charm', 'Craft', 'Expert', 'Fighter', 'Finesse', 'Intuition', 'Lore', 'Medicine', 'Stealth', 'Survival', 'Wit']
+  'rules/rules.ts': ['Expert', 'Fighter', 'Lore']
 };
 
 interface RulesFile {

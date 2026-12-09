@@ -3,15 +3,15 @@
 // character.sheet.hp() is max HP; character.con is Con with effects, character.sheet.con()
 // is permanent Con. Recomputed whenever the sheet or the live state changes.
 
-import { rollDie, type Rng } from './dice';
+import { roll, rollDie, type Rng } from './dice';
 import type { DamagePart } from './checks';
 import {
-  ABILITIES, TALENTS, NPC_TRAITS,
-  abilityFromRoll, type AbilityId, type ClassId, type Origin, type OriginId, type Ruleset, type TalentId
+  ABILITIES, TALENTS, NPC_TRAITS, DEFAULT_RULES, rulesFor,
+  abilityFromRoll, type AbilityId, type CreationStep, type ClassId, type Origin, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
 import { damage, defense, gearLoad, usesBothHands } from './gear';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
-import { CharacterSheet, blankFollower, newId, zeroAbilities, type Abilities, type Follower, type SheetData } from './sheet';
+import { CharacterSheet, blankFollower, newId, skillSpec, zeroAbilities, type Abilities, type Follower, type SheetData } from './sheet';
 import { levelOf, rollHp, type Monster, type WithRef } from '../bestiary/bestiary';
 
 export { newId, zeroAbilities, blankFollower, type Abilities, type Follower };
@@ -64,41 +64,45 @@ export class Character {
     this.xp = data.class.xp;
     const bonus = (t: EffectTarget) => state.effects.filter((e) => e.target === t).reduce((s, e) => s + e.amount, 0);
     const magic = (this.magic = Magic.of(data.inventory));
-    // Magic can lift an ability past +3.
+    // Scores and skills stay in their groups' ranges; magic can lift an ability past its top, up to the rules'
+    // mechanics.abilityMax (E9: past +3, to +6).
+    const rules = this.rules;
+    const [lo, hi] = rules.attributeGroup(rules.creation.find((x) => x.do === 'roll')?.group ?? '')?.range ?? [-Infinity, Infinity];
+    const top = rules.mechanics.abilityMax ?? Infinity;
     this.abilities = Object.fromEntries(
-      ABILITIES.map((a) => [a.id, Math.min(6, Math.max(-3, Math.min(3, sheet.ability(a.id) + bonus(a.id))) + magic.amount(`ability:${a.id}`))])
+      rules.abilities.map((a) => [a.id, Math.min(top, Math.max(lo, Math.min(hi, sheet.ability(a.id) + bonus(a.id))) + magic.amount(`ability:${a.id}`))])
     ) as Abilities;
+    const spec = skillSpec(rules);
     this.talents = Object.fromEntries(
-      TALENTS.map((t) => [t.id, Math.min(6, Math.max(2, sheet.talent(t.id) - bonus(t.id) - magic.amount(`talent:${t.id}`)))])
+      spec.items.map((t) => [t.id, Math.min(spec.range[1], Math.max(spec.range[0], sheet.talent(t.id) - bonus(t.id) - magic.amount(`talent:${t.id}`)))])
     ) as Record<TalentId, number>;
     this.hpMax = sheet.hp() + magic.amount('hp');
     this.hp = this.hpMax - state.damage + bonus('hp');
   }
-
-  get con() { return this.abilities.con; }
-  get str() { return this.abilities.str; }
-  get dex() { return this.abilities.dex; }
-  get int() { return this.abilities.int; }
-  get wis() { return this.abilities.wis; }
-  get cha() { return this.abilities.cha; }
 
   get data(): SheetData {
     return this.sheet.data;
   }
 }
 
-// 3d6 in order; enhanced abilities drop the lowest of 4d6, deficient drop the highest (p. 8-9).
-export function rollAbilities(o: Origin, rng: Rng = Math.random) {
-  const abilities = zeroAbilities();
-  const rolls: Partial<Record<AbilityId, number[]>> = {};
-  for (const a of ABILITIES) {
-    const enhanced = o.enhanced.includes(a.id);
-    const deficient = o.deficient.includes(a.id);
-    const dice = Array.from({ length: enhanced || deficient ? 4 : 3 }, () => rollDie(6, rng));
-    const sorted = [...dice].sort((x, y) => x - y);
-    const used = enhanced ? sorted.slice(1) : deficient ? sorted.slice(0, 3) : sorted;
-    abilities[a.id] = abilityFromRoll(used.reduce((s, d) => s + d, 0));
-    rolls[a.id] = dice;
+// The rules' creation step that does `kind` (rules.json "creation"), from the character's rules or the root's.
+export function creationStep(kind: CreationStep['do'], rules: Ruleset = rulesFor(DEFAULT_RULES)): CreationStep | undefined {
+  return rules.creation.find((s) => s.do === kind);
+}
+
+// Rolls each attribute of the rules' "roll" step (E9: 3d6 in order; an origin's enhanced abilities roll 4d6 and keep
+// the best three, deficient ones keep the worst three, pp. 8-9), read through the rules' "scores" table.
+export function rollAbilities(o: Origin, rng: Rng = Math.random, rules: Ruleset = rulesFor(DEFAULT_RULES)) {
+  const step = creationStep('roll', rules);
+  const abilities = {} as Abilities;
+  const rolls = {} as Record<AbilityId, number[]>;
+  if (!step?.roll) return { abilities, rolls };
+  const items = rules.attributeGroup(step.group ?? '')?.items ?? [];
+  for (const a of items) {
+    const dice = (o.enhanced.includes(a.id) && step.roll.enhanced) || (o.deficient.includes(a.id) && step.roll.deficient) || step.roll.dice;
+    const r = roll(dice, rng);
+    abilities[a.id] = abilityFromRoll(r.total, rules.options.scores);
+    rolls[a.id] = r.groups.flatMap((g) => g.rolls);
   }
   return { abilities, rolls };
 }
@@ -107,37 +111,49 @@ export function rollOrigin(rules: Ruleset, rng: Rng = Math.random) {
   return rules.rollOrigin((sides) => rollDie(sides, rng));
 }
 
-// Default talent spread: the first N linked talents move to 4+ (or 6+).
-// The builder lets the player pick which ones instead.
-export function defaultTalents(abilities: Abilities): Record<TalentId, number> {
+// The rules' "spread" step (E9 skills): each item of the group starts at base, and its `by` attribute's value v moves
+// min(max, |v|) of them to up (v > 0) or down (v < 0). The default moves the first ones; the builder lets the player
+// pick which.
+function spreadOf(rules: Ruleset) {
+  const step = creationStep('spread', rules);
+  const items = (step?.group && rules.attributeGroup(step.group)?.items) || [];
+  return { sp: step?.spread, items };
+}
+
+export function defaultTalents(abilities: Abilities, rules: Ruleset = rulesFor(DEFAULT_RULES)): Record<TalentId, number> {
+  const { sp, items } = spreadOf(rules);
   const base = {} as Record<TalentId, number>;
-  for (const a of ABILITIES) {
-    const linked = TALENTS.filter((t) => t.ability === a.id);
-    const shift = Math.min(3, Math.abs(abilities[a.id]));
-    linked.forEach((t, i) => {
-      base[t.id] = i < shift ? (abilities[a.id] > 0 ? 4 : 6) : 5;
+  if (!sp) return base;
+  const owners = [...new Set(items.map((t) => String(t[sp.by])))];
+  for (const owner of owners) {
+    const v = abilities[owner] ?? 0;
+    const shift = Math.min(sp.max, Math.abs(v));
+    items.filter((t) => t[sp.by] === owner).forEach((t, i) => {
+      base[t.id] = i < shift ? (v > 0 ? sp.up : sp.down) : sp.base;
     });
   }
   return base;
 }
 
-// Checks that a talent spread matches the ability scores.
-export function talentSpreadValid(abilities: Abilities, base: Record<TalentId, number>): boolean {
-  return ABILITIES.every((a) => {
-    const linked = TALENTS.filter((t) => t.ability === a.id);
-    if (!linked.length) return true;
-    const v = abilities[a.id];
-    const target = v > 0 ? 4 : v < 0 ? 6 : 5;
+// Checks that a spread matches the scores it comes from.
+export function talentSpreadValid(abilities: Abilities, base: Record<TalentId, number>, rules: Ruleset = rulesFor(DEFAULT_RULES)): boolean {
+  const { sp, items } = spreadOf(rules);
+  if (!sp) return true;
+  const owners = [...new Set(items.map((t) => String(t[sp.by])))];
+  return owners.every((owner) => {
+    const linked = items.filter((t) => t[sp.by] === owner);
+    const v = abilities[owner] ?? 0;
+    const target = v > 0 ? sp.up : v < 0 ? sp.down : sp.base;
     const moved = linked.filter((t) => base[t.id] === target).length;
-    const rest = linked.filter((t) => base[t.id] === 5).length;
-    return v === 0 ? rest === linked.length : moved === Math.min(3, Math.abs(v)) && moved + rest === linked.length;
+    const rest = linked.filter((t) => base[t.id] === sp.base).length;
+    return v === 0 ? rest === linked.length : moved === Math.min(sp.max, Math.abs(v)) && moved + rest === linked.length;
   });
 }
 
 type Rated = Pick<Character, 'rules' | 'classId' | 'abilities' | 'level'>;
 
-export function hitDieLabel(c: Pick<Character, 'rules' | 'classId' | 'abilities'>): string {
-  return c.rules.hitDieLabel(c.classId, c.abilities.con);
+export function hitDieLabel(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'level'>): string {
+  return c.rules.hitDieLabel(meOf(c));
 }
 
 // The save that goes with an ability, worked out by the rules' saves formula (rules.json "attributes").
@@ -149,13 +165,16 @@ export function saveThreshold(c: Pick<Character, 'rules' | 'abilities' | 'level'
   return Math.max(c.rules.mechanics.throwMin, target - magic);
 }
 
-// Melee uses Str, ranged uses Dex. In E9 only fighters add their level. Nothing adds
-// to attack throws: masterwork and magic go to damage instead (Heph, 2026-10-28).
+// What a character is to the rules' formulas (Ruleset.me): its abilities and skill thresholds by id, level and class.
+export function meOf(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'level'> & { talents?: Record<string, number> }): Record<string, unknown> {
+  return c.rules.me(c.classId, { ...c.abilities, ...c.talents }, c.level);
+}
+
+// The rules' "melee" and "ranged" formulas (E9: Str and Dex, and only fighters add their level). Nothing adds to
+// attack throws: masterwork and magic go to damage instead (Heph, 2026-10-28).
 export function attackThresholds(c: Rated) {
-  return {
-    melee: c.rules.attack(c.classId, c.abilities.str, c.level),
-    ranged: Math.max(c.rules.mechanics.throwMin, c.rules.attack(c.classId, c.abilities.dex, c.level))
-  };
+  const me = meOf(c);
+  return { melee: c.rules.named('melee', me), ranged: c.rules.named('ranged', me) };
 }
 
 export function talentThreshold(c: Pick<Character, 'talents'>, talent: TalentId): number {
@@ -177,8 +196,7 @@ export function hasExpertise(c: Pick<Character, 'rules' | 'classId'>, talent: Ta
 // ruleset too, 20 paces or 10 while encumbered unless it says otherwise.
 export function carrying(c: Pick<Character, 'abilities' | 'data' | 'rules'>) {
   const m = c.rules.mechanics;
-  const base = Number(/^(\d+)\+str$/.exec(m.encumbrance?.capacity ?? '')?.[1] ?? 6);
-  const capacity = base + c.abilities.str;
+  const capacity = c.rules.named('capacity', c.rules.me(undefined, c.abilities, 0));
   const threshold = Math.floor(capacity / 2);
   const load = gearLoad(c.data.inventory.armor, c.data.inventory.weapons);
   const encumbered = load > threshold;
@@ -204,7 +222,7 @@ export function equipment(c: Character) {
   // Bonus dice from magic, rolled apart from the weapon's own (a keen blade's too).
   const dice = extra.filter((x) => x.dice !== 'equal');
   const bonus = c.magic.amount('damage', attack);
-  const base = damage(main, bothHands ? undefined : off, bothHands, c.abilities.str) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
+  const base = damage(main, bothHands ? undefined : off, bothHands, c.rules.named('damagebonus', meOf(c))) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
   const set = c.magic.setDefense()?.amount ?? 0;
   return {
     worn,
@@ -255,7 +273,7 @@ export function quickFollower(rules: Ruleset, rng: Rng = Math.random): Follower 
   const row = rules.rollQuickNpc((sides) => rollDie(sides, rng));
   const abilities = zeroAbilities();
   for (const p of row.primes) abilities[p] = 1;
-  const hp = rules.startingHp(row.classId, abilities.con);
+  const hp = rules.startingHp(rules.me(row.classId, abilities, 1));
   return {
     ...blankFollower('follower'),
     name: `${rules.getOrigin(row.origin).name} ${rules.getClass(row.classId).name}`,
