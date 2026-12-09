@@ -30,7 +30,7 @@ describe('magic cards', () => {
   });
 
   it('follow whatever the rules say, with nothing of their own', () => {
-    const odd = new Ruleset({ ...mm.options, magic: { circles: [], rarities: [{ id: 'common', name: 'Plain', letter: 'P' }], systems: [
+    const odd = new Ruleset({ ...mm.options, magic: { rarities: [{ id: 'common', name: 'Plain', letter: 'P' }], systems: [
       { id: 'arcane', name: 'Weird', noun: 'Hex', card: '{noun} of the {name} ({tags})' },
       { id: 'dweomer', name: 'Trinket', noun: 'Trinket', by: 'rarity', card: '{noun} ({form})' }
     ] } });

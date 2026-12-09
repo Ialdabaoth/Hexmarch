@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rankOf, rankShort, rankValues } from '../lib/resources';
   import { app } from '../lib/app.svelte';
   import { downloadJson } from '../lib/storage';
   import { settingsRules } from '../rules/rules';
@@ -287,8 +288,8 @@
       <label>Ingredients <input bind:value={d.ingredients} placeholder="giant spider venom, Wood materia" /></label>
     {:else}
       <div class="grid">
-        <label>Circle
-          <select bind:value={d.circle}>{#each magicRules.circles.length ? magicRules.circles.map((_, i) => i + 1) : [1] as n}<option value={n}>{n}</option>{/each}</select>
+        <label>{rankOf(rules, sysOf(d.kind)?.by).label ?? ''}
+          <select bind:value={d.circle}>{#each rankValues(rules, sysOf(d.kind)?.by) as n}<option value={n}>{rankShort(rules, sysOf(d.kind)?.by, n)}</option>{/each}</select>
         </label>
         <label class="check"><input type="checkbox" bind:checked={d.fast} /> Fast</label>
       </div>

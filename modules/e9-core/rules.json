@@ -94,12 +94,19 @@
     "ranged": ["range", "thrown", "spit", "breath", "shot", "bow", "sling"]
   },
   "magic": {
-    "_about": "How the apps show magic (Heph 2026-12-08: nothing hard-coded, the rules say what to render). systems: one per kind of magic, by the id equipment magic[].system uses; heading = its Panoply list, noun = what one entry is called, tags = what its tags are called, by = circle or rarity, card = a printed card's type line from {name}, {noun}, {tags} and {form}. circles = the circle names, in order.",
-    "circles": ["First", "Second", "Third", "Fourth", "Fifth"],
+    "_about": "How the apps show magic (Heph 2026-12-08: nothing hard-coded, the rules say what to render). systems: one per kind of magic, by the id equipment magic[].system uses; heading = its Panoply list, noun = what one entry is called, tags = what its tags are called, by = circle or rarity, card = a printed card's type line from {name}, {noun}, {tags} and {form}.",
     "systems": [
       {"id": "arcane", "name": "Arcane", "noun": "Spell", "heading": "Arcane Spells", "tags": "Schools", "by": "circle", "card": "{name} {noun} ({tags})"},
       {"id": "divine", "name": "Divine", "noun": "Miracle", "heading": "Divine Miracles", "tags": "Domains", "by": "circle", "card": "{name} {noun} ({tags})"}
     ]
+  },
+  "ranks": {
+    "_about": "Named ordered scales (CHARACTER_MODEL 4.1): field = the catalog entry field it is read from, label = what one step is called, values = the scale lowest first, names = what the player reads, short = a badge or a printed line. Order is all the app knows: lower means earlier.",
+    "circle": {"field": "circle", "label": "Circle", "values": [1, 2, 3, 4, 5], "names": ["First Circle", "Second Circle", "Third Circle", "Fourth Circle", "Fifth Circle"], "short": ["1st", "2nd", "3rd", "4th", "5th"]}
+  },
+  "events": {
+    "_about": "Refresh events: what each one's button says. A pool's refresh names one (CHARACTER_MODEL 4.3).",
+    "rest": "Renew at sunrise/sunset"
   },
   "kinds": {
     "magic-user": {
@@ -292,67 +299,13 @@
         "6": "lore",
         "8": "craft"
       },
-      "magic": {
-        "system": "arcane",
-        "book": "Spellbook",
-        "prepared": "Prepared spell",
-        "circleWord": "Circle",
-        "slots": [
-          [
-            1
-          ],
-          [
-            2
-          ],
-          [
-            2,
-            1
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            2,
-            2,
-            1
-          ],
-          [
-            2,
-            2,
-            2
-          ],
-          [
-            0,
-            3,
-            2,
-            1
-          ],
-          [
-            0,
-            2,
-            2,
-            2
-          ],
-          [
-            0,
-            0,
-            3,
-            2,
-            1
-          ]
-        ],
-        "armor": {
-          "light": [
-            1,
-            1
-          ],
-          "blockedBy": [
-            "medium",
-            "heavy",
-            "shield"
-          ]
-        }
+      "resources": {
+        "lists": [{"id": "spellbook", "label": "Spellbook", "holds": {"system": "arcane"}, "rank": "circle"}],
+        "pools": [{"id": "prepared", "label": "Prepared spell", "kind": "slots", "rank": "circle", "from": "spellbook", "table": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]], "holds": "lower", "refresh": "rest"}],
+        "effects": [
+          {"pool": "prepared", "less": [1, 1], "when": {"armor": ["light"]}},
+          {"block": "prepared", "when": {"armor": ["medium", "heavy", "shield"]}}
+        ]
       },
       "features": [
         {
@@ -395,56 +348,9 @@
         "6": "intuition",
         "8": "bearing"
       },
-      "magic": {
-        "system": "divine",
-        "book": "Prayer book",
-        "prepared": "Prayer strip",
-        "circleWord": "Circle",
-        "slots": [
-          [
-            1
-          ],
-          [
-            2
-          ],
-          [
-            2,
-            1
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            2,
-            2,
-            1
-          ],
-          [
-            2,
-            2,
-            2
-          ],
-          [
-            0,
-            3,
-            2,
-            1
-          ],
-          [
-            0,
-            2,
-            2,
-            2
-          ],
-          [
-            0,
-            0,
-            3,
-            2,
-            1
-          ]
-        ]
+      "resources": {
+        "lists": [{"id": "prayerbook", "label": "Prayer book", "holds": {"system": "divine"}, "rank": "circle"}],
+        "pools": [{"id": "prepared", "label": "Prayer strip", "kind": "slots", "rank": "circle", "from": "prayerbook", "table": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]], "holds": "lower", "refresh": "rest"}]
       },
       "features": [
         {

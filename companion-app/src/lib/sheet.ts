@@ -6,6 +6,7 @@
 // character.ts adds current HP and temporary boosts or debuffs on top.
 
 import { rollDie, type Rng } from './dice';
+import { preparedOf } from './resources';
 import {
   type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
   weaponStats, WORN_SLOTS, type ArmorItem, type CarriedItem, type Hands, type WeaponItem, type WornSlot
@@ -658,8 +659,8 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
       ...readGear(rules, inv),
       items: (Array.isArray(inv.items) ? inv.items : []).flatMap((x: unknown) => readItem(rules, x)),
       equipped: readEquipped(inv.equipped),
-      book: (Array.isArray(inv.book) ? inv.book : []).map((b: any) => readMagic(rules, cls.magic?.system, b)),
-      prepared: (Array.isArray(inv.prepared) ? inv.prepared : []).map((p: any) => ({ ...readMagic(rules, cls.magic?.system, p), spent: p?.spent === true }))
+      book: (Array.isArray(inv.book) ? inv.book : []).map((b: any) => readMagic(rules, preparedOf(cls)?.list.holds?.system, b)),
+      prepared: (Array.isArray(inv.prepared) ? inv.prepared : []).map((p: any) => ({ ...readMagic(rules, preparedOf(cls)?.list.holds?.system, p), spent: p?.spent === true }))
     },
     followers: (Array.isArray(f.followers) ? f.followers : []).map((x: any) => {
       const base = blankFollowerFields(x?.kind === 'beast' ? 'beast' : 'follower');

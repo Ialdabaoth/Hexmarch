@@ -9,7 +9,7 @@ import mmOptions from '../../../modules/mm-core/rules.json';
 import e9Options from '../../../modules/e9-core/rules.json';
 import { CORE_RULES } from './core-modules';
 import { hasProcedure, proceduresFor, runProcedure, type ProcedureLib } from './procedures';
-import { catalogFor, type Catalog, type MagicSystem } from '../equipment/equipment';
+import { catalogFor, type Catalog } from '../equipment/equipment';
 import { formula, formulaNumber, namedScope } from './formula';
 import { validateRules } from './validate';
 
@@ -225,21 +225,9 @@ export interface CharacterClass {
   // Fighter feats to suggest at level-up.
   feats?: string[];
   features: ClassFeature[];
-  // Magic-users: what holds their known magic and what each preparation is, and how
-  // many preparations of each circle (or rarity) they hold at each level, from level 1.
-  magic?: {
-    // Which kind of magic, for picking from the equipment files.
-    system?: MagicSystem;
-    book: string;
-    prepared: string;
-    circleWord: string;
-    slots: number[][];
-    // Wizards: light armor costs this many preparations of each circle; these armor
-    // types (or "shield") stop prepared magic being cast at all.
-    armor?: { light: number[]; blockedBy: string[] };
-    // Druids: how many glamours they can know at each level, null for all of them.
-    known?: (number | null)[];
-  };
+  // What the class keeps and spends (rules.json class "resources", CHARACTER_MODEL 4): lists such as a
+  // spellbook, pools such as prepared spells, and what changes them.
+  resources?: ClassResources;
   // The book the page number points to, when it isn't the ruleset's own.
   book?: string;
   // Set on a combined class such as "fighter+dweomersmith": the classes it is made of.
@@ -286,7 +274,7 @@ function combine(parts: CharacterClass[]): CharacterClass {
     improvedCritical: parts.some((p) => p.improvedCritical),
     feats: union(parts.map((p) => p.feats)),
     features: parts.flatMap((p) => p.features),
-    magic: parts.find((p) => p.magic)?.magic,
+    resources: parts.find((p) => p.resources)?.resources,
     parts
   };
 }
@@ -423,9 +411,61 @@ export interface MagicSystemDef {
   circles?: ({ forms?: string[]; except?: string[] } & Partial<Record<'common' | 'uncommon' | 'rare' | 'legendary', number>>)[];
 }
 export interface MagicRules {
-  circles?: string[];
   systems?: MagicSystemDef[];
   rarities?: { id: string; name: string; letter?: string }[];
+}
+
+// A named ordered scale (rules.json "ranks", CHARACTER_MODEL 4.1): order is all the app knows; the sheet stores
+// a rank by its place, from 1.
+export interface RankDef {
+  // The catalog entry field the rank is read from.
+  field?: string;
+  // What one step of it is called ("Circle").
+  label?: string;
+  values?: (number | string)[];
+  // What the player reads, in full and on a badge or printed line.
+  names?: string[];
+  short?: string[];
+}
+
+// A class's lists, pools and the effects on them (CHARACTER_MODEL 4.2-4.5).
+export interface ResourceList {
+  id: string;
+  label: string;
+  // What catalog entries may go in it; free text is always allowed too.
+  holds?: { system?: string };
+  rank?: string;
+  // How many it may hold at each level from 1; null means any number.
+  size?: (number | null)[];
+}
+export interface ResourcePool {
+  id: string;
+  // What one of it is called ("Prepared spell").
+  label: string;
+  kind: 'slots' | 'counter' | 'free';
+  rank?: string;
+  // The list it is filled from.
+  from?: string;
+  // slots: one row per level from 1, slots of each rank value in order.
+  table?: number[][];
+  // slots: "lower" = a slot holds its rank or any lower one, "same" = only its own.
+  holds?: 'lower' | 'same';
+  // The rules event that brings it back (rules.json "events").
+  refresh?: string;
+}
+export interface ResourceEffect {
+  // less: slots taken off each rank of this pool.
+  pool?: string;
+  less?: number[];
+  // This pool can't be spent while the condition holds.
+  block?: string;
+  // armor: worn armor types, or "shield" for a held shield.
+  when?: { armor?: string[] };
+}
+export interface ClassResources {
+  lists?: ResourceList[];
+  pools?: ResourcePool[];
+  effects?: ResourceEffect[];
 }
 
 export interface RulesetOptions {
@@ -448,6 +488,9 @@ export interface RulesetOptions {
   // The ruleset this one adds to ("e9"): see extendRules.
   extends?: string;
   magic?: MagicRules;
+  ranks?: Record<string, RankDef>;
+  // What each refresh event's button says ("rest": "Renew at sunrise/sunset").
+  events?: Record<string, string>;
   bestiary?: BestiaryRules;
   attributes?: AttributeGroup[];
   checks?: Record<string, CheckDef>;
@@ -494,6 +537,9 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     renamedClasses: { ...base.renamedClasses, ...add.renamedClasses },
     kinds: extendKinds(base.kinds, add.kinds),
     magic: extendMagic(base.magic, add.magic),
+    // A rank with a base one's id takes the fields it gives (mm-core can add a derive table); "_" keys are notes.
+    ranks: Object.fromEntries([...new Set([...Object.keys(base.ranks ?? {}), ...Object.keys(add.ranks ?? {})])].filter((k) => !k.startsWith('_')).map((k) => [k, { ...base.ranks?.[k], ...add.ranks?.[k] }])),
+    events: { ...base.events, ...add.events },
     bestiary: { ...base.bestiary, ...add.bestiary },
     damage: { ...base.damage, ...add.damage },
     attributes: extendAttributes(base.attributes, add.attributes),
@@ -520,12 +566,11 @@ function extendAttributes(base: AttributeGroup[] = [], add: Partial<AttributeGro
 export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures', 'lore'] as const;
 export type CompendiumSection = (typeof COMPENDIUM_SECTIONS)[number];
 
-// Magic: a system with a base one's id adds its fields to it, new systems follow; circles and rarities replace.
+// Magic: a system with a base one's id adds its fields to it, new systems follow; rarities replace.
 function extendMagic(base: MagicRules = {}, add: MagicRules = {}): MagicRules {
   const a = add.systems ?? [];
   const b = base.systems ?? [];
   return {
-    circles: add.circles ?? base.circles,
     rarities: add.rarities ?? base.rarities,
     systems: [...b.map((x) => ({ ...x, ...a.find((y) => y.id === x.id) })), ...a.filter((y) => !b.some((x) => x.id === y.id))]
   };
@@ -562,7 +607,7 @@ export class Ruleset {
   // The Rules page's foldouts: the ruleset's list, unknown names left out, or all of them.
   get magic(): Required<MagicRules> {
     const m = this.options.magic ?? {};
-    return { circles: m.circles ?? [], systems: m.systems ?? [], rarities: m.rarities ?? [] };
+    return { systems: m.systems ?? [], rarities: m.rarities ?? [] };
   }
 
   get attributes(): AttributeGroup[] { return this.options.attributes ?? ROOT.attributes ?? []; }
@@ -588,6 +633,8 @@ export class Ruleset {
   }
   get attitudes(): AttitudeRules { return this.options.attitudes ?? ROOT.attitudes!; }
   get attitudeNames(): string[] { return this.attitudes.table.map((r) => r.name); }
+  get ranks(): Record<string, RankDef> { return this.options.ranks ?? {}; }
+  get events(): Record<string, string> { return this.options.events ?? {}; }
   get retinue(): RetinueRules { return this.options.retinue ?? {}; }
   get creation(): CreationStep[] { return this.options.creation ?? []; }
   // Whether a creation step applies to a character so far (its "when" formula on me).

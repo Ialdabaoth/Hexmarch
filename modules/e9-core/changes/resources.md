@@ -1,0 +1,1 @@
+- Wizard and priest magic move to a class "resources" block (a list and a prepared slots pool; the wizard's armor rule becomes pool effects), circle names move from magic.circles to "ranks", and "events" names the renew button.

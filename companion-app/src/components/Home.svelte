@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { preparedOf } from '../lib/resources';
   import { app } from '../lib/app.svelte';
   import { rollEntry } from '../lib/layout/roll';
   import { sheetView, type RollRequest } from '../lib/render';
@@ -25,11 +26,11 @@
   // Use a preparation, or prepare a spent one again (it keeps its slot).
   function togglePrep(i: number) {
     const p = active?.data.inventory.prepared[i];
-    const magic = active && active.rules.getClass(active.classId).magic;
-    if (!p || !magic) return;
+    const prep = active && preparedOf(active.rules.getClass(active.classId));
+    if (!p || !prep) return;
     p.spent = !p.spent;
     app.persist();
-    app.notify(`${p.spent ? 'Used' : 'Prepared'}: ${p.magic || magic.prepared.toLowerCase()}`);
+    app.notify(`${p.spent ? 'Used' : 'Prepared'}: ${p.magic || prep.pool.label.toLowerCase()}`);
   }
 
   async function setPortrait(file: File) {

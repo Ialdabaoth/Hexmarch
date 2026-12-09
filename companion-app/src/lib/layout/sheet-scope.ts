@@ -3,7 +3,7 @@
 // under d.*. E9 and Materia Mundi keep their own rules engine (rules.ts), so d.* is that engine's
 // results as plain data; a root with only derive.json fills d.* from its tables instead.
 import { WORN_SLOTS, damage as dice, grips, itemLabel, type WeaponItem } from '../gear';
-import { byCircle } from '../magic';
+import { byCircle } from '../resources';
 import type { SheetView } from '../render';
 import { writeParts } from '../sheet';
 import { originLabel } from '../../rules/rules';
@@ -21,7 +21,6 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const inv = data.inventory;
   const g = v.gear;
   const parts = JSON.parse(JSON.stringify(writeParts(data))) as Record<string, unknown>;
-  const circleTag = (n: number) => (v.cls.magic?.circleWord === 'Rarity' ? v.circle(n) : String(n));
 
   // Preparations and empty slots together, by circle; filled slots come before empty ones of the same circle.
   const prepLines = [
@@ -93,14 +92,14 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     levels: v.levels.map((l) => ({ level: l.level, hp: l.hp, trained: l.training.length ? `Trained ${l.training.map(talentName).join(', ')}` : '', feat: l.feat ?? '' })),
     cls: { name: v.cls.name, book: v.cls.book ?? rules.name, page: v.cls.page, martial: v.cls.martial ?? '' },
     // Empty for a class without prepared magic.
-    magic: { prepared: v.cls.magic ? `${v.cls.magic.prepared}s` : '', book: v.cls.magic?.book ?? '' },
+    magic: { prepared: v.prep ? `${v.prep.pool.label}s` : '', book: v.prep?.list.label ?? '' },
     magicBlocked: blocked,
     prepLines: prepLines.slice(0, prepShown).map((l) => ({
       ...l,
-      tag: circleTag(l.circle),
+      tag: v.circle(l.circle),
       empty: !l.filled,
       magic: l.magic || '—',
-      text: l.filled ? `${l.spent ? '☒' : '☐'} ${circleTag(l.circle)} ${l.magic}` : `☐ ${circleTag(l.circle)}`,
+      text: l.filled ? `${l.spent ? '☒' : '☐'} ${v.circle(l.circle)} ${l.magic}` : `☐ ${v.circle(l.circle)}`,
       // A filled preparation can't be cast while blocked, but a spent one can still be prepared again.
       off: l.filled ? !l.spent && blocked : blocked
     })),

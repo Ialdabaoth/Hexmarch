@@ -1,25 +1,26 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { equipment, type Character } from '../lib/character';
-  import { armorEffect, byCircle, checkPreparations } from '../lib/magic';
+  import { byCircle, checkPreparations, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
 
-  // Fill an empty preparation slot from the book: anything of the slot's circle or lower.
+  // Fill an empty slot from the class's list: anything the slot's rank can hold.
   let { character: c, circle, onclose, inline = false }: { character: Character; circle: number; onclose: () => void; inline?: boolean } = $props();
 
-  let magic = $derived(c.rules.getClass(c.classId).magic!);
+  let prep = $derived(preparedOf(c.rules.getClass(c.classId))!);
+  let pool = $derived(prep.pool);
   let gear = $derived(equipment(c));
-  let armor = $derived(armorEffect(magic.armor, gear.worn?.type, !!(gear.main?.shield || gear.off?.shield)));
-  let label = $derived(magic.circleWord === 'Rarity' ? (['Common', 'Uncommon', 'Rare', 'Legendary'][circle - 1] ?? `Rarity ${circle}`) : `${circle}${['st', 'nd', 'rd'][circle - 1] ?? 'th'} circle`);
+  let effect = $derived(poolEffect(prep.res, pool.id, { armor: gear.worn, held: [gear.main, gear.off].filter((h) => !!h) }));
+  let label = $derived(rankName(c.rules, pool.rank, circle));
 
   function fits(n: number) {
-    return checkPreparations(magic.slots, c.level, [...c.data.inventory.prepared, { circle: n }], armor.penalty).over.length === 0;
+    return checkPreparations(pool.table ?? [], c.level, [...c.data.inventory.prepared, { circle: n }], effect.penalty, pool.holds).over.length === 0;
   }
-  let choices = $derived(byCircle(c.data.inventory.book).map(({ entry: b, i }) => ({ ...b, i, ok: b.circle <= circle && fits(b.circle) })));
+  let choices = $derived(byCircle(c.data.inventory.book).map(({ entry: b, i }) => ({ ...b, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) })));
 
   function choose(entry: { ref?: string; magic: string; circle: number }) {
     c.data.inventory.prepared.push({ ...(entry.ref ? { ref: entry.ref } : {}), magic: entry.magic, circle: entry.circle, spent: false });
     app.persist();
-    app.notify(`Prepared: ${entry.magic || magic.prepared.toLowerCase()}`);
+    app.notify(`Prepared: ${entry.magic || pool.label.toLowerCase()}`);
     onclose();
   }
 
@@ -32,17 +33,17 @@
 <!-- inline: inside a module's quick popup (layout/quick-*.html), which brings its own frame. -->
 <div class="scrim no-print" class:inline role="presentation" onclick={() => !inline && onclose()}>
   <div class="box" class:card={!inline} class:inline role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true} aria-label="Prepare" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
-    <div class="small muted">{c.name} · {label} {magic.prepared.toLowerCase()}</div>
+    <div class="small muted">{c.name} · {label} {pool.label.toLowerCase()}</div>
     <div class="list">
       {#each choices as b (b.i)}
         <button class="choice" disabled={!b.ok} onclick={() => choose(b)}>
-          <span>{b.magic || 'Unnamed'}</span><small>{magic.circleWord === 'Rarity' ? 'CURL'[b.circle - 1] : `${b.circle}${['st', 'nd', 'rd'][b.circle - 1] ?? 'th'}`}</small>
+          <span>{b.magic || 'Unnamed'}</span><small>{rankShort(c.rules, pool.rank, b.circle)}</small>
         </button>
       {/each}
     </div>
-    {#if !choices.length}<p class="small muted">Your {magic.book.toLowerCase()} is empty.</p>{/if}
+    {#if !choices.length}<p class="small muted">Your {prep.list.label.toLowerCase()} is empty.</p>{/if}
     <div class="row">
-      <button class="ghost grow" onclick={openMagic}>Edit {magic.book.toLowerCase()}</button>
+      <button class="ghost grow" onclick={openMagic}>Edit {prep.list.label.toLowerCase()}</button>
       <button class="primary grow" onclick={onclose}>Done</button>
     </div>
   </div>
