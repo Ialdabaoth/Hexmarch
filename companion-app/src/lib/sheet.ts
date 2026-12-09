@@ -9,7 +9,7 @@ import { roll, rollDie, type Rng } from './dice';
 import { ensureHoldings, holdersOf, resourcesOf, type Holding, type Holdings } from './resources';
 import { kindLevels, nextTrack, tracks } from './dualclass';
 import {
-  type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, eitherGrip, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
+  type Enchantment, armorStats, bookEntries, compactArmor, compactItem, compactWeapon, defaultLoadout, eitherGrip, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
   weaponStats, WORN_SLOTS, type ArmorItem, type CarriedItem, type Hands, type WeaponItem, type WornSlot
 } from './gear';
 import { DAMAGE_TYPES, isBuiltIn, RARITIES, entryRarities, fixedRarity, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
@@ -579,7 +579,7 @@ function intoBooks(rules: Ruleset, cls: CharacterClass, sheet: SheetData): Sheet
     if (!book) {
       const ref = rules.equipment.items.find((x) => x.holds === list.id);
       if (!ref) continue;
-      book = { ...newItem(rules, ref.name), entries: [] };
+      book = newItem(rules, ref.name);
       sheet.inventory.items.push(book);
     }
     book.entries = [...(book.entries ?? []), ...loose.map(({ ref, magic, circle }) => ({ ...(ref ? { ref } : {}), magic, circle }))];
@@ -606,7 +606,8 @@ function readItem(rules: Ruleset, x: any): CarriedItem[] {
   const item: CarriedItem = ref ? { id: text(x.id) || itemId(), ref, name, qty } : { ...newItem(rules, name, qty), id: text(x.id) || itemId() };
   // A book's entries are read like any list's (matched against the catalog).
   const holds = resolveItem(ref)?.holds;
-  const entries = Array.isArray(x.entries) || holds ? (Array.isArray(x.entries) ? x.entries : []).map((b: any) => readMagic(rules, listSystem(rules, holds), b)) : undefined;
+  // A book saved without entries gets those it comes written with.
+  const entries = Array.isArray(x.entries) ? x.entries.map((b: any) => readMagic(rules, listSystem(rules, holds), b)) : holds ? bookEntries(rules, ref) : undefined;
   return [{ ...item, ...(enchantment ? { enchantment } : {}), ...(entries ? { entries } : {}) }];
 }
 

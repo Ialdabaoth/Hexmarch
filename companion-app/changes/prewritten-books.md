@@ -1,0 +1,1 @@
+- A book added from the gear list comes written with the spells its equipment entry lists ("entries": magic ids of the same module, e.g. an Ars spellbook), and more can be added to it as you go. A book saved without entries gets them when read.

@@ -36,6 +36,8 @@ export interface EquipmentItem {
   // A book or other thing written in: the id of the rules list (class "resources") whose entries it carries,
   // e.g. "spellbook". Lose the item and you lose what is in it.
   holds?: string;
+  // What such an item comes written with: magic ids of the same file (an Ars spellbook's spells).
+  entries?: string[];
 }
 
 // A kind of magic: whatever ids the ruleset's rules.json "magic".systems name (arcane, divine, ...).
