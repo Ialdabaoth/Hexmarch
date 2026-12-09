@@ -56,8 +56,7 @@
     {"step": "saves", "do": "say", "label": "Saving throws drop by 1.", "when": "not (mechanics.attackProgression == 'all' or has(me.kinds, 'fighter'))"},
     {"step": "hp", "do": "hp", "label": "Roll a hit die for more HP"},
     {"step": "train", "do": "train", "label": "Skill to train", "when": "has(me.kinds, 'expert')"},
-    {"step": "schedule", "do": "schedule", "label": "Trains"},
-    {"step": "feat", "do": "feat", "label": "Fighter feat", "when": "has(me.kinds, 'fighter') and mod(me.level, 2) == 0", "unique": true}
+    {"step": "schedule", "do": "schedule", "label": "Trains"}
   ],
   "modifiers": {"hold": "slide", "spectrum": [{"id": "hard", "label": "Hard"}, {"id": "normal", "label": "Normal"}, {"id": "easy", "label": "Easy"}]},
   "formulas": {

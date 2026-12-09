@@ -211,8 +211,8 @@ describe('level-up steps from the rules (rules.json "levelup")', () => {
     return levelSteps(s).steps.map((x) => x.step);
   };
   it('gives each class its own steps', () => {
-    expect(dos('fighter')).toEqual(['throws', 'hp', 'schedule', 'feat']);
-    expect(dos('fighter', 1)).toEqual(['throws', 'hp', 'schedule']);
+    // E9 2E has no feats (they are Materia Mundi's, in the mm-feats option).
+    expect(dos('fighter')).toEqual(['throws', 'hp', 'schedule']);
     expect(dos('expert')).toEqual(['saves', 'hp', 'train', 'schedule']);
     expect(dos('wizard')).toEqual(['saves', 'hp', 'schedule']);
   });
@@ -229,10 +229,12 @@ describe('options change level-up steps by name', () => {
   it('replaces a step field by field and adds new ones after', async () => {
     const { extendRules } = await import('../rules/rules');
     const base = rulesFor('e9').options;
-    const out = extendRules(base, { id: 'x', name: 'X', levelup: [{ step: 'feat', when: 'mod(me.level, 2) == 0' }, { step: 'extra', do: 'say', label: 'More.' }] } as any);
-    const feat = out.levelup!.find((s) => s.step === 'feat')!;
-    expect(feat).toMatchObject({ do: 'feat', unique: true, when: 'mod(me.level, 2) == 0' });
+    const out = extendRules(base, { id: 'x', name: 'X', levelup: [{ step: 'feat', do: 'feat', label: 'Feat', when: 'mod(me.level, 2) == 0', unique: true }, { step: 'extra', do: 'say', label: 'More.' }] } as any);
+    const out2 = extendRules(out, { id: 'y', name: 'Y', levelup: [{ step: 'feat', when: 'mod(me.level, 2) == 1' }] } as any);
+    expect(out.levelup!.find((s) => s.step === 'feat')).toMatchObject({ when: 'mod(me.level, 2) == 0' });
+    expect(out2.levelup!.find((s) => s.step === 'feat')).toMatchObject({ when: 'mod(me.level, 2) == 1' });
     expect(out.levelup!.at(-1)!.step).toBe('extra');
+    expect(out2.levelup!.find((s) => s.step === 'feat')).toMatchObject({ do: 'feat', unique: true });
     expect(out.creation!.map((s) => s.step)).toEqual(base.creation!.map((s) => s.step));
   });
 });

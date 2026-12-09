@@ -1,1 +1,1 @@
-- New "levelup" steps (throws or saves drop, hit die, expert training, scheduled training, fighter feat at even levels) and mechanics.maxLevel 10.
+- New "levelup" steps (throws or saves drop, hit die, expert training, scheduled training) and mechanics.maxLevel 10. E9 2E has no feats; the mm-feats option adds a feat step.
