@@ -30,7 +30,7 @@
   let magic = $derived.by((): MagicEntry[] => {
     if (!data) return [];
     const seen = new Set<string>(), out: MagicEntry[] = [];
-    for (const b of [...data.inventory.book, ...data.inventory.prepared]) {
+    for (const b of Object.values(data.resources).flatMap((h) => (Array.isArray(h) ? h : []))) {
       const e = b.ref ? resolve(b.ref) : undefined;
       if (e && 'system' in e && !seen.has(e.id)) { seen.add(e.id); out.push(e); }
     }

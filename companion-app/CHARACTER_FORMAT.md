@@ -25,7 +25,7 @@ A character is saved and exported in **four parts**, so each can be shared, kept
 | Part | Holds |
 |---|---|
 | `stats` | `origin`, `class` (XP and level-ups), `abilities`, `followers` |
-| `gear` | the inventory: armor, weapons, items, what's worn and wielded, spellbook and preparations |
+| `gear` | the inventory: armor, weapons, items, what's worn and wielded; and `resources`: spellbook, preparations, counters |
 | `knowledge` | what the character knows: dated entries pointing into a module (see below) |
 | `flavor` | `name`, `portrait`, `notes` |
 
@@ -33,13 +33,13 @@ Every file starts with the same header (`format`, `version`, `id`, `rules`, and 
 
 - **Export JSON** on a sheet writes the whole character. Below it, **Export one part only** writes a file with the header and that one part (Stats, Gear, Knowledge, or Name, portrait and notes). A gear file carries the custom equipment it uses.
 - **Load a part** on a sheet, or Import on the Party tab, reads any of these files. The parts in the file replace the same parts of the character with that `id`; the parts it leaves out stay as they are. A file without `stats` needs the character to be on the device already.
-- **Export all** writes `{ "format": "hexmarch-characters", "version": 4, "characters": [ ... ] }`, each one a whole character. Import accepts any of these, so sheets can also be written or edited by hand.
+- **Export all** writes `{ "format": "hexmarch-characters", "version": 5, "characters": [ ... ] }`, each one a whole character. Import accepts any of these, so sheets can also be written or edited by hand.
 - Older files, with every field at the top level (version 3 and before), still import. The device keeps its own copy in that flat layout.
 
 ```json
 {
   "format": "hexmarch-character",
-  "version": 4,
+  "version": 5,
   "id": "c0ffee00-0000-4000-8000-000000000001",
   "rules": "mm",
   "flavor": {
@@ -82,10 +82,9 @@ Every file starts with the same header (`format`, `version`, `id`, `rules`, and 
       { "id": "i1", "ref": "mm:lockpicking-tools", "name": "Lockpicking tools" },
       { "id": "i2", "ref": "mm:dungeoneers-kit", "name": "Dungeoneer's kit" },
       { "id": "i3", "name": "Lucky coin" }
-    ],
-    "book": [],
-    "prepared": []
+    ]
   },
+  "resources": {},
   "knowledge": [
     { "session": 3, "module": "isle-of-mists", "place": "crom-cave-g", "how": "scouted alone" },
     { "session": 3, "module": "isle-of-mists", "hex": "world:6950:2611" }
@@ -148,19 +147,27 @@ Field names below are the ones inside each part (`inventory.armor` is `gear.armo
   `dweomersmith`. A combined class joins its parts with `+`, as in `fighter+dweomersmith`;
   `mm` dwarves, elves, gnomes and beastfolk always use one (elves use three:
   `fighter+expert+druid`).
-- Magic-users carry their magic in `inventory`, since preparations are physical
-  objects. `book` is the spellbook, prayer book or craftbook (a druid's known glamours),
-  and `prepared` lists each preparation and what it holds. Magic from the equipment
-  file has a `ref` and its name in `magic`; its circle comes from the file. Anything
-  else is written in with its `circle`: the spell circle, or the rarity for dweomers
-  (1 common, 2 uncommon, 3 rare, 4 legendary). A dweomer that can be made at several
-  rarities keeps its `circle` too. A plain name that matches the class's magic in the
-  equipment file gets its `ref` on import.
+- `resources` holds what the character keeps of each list and pool its class's rules
+  give it (rules.json class `"resources"`), keyed by their ids: a wizard's `spellbook`
+  and `prepared`, a priest's `prayerbook`, a druid's `glamours`, a dweomersmith's
+  `craftbook`. A list or a slots pool is a list of entries; a slots pool's entries
+  also say whether they are `spent`. A counter pool keeps its uses, `{ "used": 2 }`;
+  a free pool keeps nothing. Exported files carry `resources` in the `gear` part.
+  Magic from the equipment file has a `ref` and its name in `magic`; its circle comes
+  from the file. Anything else is written in with its `circle`: the spell circle, or
+  the rarity for dweomers (1 common, 2 uncommon, 3 rare, 4 legendary). A dweomer that
+  can be made at several rarities keeps its `circle` too. A plain name that matches
+  the list's magic in the equipment file gets its `ref` on import.
 
   ```json
-  "book": [{ "ref": "mm:bless", "magic": "Bless" }, { "magic": "Saint Brendan's Blessing", "circle": 3 }],
-  "prepared": [{ "ref": "mm:bless", "magic": "Bless", "spent": false }]
+  "resources": {
+    "prayerbook": [{ "ref": "mm:bless", "magic": "Bless" }, { "magic": "Saint Brendan's Blessing", "circle": 3 }],
+    "prepared": [{ "ref": "mm:bless", "magic": "Bless", "spent": false }]
+  }
   ```
+
+  Sheets before version 5 kept these as `inventory.book` and `inventory.prepared`;
+  they move to the class's list and pool ids when read (until 0.8).
 - `inventory.armor`, `inventory.weapons` and `inventory.items` are items. `worn` is the `id` of the armor
   being worn and `wielded` holds the `id`s of the weapons in the main and off hands
   (`""` for an empty hand; the same `id` twice for a medium weapon held two-handed).

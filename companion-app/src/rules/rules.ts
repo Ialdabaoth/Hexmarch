@@ -506,9 +506,13 @@ export interface ResourcePool {
   holds?: 'lower' | 'same';
   // The rules event that brings it back (rules.json "events").
   refresh?: string;
+  // counter: how many it holds, by level from 1 (or one number for every level).
+  max?: number | number[];
+  // counter: what spending an entry of the "from" list costs, by its rank value; 1 when left out.
+  cost?: { rank?: string; map: Record<string, number> };
 }
 export interface ResourceEffect {
-  // less: slots taken off each rank of this pool.
+  // less: slots taken off each rank of this pool (a counter: off its max, from the first number).
   pool?: string;
   less?: number[];
   // This pool can't be spent while the condition holds.

@@ -1,0 +1,1 @@
+- The screen sheet's magic panel shows for any class with rules "resources" (d.resources.any), so a class with only counter or free pools gets it too.

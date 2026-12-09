@@ -1,7 +1,8 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { classLevel, equipment, type Character } from '../lib/character';
-  import { byCircle, checkPreparations, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
+  import { byCircle, checkPreparations, entriesOf, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
+  import type { Preparation } from '../lib/sheet';
 
   // Fill an empty slot from the class's list: anything the slot's rank can hold.
   let { character: c, circle, onclose, inline = false }: { character: Character; circle: number; onclose: () => void; inline?: boolean } = $props();
@@ -13,12 +14,12 @@
   let label = $derived(rankName(c.rules, pool.rank, circle));
 
   function fits(n: number) {
-    return checkPreparations(pool.table ?? [], classLevel(c, prep.owner), [...c.data.inventory.prepared, { circle: n }], effect.penalty, pool.holds).over.length === 0;
+    return checkPreparations(pool.table ?? [], classLevel(c, prep.owner), [...entriesOf<Preparation>(c.data.resources, pool.id), { circle: n }], effect.penalty, pool.holds).over.length === 0;
   }
-  let choices = $derived(byCircle(c.data.inventory.book).map(({ entry: b, i }) => ({ ...b, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) })));
+  let choices = $derived(byCircle(entriesOf(c.data.resources, prep.list.id)).map(({ entry: b, i }) => ({ ...b, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) })));
 
   function choose(entry: { ref?: string; magic: string; circle: number }) {
-    c.data.inventory.prepared.push({ ...(entry.ref ? { ref: entry.ref } : {}), magic: entry.magic, circle: entry.circle, spent: false });
+    entriesOf<Preparation>(c.data.resources, pool.id).push({ ...(entry.ref ? { ref: entry.ref } : {}), magic: entry.magic, circle: entry.circle, spent: false });
     app.persist();
     app.notify(`Prepared: ${entry.magic || pool.label.toLowerCase()}`);
     onclose();

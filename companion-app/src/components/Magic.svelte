@@ -3,7 +3,8 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import { classLevel, equipment, type Character } from '../lib/character';
-  import { byCircle, checkPreparations, listLimit, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues } from '../lib/resources';
+  import { byCircle, checkPreparations, entriesOf, listLimit, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
+  import type { Preparation } from '../lib/sheet';
   import { magicLevel, magicLevels, resolveMagic } from '../equipment/equipment';
 
   let { character: c }: { character: Character } = $props();
@@ -12,6 +13,9 @@
   let prep = $derived(preparedOf(c.rules.getClass(c.classId))!);
   let list = $derived(prep.list);
   let pool = $derived(prep.pool);
+  // What the sheet holds of them, by their ids.
+  let book = $derived(entriesOf(c.data.resources, list.id));
+  let prepared = $derived(entriesOf<Preparation>(c.data.resources, pool.id));
   let ranks = $derived(rankValues(c.rules, pool.rank));
   let table = $derived(pool.table ?? []);
   // The level of the class the magic belongs to (a dual-classed fighter/wizard's wizard level).
@@ -19,13 +23,13 @@
   // What this level may prepare, and which preparations don't fit it.
   let gear = $derived(equipment(c));
   let effect = $derived(poolEffect(prep.res, pool.id, { armor: gear.worn, held: [gear.main, gear.off].filter((h) => !!h) }));
-  let limits = $derived(checkPreparations(table, mLevel, c.data.inventory.prepared, effect.penalty, pool.holds));
+  let limits = $derived(checkPreparations(table, mLevel, prepared, effect.penalty, pool.holds));
   // Some lists hold only so many at each level.
   let knownMax = $derived(listLimit(list, mLevel));
-  let knownFull = $derived(knownMax != null && c.data.inventory.book.length >= knownMax);
+  let knownFull = $derived(knownMax != null && book.length >= knownMax);
   // A spent preparation is an empty slot, so only unspent ones take up room.
   function fits(circle: number) {
-    const held = c.data.inventory.prepared.filter((p) => !p.spent);
+    const held = prepared.filter((p) => !p.spent);
     return checkPreparations(table, mLevel, [...held, { circle }], effect.penalty, pool.holds).over.length === 0;
   }
   let allowedText = $derived(
@@ -49,7 +53,7 @@
   function addToBook() {
     if (!addRef) return;
     const m = catalog.find((x) => x.ref === addRef);
-    c.data.inventory.book.push(m ? { ref: m.ref, magic: m.name, circle: m.levels[0] } : { magic: '', circle: 1 });
+    book.push(m ? { ref: m.ref, magic: m.name, circle: m.levels[0] } : { magic: '', circle: 1 });
     addRef = '';
     save();
   }
@@ -65,7 +69,6 @@
   const about = (ref: string | undefined) => resolveMagic(ref);
 
   function prepare(entry?: { ref?: string; magic: string; circle: number }) {
-    const prepared = c.data.inventory.prepared;
     prepared.push({ ...(entry?.ref ? { ref: entry.ref } : {}), magic: entry?.magic ?? '', circle: entry?.circle ?? 1, spent: false });
     // The new one goes into an emptied slot: clear spent ones until everything fits.
     const spent = () => prepared.map((p, i) => ({ p, i })).filter(({ p }) => p.spent).sort((a, b) => a.p.circle - b.p.circle);
@@ -76,27 +79,27 @@
   }
 
   function use(i: number) {
-    const p = c.data.inventory.prepared[i];
+    const p = prepared[i];
     if (!p) return;
     p.spent = !p.spent;
     save();
     if (p.spent) app.notify(`${pool.label} used: ${p.magic || 'unnamed'}`);
   }
 
-  // The pool's refresh event (E9: sunrise or sunset): spent preparations are made again.
+  // The pool's refresh event (E9: rest): every pool it brings back is made again.
   function renew() {
-    for (const p of c.data.inventory.prepared) p.spent = false;
+    const done = refreshPools(c.rules.getClass(c.classId), c.data.resources, pool.refresh!);
     save();
-    app.notify(`${pool.label}s renewed`);
+    if (done.length) app.notify(`${refreshLabel}: ${done.join(', ')} renewed`);
   }
 </script>
 
-<p class="small muted">{pool.label}s are physical items you carry; they go in the exported inventory.</p>
+<p class="small muted">{pool.label}s are physical items you carry; they go in the exported gear.</p>
 
 <h3>{pool.label}s</h3>
 <p class="small muted">Level {mLevel}: {allowedText || 'none'}{effect.lessened ? ` (fewer while wearing ${gear.worn?.name ?? 'armor'})` : ''}.{pool.holds !== 'same' ? ' Lower ones can go in higher slots.' : ''}</p>
 {#if effect.blockedBy}<p class="small failure">You can't use your {pool.label.toLowerCase()}s while using {effect.blockedBy}.</p>{/if}
-{#each byCircle(c.data.inventory.prepared) as { entry: p, i } (p)}
+{#each byCircle(prepared) as { entry: p, i } (p)}
   <div class="prep" class:spent={p.spent} class:over={limits.over.includes(i)}>
     {#if fixedLevel(p.ref)}
       <span class="level">{circleName(p.circle)}</span>
@@ -111,7 +114,7 @@
       <input bind:value={p.magic} onchange={save} placeholder="What it holds" aria-label="Prepared magic" />
     {/if}
     <button onclick={() => use(i)} disabled={!p.spent && !!effect.blockedBy}>{p.spent ? 'Spent' : 'Use'}</button>
-    <button class="ghost" aria-label="Remove" onclick={() => { c.data.inventory.prepared.splice(i, 1); save(); }}>✕</button>
+    <button class="ghost" aria-label="Remove" onclick={() => { prepared.splice(i, 1); save(); }}>✕</button>
   </div>
 {/each}
 {#if limits.over.length}
@@ -119,15 +122,15 @@
 {/if}
 <div class="row">
   <button class="ghost" onclick={() => prepare()} disabled={!fits(1)}>+ Add {pool.label.toLowerCase()}</button>
-  {#if refreshLabel && c.data.inventory.prepared.some((p) => p.spent)}<button onclick={renew}>{refreshLabel}</button>{/if}
+  {#if refreshLabel && prepared.some((p) => p.spent)}<button onclick={renew}>{refreshLabel}</button>{/if}
 </div>
 
-<details open={c.data.inventory.book.length > 0}>
-  <summary><strong>{list.label}</strong> <span class="small muted" class:failure={knownMax != null && c.data.inventory.book.length > knownMax}>({c.data.inventory.book.length}{knownMax != null ? ` of ${knownMax}` : ''})</span></summary>
-  {#if knownMax != null && c.data.inventory.book.length > knownMax}
+<details open={book.length > 0}>
+  <summary><strong>{list.label}</strong> <span class="small muted" class:failure={knownMax != null && book.length > knownMax}>({book.length}{knownMax != null ? ` of ${knownMax}` : ''})</span></summary>
+  {#if knownMax != null && book.length > knownMax}
     <p class="small failure">Level {mLevel} can know {knownMax}; forget one to learn another.</p>
   {/if}
-  {#each byCircle(c.data.inventory.book) as { entry: b, i } (b)}
+  {#each byCircle(book) as { entry: b, i } (b)}
     <div class="prep">
       {#if fixedLevel(b.ref)}
         <span class="level">{circleName(b.circle)}</span>
@@ -142,7 +145,7 @@
         <input bind:value={b.magic} onchange={save} placeholder="Name" aria-label="Book entry" />
       {/if}
       <button onclick={() => prepare(b)} disabled={!fits(b.circle)}>Prepare</button>
-      <button class="ghost" aria-label="Remove" onclick={() => { c.data.inventory.book.splice(i, 1); save(); }}>✕</button>
+      <button class="ghost" aria-label="Remove" onclick={() => { book.splice(i, 1); save(); }}>✕</button>
     </div>
     {#if about(b.ref)}{@const m = about(b.ref)!}<p class="small muted about">{m.tags?.length ? `${m.tags.join(' ')} · ` : ''}<PageRef page={m.page} href={wikiForEntry(b.ref!)} />. {m.summary ?? ''}</p>{/if}
   {/each}
@@ -159,9 +162,9 @@
       <option value="custom">Something else…</option>
     </select>
   {:else}
-    <button class="ghost" disabled={knownFull} onclick={() => { c.data.inventory.book.push({ magic: '', circle: 1 }); save(); }}>+ Add to {list.label.toLowerCase()}</button>
+    <button class="ghost" disabled={knownFull} onclick={() => { book.push({ magic: '', circle: 1 }); save(); }}>+ Add to {list.label.toLowerCase()}</button>
   {/if}
-  {#if knownFull && knownMax === c.data.inventory.book.length}<span class="small muted">Full for level {mLevel}: forget one to learn another.</span>{/if}
+  {#if knownFull && knownMax === book.length}<span class="small muted">Full for level {mLevel}: forget one to learn another.</span>{/if}
 </details>
 
 <style>

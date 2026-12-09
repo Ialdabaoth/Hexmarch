@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Character, freshState, defaultTalents, quickFollower, talentThreshold } from './character';
-import { createSheet, importFile, levelSteps, levelUp, readSheet, writeSheet } from './sheet';
+import { createSheet, importFile, levelSteps, levelUp, readSheet, writeParts, writeSheet } from './sheet';
 import { RULESETS, rulesFor } from '../rules/rules';
 import { magicLevel, resolve, type MagicEntry } from '../equipment/equipment';
 
@@ -55,37 +55,59 @@ describe('character sheet', () => {
     expect(c.sheet.levels()[1].feat).toBe('Domain: Hearth');
   });
 
-  it('keeps magic in the inventory', () => {
+  it("keeps magic under the class's list and pool ids", () => {
     const s = createSheet({ name: 'A', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities) });
-    s.inventory.book.push({ magic: 'Bless', circle: 1 });
-    s.inventory.prepared.push({ magic: 'Bless', circle: 1, spent: true });
+    expect(s.resources).toEqual({ prayerbook: [], prepared: [] });
+    (s.resources.prayerbook as any[]).push({ magic: 'Bless', circle: 1 });
+    (s.resources.prepared as any[]).push({ magic: 'Bless', circle: 1, spent: true });
     // Bless is in the Compendium's miracles: it gets a reference and its real circle.
-    expect(readSheet(JSON.parse(JSON.stringify(s))).inventory.prepared).toEqual([{ ref: 'mm:bless', magic: 'Bless', circle: 2, spent: true }]);
+    expect(readSheet(JSON.parse(JSON.stringify(s))).resources.prepared).toEqual([{ ref: 'mm:bless', magic: 'Bless', circle: 2, spent: true }]);
+  });
+
+  // Remove with the converter at 0.8.
+  it('moves an old inventory.book and inventory.prepared to resource ids once', () => {
+    const s = JSON.parse(JSON.stringify(createSheet({ name: 'A', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities) })));
+    delete s.resources;
+    s.inventory.book = [{ magic: 'Bless', circle: 1 }];
+    s.inventory.prepared = [{ magic: 'Bless', circle: 1, spent: false }];
+    const back = readSheet(s);
+    expect(back.resources.prayerbook).toEqual([{ ref: 'mm:bless', magic: 'Bless', circle: 2 }]);
+    expect(back.resources.prepared).toEqual([{ ref: 'mm:bless', magic: 'Bless', circle: 2, spent: false }]);
+    expect('book' in back.inventory).toBe(false);
+    expect((writeSheet(back) as any).inventory.book).toBeUndefined();
+  });
+
+  it("keeps a counter's uses and carries resources in the gear part", () => {
+    const s = createSheet({ name: 'A', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities) });
+    s.resources.luck = { used: 2 };
+    const parts = writeParts(s, ['gear']) as any;
+    expect(parts.gear.resources.luck).toEqual({ used: 2 });
+    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(s)))).resources.luck).toEqual({ used: 2 });
   });
 
   it('keeps magic that is not in the equipment file as written', () => {
     const s = createSheet({ name: 'A', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities) });
-    s.inventory.book.push({ magic: 'Saint Brendan\'s Blessing', circle: 3 });
+    (s.resources.prayerbook as any[]).push({ magic: 'Saint Brendan\'s Blessing', circle: 3 });
     const back = readSheet(JSON.parse(JSON.stringify(writeSheet(s))));
-    expect(back.inventory.book).toEqual([{ magic: "Saint Brendan's Blessing", circle: 3 }]);
+    expect(back.resources.prayerbook).toEqual([{ magic: "Saint Brendan's Blessing", circle: 3 }]);
   });
 
   it('saves a book reference without its circle unless the file leaves it open', () => {
     const s = createSheet({ name: 'D', origin: 'dwarf', classId: 'dweomersmith', abilities, talentBase: defaultTalents(abilities) });
-    s.inventory.book.push({ magic: 'Flying Blade', circle: 3 }, { magic: 'Mirror Shield', circle: 1 });
+    (s.resources.craftbook as any[]).push({ magic: 'Flying Blade', circle: 3 }, { magic: 'Mirror Shield', circle: 1 });
     const back = readSheet(JSON.parse(JSON.stringify(s)));
     // A Flying Blade comes in several rarities, so the sheet's choice stands; a Mirror Shield is always rare, and
     // its circle is the rules' circle for a rare shield (2E: 4th).
     const rare = magicLevel(resolve('mm:mirror-shield') as MagicEntry, RULESETS.find((r) => r.id === 'mm')!.magicSystem('dweomer'));
-    expect(back.inventory.book).toEqual([
+    expect(back.resources.craftbook).toEqual([
       { ref: 'mm:flying-blade', magic: 'Flying Blade', circle: 3 },
       { ref: 'mm:mirror-shield', magic: 'Mirror Shield', circle: rare }
     ]);
-    expect((writeSheet(back) as any).inventory.book).toEqual([
+    expect((writeSheet(back) as any).resources.craftbook).toEqual([
       { ref: 'mm:flying-blade', magic: 'Flying Blade', circle: 3 },
       { ref: 'mm:mirror-shield', magic: 'Mirror Shield' }
     ]);
-    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(back)))).inventory.book).toEqual(back.inventory.book);
+    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(back)))).resources.craftbook).toEqual(back.resources.craftbook);
   });
 
   it('only accepts images as portraits', () => {
@@ -118,7 +140,7 @@ describe('equipment references (format version 3)', () => {
     const sword = s.inventory.weapons.find((x) => x.type === 'Longsword')!;
     sword.bonus = 1;
     const saved = writeSheet(s) as any;
-    expect(saved.version).toBe(4);
+    expect(saved.version).toBe(5);
     expect(saved.inventory.weapons.find((x: { id: string }) => x.id === sword.id)).toEqual({ id: sword.id, ref: 'mm:longsword', name: 'Longsword', bonus: 1 });
     expect(saved.inventory.armor[0]).toEqual({ id: s.inventory.armor[0].id, ref: 'mm:heavy-armor', name: 'Plate armor' });
     expect(JSON.stringify(saved.inventory)).not.toMatch(/"size"|"encumbrance"|"properties"/);
