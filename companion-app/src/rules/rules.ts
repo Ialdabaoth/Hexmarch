@@ -10,6 +10,7 @@ import e9Options from '../../../modules/e9-core/rules.json';
 import { CORE_RULES } from './core-modules';
 import { hasProcedure, proceduresFor, runProcedure, type ProcedureLib } from './procedures';
 import { catalogFor, type Catalog, type MagicSystem } from '../equipment/equipment';
+import { formulaNumber } from './formula';
 
 export type AbilityId = 'con' | 'str' | 'dex' | 'int' | 'wis' | 'cha';
 
@@ -33,11 +34,56 @@ export interface Ability {
   saveHint: string;
 }
 
-// The root ruleset's (e9-core rules.json) character data: abilities in rolling order, skills, ability scores,
-// attitudes, NPC traits and worn slots. A Ruleset's own getters give its layered copy; these are for engine code that
-// has no ruleset at hand. The ids (con, agility, ...) are the E9 engine's keys.
+// What a character is made of (rules.json "attributes", CHARACTER_MODEL.md section 1): groups the rules name, each
+// with its items; a derived group's values come from its formula (or an item's own), worked out with me = the character.
+export interface AttributeItem {
+  id: string;
+  label: string;
+  short?: string;
+  hint?: string;
+  formula?: string;
+  // Anything else is the module's own, for its formulas and layouts (a save's "ability", an ability's "save").
+  [key: string]: unknown;
+}
+export interface AttributeGroup {
+  group: string;
+  label: string;
+  type: 'score' | 'target' | 'track' | 'rung' | 'text' | 'choice' | 'flag';
+  range?: [number, number];
+  derived?: boolean;
+  check?: string;
+  formula?: string;
+  items: AttributeItem[];
+}
+// How a roll on a group works (rules.json "checks", CHARACTER_MODEL.md section 2).
+export interface CheckDef {
+  label?: string;
+  dice: string;
+  against?: 'target' | 'value';
+  add?: 'value';
+  pass?: 'atleast' | 'atmost';
+}
+
+// The E9 engine (this file, character.ts, sheet.ts) still reads three groups by these ids; the rest of the app
+// takes everything from the rules. Moving that engine into rules formulas and procedures is CHARACTER_MODEL.md's
+// next slices.
+const ENGINE = { abilities: 'abilities', saves: 'saves', skills: 'skills' } as const;
+
+function abilitiesOf(groups: AttributeGroup[]): Ability[] {
+  const saves = groups.find((g) => g.group === ENGINE.saves)?.items ?? [];
+  return (groups.find((g) => g.group === ENGINE.abilities)?.items ?? []).map((a) => {
+    const save = saves.find((x) => x.ability === a.id);
+    return { id: a.id as AbilityId, name: a.label, short: a.short ?? a.label, save: save?.label ?? '', saveHint: save?.hint ?? '' };
+  });
+}
+function skillsOf(groups: AttributeGroup[]): Talent[] {
+  return (groups.find((g) => g.group === ENGINE.skills)?.items ?? []).map((t) => ({ id: t.id as TalentId, name: t.label, ability: t.ability as AbilityId, use: t.hint ?? '' }));
+}
+
+// The root ruleset's (e9-core rules.json) character data. A Ruleset's own getters give its layered copy; these are
+// for engine code that has no ruleset at hand. The ids (con, agility, ...) are the E9 engine's keys.
 const ROOT = e9Options as unknown as RulesetOptions;
-export const ABILITIES: Ability[] = ROOT.abilities!;
+export const ABILITIES: Ability[] = abilitiesOf(ROOT.attributes ?? []);
 
 export interface Talent {
   id: TalentId;
@@ -46,7 +92,7 @@ export interface Talent {
   use: string;
 }
 
-export const TALENTS: Talent[] = ROOT.skills!;
+export const TALENTS: Talent[] = skillsOf(ROOT.attributes ?? []);
 
 // A 3d6 total to an ability score, by the ruleset's score table (rules.json "scores").
 export function abilityFromRoll(total: number, scores: ScoreRow[] = ROOT.scores!): number {
@@ -341,8 +387,10 @@ export interface RulesetOptions {
   extends?: string;
   magic?: MagicRules;
   bestiary?: BestiaryRules;
-  abilities?: Ability[];
-  skills?: Talent[];
+  attributes?: AttributeGroup[];
+  checks?: Record<string, CheckDef>;
+  // Named formulas the others use (E9 "throw": a save or attack target from x).
+  formulas?: Record<string, string>;
   scores?: ScoreRow[];
   attitudes?: AttitudeRules;
   npcTraits?: string[][];
@@ -382,8 +430,16 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     magic: extendMagic(base.magic, add.magic),
     bestiary: { ...base.bestiary, ...add.bestiary },
     damage: { ...base.damage, ...add.damage },
+    attributes: extendAttributes(base.attributes, add.attributes),
+    checks: { ...base.checks, ...add.checks },
+    formulas: { ...base.formulas, ...add.formulas },
     equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
   };
+}
+
+// Attributes: a group with a base one's id replaces it, new groups follow.
+function extendAttributes(base: AttributeGroup[] = [], add: AttributeGroup[] = []): AttributeGroup[] {
+  return [...base.map((g) => add.find((x) => x.group === g.group) ?? g), ...add.filter((x) => !base.some((g) => g.group === x.group))];
 }
 
 export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures', 'lore'] as const;
@@ -434,8 +490,21 @@ export class Ruleset {
     return { circles: m.circles ?? [], systems: m.systems ?? [], rarities: m.rarities ?? [] };
   }
 
-  get abilities(): Ability[] { return this.options.abilities ?? ABILITIES; }
-  get skills(): Talent[] { return this.options.skills ?? TALENTS; }
+  get attributes(): AttributeGroup[] { return this.options.attributes ?? ROOT.attributes ?? []; }
+  attributeGroup(id: string): AttributeGroup | undefined { return this.attributes.find((g) => g.group === id); }
+  get checks(): Record<string, CheckDef> { return this.options.checks ?? {}; }
+  get abilities(): Ability[] { return abilitiesOf(this.attributes); }
+  get skills(): Talent[] { return skillsOf(this.attributes); }
+
+  // A derived attribute's value: the item's own formula, else its group's, with me = the character's values
+  // (level, class, and every attribute by id) and item = the attribute itself.
+  derived(group: string, id: string, me: Record<string, unknown>): number {
+    const g = this.attributeGroup(group);
+    const item = g?.items.find((x) => x.id === id);
+    const src = item?.formula ?? g?.formula;
+    if (!g || !item || !src) throw new Error(`${this.name} has no formula for ${group} "${id}"`);
+    return formulaNumber(src, { me, item, mechanics: this.mechanics });
+  }
   get attitudes(): AttitudeRules { return this.options.attitudes ?? ROOT.attitudes!; }
   get attitudeNames(): string[] { return this.attitudes.table.map((r) => r.name); }
   scoreLabel(score: number): string { return (this.options.scores ?? ROOT.scores!).find((r) => r.score === score)?.label ?? ''; }
@@ -511,9 +580,11 @@ export class Ruleset {
     return t;
   }
 
-  // Saving throw threshold from ability + level (p. 10, E9 p. 11).
+  // A save or attack target from x = ability + level: the rules' "throw" formula (E9 p. 11).
   throw(abilityPlusLevel: number): number {
-    return Math.min(20, Math.max(this.mechanics.throwMin, 15 - abilityPlusLevel));
+    const src = this.options.formulas?.throw ?? ROOT.formulas?.throw;
+    if (!src) throw new Error(`${this.name} has no "throw" formula`);
+    return formulaNumber(src, { x: abilityPlusLevel, mechanics: this.mechanics });
   }
 
   attack(classId: ClassId, ability: number, level: number): number {
