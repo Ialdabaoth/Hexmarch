@@ -2,7 +2,7 @@
 // gear, and later magic). Sheets will point into them with references like
 // "mm:longsword". The format is documented in EQUIPMENT_FORMAT.md.
 
-import type { ArmorKind, ArmorType, GearCatalog, WeaponKind, WeaponSize } from '../rules/rules';
+import type { ArmorKind, ArmorType, GearCatalog, MagicSystemDef, WeaponKind, WeaponSize } from '../rules/rules';
 import mmEquipment from '../../../modules/mm-core/equipment.json';
 import e9Equipment from '../../../modules/e9-core/equipment.json';
 
@@ -113,16 +113,41 @@ export type MagicEffect = EffectCommon &
     | { text: string }
   );
 
-// Circles 1-5, or rarity as 1 (common) to 4 (legendary), which is how preparation slots
-// count them. Undefined when a dweomer can be made at several rarities.
-export function magicLevel(e: MagicEntry): number | undefined {
-  if (e.system !== 'dweomer') return e.circle;
-  return e.rarity ? RARITIES.indexOf(e.rarity) + 1 : undefined;
+// The rarities a dweomer can be made at (a fixed one, its list, or all of them).
+export function entryRarities(e: MagicEntry): Rarity[] {
+  return e.rarity ? [e.rarity] : (e.rarities ?? RARITIES);
 }
 
-export function magicLevels(e: MagicEntry): number[] {
+// A rarity system's circles by form (rules.json magic.systems[].circles, 2E: a common potion is 1st circle, a common
+// enchantment 2nd): the first table whose forms/except matches the entry's form.
+function circleTable(e: MagicEntry, sys: MagicSystemDef | undefined): Record<string, number> | undefined {
+  const form = e.form ?? '';
+  const t = sys?.circles?.find((c) => (!c.forms || c.forms.includes(form)) && !(c.except ?? []).includes(form));
+  return t as Record<string, number> | undefined;
+}
+
+// The preparation circle of a dweomer at a rarity, from its system's circles (rules.json); undefined when the
+// rules give none (Heph 2026-12-09: the app has no notion of circles or rarities beyond what the rules give it).
+export function rarityCircle(e: MagicEntry, r: Rarity, sys?: MagicSystemDef): number | undefined {
+  const n = circleTable(e, sys)?.[r];
+  return typeof n === 'number' ? n : undefined;
+}
+
+// Whether a dweomer comes at one rarity only (its sheet entry need not save one).
+export function fixedRarity(e: MagicEntry): boolean {
+  return entryRarities(e).length === 1;
+}
+
+// Its preparation circle, when it has exactly one. sys = the entry's magic system from the rules.
+export function magicLevel(e: MagicEntry, sys?: MagicSystemDef): number | undefined {
+  if (e.system !== 'dweomer') return e.circle;
+  return e.rarity ? rarityCircle(e, e.rarity, sys) : undefined;
+}
+
+// Every circle the entry can be prepared at: none for a rarity the rules give no circle for its form.
+export function magicLevels(e: MagicEntry, sys?: MagicSystemDef): number[] {
   if (e.system !== 'dweomer') return e.circle ? [e.circle] : [];
-  return (e.rarity ? [e.rarity] : e.rarities ?? RARITIES).map((r) => RARITIES.indexOf(r) + 1);
+  return entryRarities(e).flatMap((r) => rarityCircle(e, r, sys) ?? []);
 }
 
 export interface EquipmentFileData {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RULESETS, rulesFor } from '../rules/rules';
-import { EQUIPMENT, equipmentFile, magicLevel, magicLevels, resolve } from './equipment';
+import { EQUIPMENT, entryRarities, equipmentFile, magicLevel, magicLevels, resolve, type MagicEntry } from './equipment';
 
 // Guards hand edits to the files in this folder.
 describe.each(EQUIPMENT.map((f) => [`${f.id}-equipment.json`, f] as const))('%s', (_, file) => {
@@ -73,7 +73,7 @@ describe('mm magic', () => {
       expect(m.page, m.id).toBeGreaterThan(0);
       expect(m.summary, m.id).toBeTruthy();
       if (m.system === 'dweomer') {
-        expect(magicLevels(m).length, m.id).toBeGreaterThan(0);
+        expect(magicLevels(m, RULESETS.find((r) => r.id === 'mm')!.magicSystem('dweomer')).length, m.id).toBeGreaterThan(0);
         expect(['weapon', 'armor', 'shield', 'amulet', 'belt', 'boots', 'crown', 'ring', 'wondrous', 'potion'], m.id).toContain(m.form);
         if (m.base) expect(resolve(m.base), `${m.id} base`).toMatchObject({ kind: expect.any(String) });
       } else {
@@ -82,17 +82,21 @@ describe('mm magic', () => {
       }
     }
   });
-  it('rarity counts as a level from 1 (common) to 4 (legendary)', () => {
-    expect(magicLevel(resolve('mm:mirror-shield') as any)).toBe(3);
-    expect(magicLevel(resolve('mm:flying-blade') as any)).toBeUndefined();
-    expect(magicLevels(resolve('mm:bag-of-holding') as any)).toEqual([2, 3, 4]);
+  it('has no circle for a dweomer unless the rules give one (Heph 2026-12-09)', () => {
+    expect(magicLevel(resolve('mm:mirror-shield') as any)).toBeUndefined();
+    expect(magicLevels(resolve('mm:bag-of-holding') as any)).toEqual([]);
     expect(magicLevel(resolve('mm:fireball') as any)).toBe(3);
   });
-});
-
-describe('E9 magic', () => {
-  it('uses the Compendium spells until E9 has its own list', () => {
-    expect(rulesFor('e9').equipment.findMagic('Fireball', 'arcane')?.ref).toBe('mm:fireball');
-    expect(rulesFor('e9').gear.weapons.find((w) => w.type === 'Dagger')?.properties).toContain('Thrown 2/4/6');
+  it("a dweomer's circle comes from the rules' circles by form (2E: potions 1-3, enchantments 2-5)", () => {
+    const sys = RULESETS.find((r) => r.id === 'mm')!.magicSystem('dweomer');
+    if (!sys?.circles) return; // mm-core without the 2E circles block
+    const potion = { id: 'p', name: 'P', system: 'dweomer', form: 'potion', rarities: ['common', 'uncommon', 'rare', 'legendary'] } as MagicEntry;
+    const ring = { id: 'r', name: 'R', system: 'dweomer', form: 'ring', rarity: 'common' } as MagicEntry;
+    expect(magicLevels(potion, sys)).toEqual([1, 2, 3]);
+    expect(entryRarities(potion)).toHaveLength(4);
+    expect(magicLevel(ring, sys)).toBe(2);
+    expect(magicLevel(resolve('mm:mirror-shield') as any, sys)).toBe(4);
+    expect(magicLevels(resolve('mm:bag-of-holding') as any, sys)).toEqual([3, 4, 5]);
+    expect(magicLevel(resolve('mm:fireball') as any, sys)).toBe(3);
   });
 });

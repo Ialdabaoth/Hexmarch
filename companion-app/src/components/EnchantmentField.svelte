@@ -5,7 +5,7 @@
   import { app } from '../lib/app.svelte';
   import type { Enchantment } from '../lib/gear';
   import type { Catalog, MagicEntry, Rarity } from '../equipment/equipment';
-  import { RARITIES, magicLevel, magicLevels, resolveMagic } from '../equipment/equipment';
+  import { RARITIES, entryRarities, fixedRarity, resolveMagic } from '../equipment/equipment';
   import { elementsOf, describeEffect, enchantmentRarity } from '../lib/magic-effects';
 
   // The enchantment box on an item: a dweomer from the equipment file (which makes the
@@ -15,7 +15,7 @@
   let choices = $derived(catalog.magicOf('dweomer').filter((m) => forms.includes(m.form)).sort((a, b) => a.name.localeCompare(b.name)));
   let e = $derived(item.enchantment);
   let entry = $derived(resolveMagic(e?.ref));
-  let levels = $derived(entry ? magicLevels(entry) : []);
+  let rarities = $derived(entry ? entryRarities(entry) : []);
   let effects = $derived(e && entry?.effects ? entry.effects.map((x) => describeEffect(x, enchantmentRarity(e, entry), e.element)) : []);
   // An elemental item's element is chosen when it's made.
   let elemental = $derived(!!entry?.effects?.some((x) => JSON.stringify(x).includes('"elemental"')));
@@ -32,8 +32,7 @@
     else if (ref === 'custom') item.enchantment = { name: '' };
     else {
       const m = choices.find((x) => x.ref === ref)!;
-      const fixed = magicLevel(m);
-      item.enchantment = { ref, name: m.name, ...(fixed === undefined ? { rarity: RARITIES[magicLevels(m)[0] - 1] } : {}) };
+      item.enchantment = { ref, name: m.name, ...(!fixedRarity(m) ? { rarity: entryRarities(m)[0] } : {}) };
     }
     save();
   }
@@ -61,10 +60,10 @@
     <p class="small muted note"><PageRef page={entry.page} href={wikiForEntry(e.ref)} />. {entry.summary}</p>
     {#if effects.length}<p class="small note effects">{effects.join('. ')}.</p>{/if}
     <div class="fields">
-      {#if levels.length > 1}
+      {#if rarities.length > 1}
         <label>Rarity
           <select bind:value={e.rarity} onchange={save}>
-            {#each levels as n}<option value={RARITIES[n - 1]}>{RARITY_NAMES[n - 1]}</option>{/each}
+            {#each rarities as r}<option value={r}>{label(r)}</option>{/each}
           </select>
         </label>
       {/if}

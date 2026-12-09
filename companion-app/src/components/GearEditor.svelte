@@ -4,7 +4,7 @@
   import { app } from '../lib/app.svelte';
   import type { Character } from '../lib/character';
   import { armorStats, defense, grips, itemId, newArmor, newItem, newWeapon, weaponStats, type ArmorItem, type WeaponItem } from '../lib/gear';
-  import { magicLevel, magicLevels, RARITIES, resolveItem, type EquipmentItem } from '../equipment/equipment';
+  import { entryRarities, fixedRarity, RARITIES, resolveItem, type EquipmentItem } from '../equipment/equipment';
   import EnchantmentField from './EnchantmentField.svelte';
   import type { ArmorType } from '../rules/rules';
 
@@ -30,7 +30,7 @@
     const m = carriedMagic.find((x) => x.ref === addMagicRef);
     addMagicRef = '';
     if (!m) return;
-    const rarity = magicLevel(m) === undefined ? { rarity: RARITIES[magicLevels(m)[0] - 1] } : {};
+    const rarity = !fixedRarity(m) ? { rarity: entryRarities(m)[0] } : {};
     inv.items.push({ id: itemId(), name: m.name, qty: 1, enchantment: { ref: m.ref, name: m.name, ...rarity } });
     save();
   }
