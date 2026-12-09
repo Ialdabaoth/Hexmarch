@@ -1,0 +1,1 @@
+- Attack throws use the fighter class level (me.kindlevel.fighter) and level-up steps look at the class gaining the level (me.levelling) and skip the hit die on a dual-class catching-up level; the leftover "_about" step is gone.

@@ -1,7 +1,7 @@
 // Everything a rendered sheet shows. Printouts are records, so they use the sheet's
 // permanent values and leave current HP blank; the home screen passes the live state.
 
-import { Character, attackThresholds, carrying, equipment, freshState, type LiveState, hasExpertise, hitDieLabel, saveThreshold, xpToNext } from './character';
+import { Character, attackThresholds, classLevel, carrying, equipment, freshState, type LiveState, hasExpertise, hitDieLabel, saveThreshold, xpToNext } from './character';
 import type { SheetData } from './sheet';
 import type { DamagePart } from './checks';
 import type { RollMod } from './roll-mods';
@@ -32,7 +32,7 @@ export function sheetView(data: SheetData, live?: LiveState) {
     // What stops prepared magic being cast, e.g. a wizard's chain mail: the item's name.
     magicBlockedBy: effect.blockedBy,
     // The circle of each slot this level hasn't filled yet (spent preparations still fill theirs).
-    emptySlots: prep ? emptySlots(checkPreparations(prep.pool.table ?? [], c.level, data.inventory.prepared, effect.penalty, prep.pool.holds)) : [],
+    emptySlots: prep ? emptySlots(checkPreparations(prep.pool.table ?? [], classLevel(c, prep.owner), data.inventory.prepared, effect.penalty, prep.pool.holds)) : [],
     // Every attribute group the rules give, with values (rules.json "attributes").
     groups: attributeGroups(c),
     abilities: c.rules.abilities.map((a) => ({ ...a, score: signed(c.abilities[a.id]), threshold: saveThreshold(c, a.id) })),

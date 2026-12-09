@@ -27,7 +27,7 @@ export interface Validation {
 type T = 'number' | 'string' | 'bool' | 'any';
 
 // What the app puts in me for every character: its level, class id, the class's kinds (fighter, expert...) and hit die bonus.
-const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number' };
+const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number', kindlevel: 'any', levelling: 'any', catchup: 'bool' };
 const ARITY: Record<string, [number, number]> = {
   if: [3, 3], min: [1, 99], max: [1, 99], floor: [1, 1], ceil: [1, 1], round: [1, 1], abs: [1, 1],
   clamp: [3, 3], mod: [2, 2], lookup: [2, 99], sum: [1, 1], count: [1, 1], has: [2, 2], try: [2, 2]
@@ -258,7 +258,7 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
   const recorded = groups.filter((g) => !g.derived);
   for (const end of [0, 1] as const) {
     for (let level = 1; level <= 20; level++) {
-      const meValues: Record<string, unknown> = { level, class: '', kinds: [], hitdiebonus: 0 };
+      const meValues: Record<string, unknown> = { level, class: '', kinds: [], hitdiebonus: 0, kindlevel: {}, levelling: [], catchup: false };
       for (const g of recorded) for (const it of g.items) meValues[it.id] = g.range ? g.range[end] : NUMBER_TYPES.has(g.type) ? 0 : '';
       for (const g of groups.filter((x) => x.derived)) {
         for (const it of g.items) {

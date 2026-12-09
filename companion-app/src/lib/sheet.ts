@@ -7,6 +7,7 @@
 
 import { roll, rollDie, type Rng } from './dice';
 import { preparedOf } from './resources';
+import { kindLevels, nextTrack, tracks } from './dualclass';
 import {
   type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, eitherGrip, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
   weaponStats, WORN_SLOTS, type ArmorItem, type CarriedItem, type Hands, type WeaponItem, type WornSlot
@@ -52,7 +53,9 @@ export type Tally = number;
 
 export type AbilityEntry = { score: number } & Partial<Record<TalentId, Tally>>;
 
-export type LevelupEntry = { level: number; hp: number; feat?: string } & Partial<Record<TalentId, Tally>>;
+// class: which class gained the level once dual-classed (the second's id, or the first's after they alternate);
+// catchup: a second-class level before it caught up (no hit die). Both left out for everyone else.
+export type LevelupEntry = { level: number; hp: number; feat?: string; class?: ClassId; catchup?: true } & Partial<Record<TalentId, Tally>>;
 
 export type Abilities = Record<AbilityId, number>;
 
@@ -112,9 +115,12 @@ export interface SheetData {
   subtype?: string;
   form?: string;
   class: {
+    // A dual-classed character's is "<first>+<second>" (see dualclass.ts).
     name: ClassId;
     xp: number;
     levelups: LevelupEntry[];
+    // The class taken during play, when dual-classed.
+    second?: ClassId;
   };
   // By the rules' ability ids: a bare score, or a score with the skill steps trained under it.
   abilities: Record<AbilityId, number | AbilityEntry>;
@@ -229,8 +235,9 @@ export class CharacterSheet {
     return rulesFor(this.data.rules);
   }
 
+  // The highest class level (dual-classing: saves and hit dice follow it, Heph 2026-12-09).
   level(): number {
-    return Math.max(1, this.data.class.levelups.length);
+    return tracks(this.data).level;
   }
 
   // Max HP: the sum of the "hp" tallies.
@@ -354,35 +361,76 @@ export interface LevelUpChoice {
   training?: TalentId;
   feat?: string;
   hpRoll?: number;
+  // A dual-classed character whose classes are level: which one trains ("base" or "second").
+  track?: 'base' | 'second';
+}
+
+// What a level-up is: which class gains it (all of a combined class's parts, or one track of a dual-classed
+// character), the class's new level, the character's new level, and whether it is a catching-up level.
+export function levelGain(sheet: SheetData, track?: 'base' | 'second') {
+  const t = tracks(sheet);
+  const next = nextTrack(t);
+  const which = next === 'choose' ? (track ?? 'base') : next;
+  const id = which === 'second' ? t.second! : t.base;
+  const classLevel = (which === 'second' ? t.secondLevel : t.baseLevel) + 1;
+  const catchup = which === 'second' && !t.parity && classLevel <= t.baseLevel;
+  const level = Math.max(t.level, classLevel);
+  return { tracks: t, which, id, classLevel, catchup, level, choose: next === 'choose' };
 }
 
 // The rules' level-up steps that apply to this character at the level it is gaining.
-export function levelSteps(sheet: SheetData): { steps: LevelStep[]; me: Record<string, unknown>; level: number } {
+export function levelSteps(sheet: SheetData, track?: 'base' | 'second'): { steps: LevelStep[]; me: Record<string, unknown>; level: number } {
   const rules = rulesFor(sheet.rules);
-  const level = sheet.class.levelups.length + 1;
-  const me = rules.me(sheet.class.name, Object.fromEntries(rules.abilities.map((a) => [a.id, abilityScore(sheet, a.id)])), level);
-  return { steps: rules.levelup.filter((s) => rules.stepApplies(s, me)), me, level };
+  const g = levelGain(sheet, track);
+  const gaining = rules.getClass(g.id);
+  const kindlevel = kindLevels(rules, g.tracks);
+  for (const p of gaining.parts ?? [gaining]) kindlevel[p.kind] = Math.max(kindlevel[p.kind] ?? 0, g.classLevel);
+  const scores = Object.fromEntries(rules.abilities.map((a) => [a.id, abilityScore(sheet, a.id)]));
+  const me = rules.me(sheet.class.name, scores, g.level, { kindlevel, levelling: (gaining.parts ?? [gaining]).map((p) => p.kind), catchup: g.catchup });
+  return { steps: rules.levelup.filter((s) => rules.stepApplies(s, me)), me, level: g.level };
 }
 
 // Gaining a level (rules.json "levelup") adds an entry to the chronicle: the hit die rolled, any skill training
 // (picked by a "train" step, fixed by a "schedule" step) and a feat or note. XP restarts at 0.
 export function levelUp(sheet: SheetData, choice: LevelUpChoice, rng: Rng = Math.random): LevelupEntry {
   const rules = rulesFor(sheet.rules);
-  const cls = rules.getClass(sheet.class.name);
-  const { steps, me, level: next } = levelSteps(sheet);
+  const g = levelGain(sheet, choice.track);
+  // The class gaining the level: every part of a combined class, or one track of a dual-classed character.
+  const cls = rules.getClass(g.id);
+  const { steps, me, level: next } = levelSteps(sheet, choice.track);
   const has = (d: LevelStep['do']) => steps.some((s) => s.do === d);
-  const entry: LevelupEntry = { level: next, hp: choice.hpRoll ?? (has('hp') ? rollHitDie(rules, me, rng) : 0) };
+  // Hit points: a die from an "hp" step, plus any fixed amounts ("fixed").
+  const fixed = steps.filter((s) => s.do === 'hp' && s.fixed !== undefined).reduce((n, s) => n + (s.fixed ?? 0), 0);
+  const rolled = steps.some((s) => s.do === 'hp' && s.fixed === undefined);
+  // An entry's "level" is its place in the chronicle; the character's level is worked out from the classes.
+  const entry: LevelupEntry = { level: sheet.class.levelups.length + 1, hp: choice.hpRoll ?? (rolled ? rollHitDie(rules, me, rng) : 0) + fixed };
+  if (g.tracks.second) {
+    entry.class = g.id;
+    if (g.catchup) entry.catchup = true;
+  }
   // A combined class can do both: one part picks, another trains on schedule.
-  if (has('train') && choice.training && rules.trainableAt(cls, next).includes(choice.training)) {
+  if (has('train') && choice.training && rules.trainableAt(cls, g.classLevel).includes(choice.training)) {
     entry[choice.training] = 1;
   }
-  // Each class part that trains a skill this level counts, even the same skill twice.
-  if (has('schedule')) for (const t of scheduledTraining(cls, next)) entry[t] = (entry[t] ?? 0) + 1;
+  // Each class part that trains a skill at its new class level counts, even the same skill twice.
+  if (has('schedule')) for (const t of scheduledTraining(cls, g.classLevel)) entry[t] = (entry[t] ?? 0) + 1;
   const feat = choice.feat?.trim();
   if (feat) entry.feat = feat;
   sheet.class.levelups.push(entry);
   sheet.class.xp = 0;
   return entry;
+}
+
+// Taking a second class (rules "dualclass"): it costs all current XP, and its first level comes at once, a
+// catching-up level with its class's benefits (a fighter's +2 hit points, an expert's skill).
+export function startSecondClass(sheet: SheetData, second: ClassId): void {
+  sheet.class.second = second;
+  sheet.class.name = `${sheet.class.name}+${second}`;
+  sheet.class.xp = 0;
+}
+export function takeSecondClass(sheet: SheetData, second: ClassId, choice: Omit<LevelUpChoice, 'track'> = {}, rng: Rng = Math.random): LevelupEntry {
+  startSecondClass(sheet, second);
+  return levelUp(sheet, { ...choice, track: 'second' }, rng);
 }
 
 // ---- Reading sheets from files -------------------------------------------------
@@ -636,7 +684,10 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
 
   const given: unknown[] = Array.isArray(f.class.levelups) ? f.class.levelups : [];
   if (!given.length) fail(name, 'class.levelups needs at least the level 1 entry');
-  if (given.length > 10) fail(name, 'more than 10 levels');
+  // A dual-classed character has an entry for each class level, so up to twice the level cap.
+  const maxEntries = (rules.mechanics.maxLevel ?? 10) * 2;
+  if (given.length > maxEntries) fail(name, `more than ${maxEntries} level-ups`);
+  const second = typeof f.class.second === 'string' && cls.id.split('+').includes(f.class.second) ? (f.class.second as ClassId) : undefined;
   const levelups: LevelupEntry[] = given.map((rawEntry, i) => {
     const r = (rawEntry ?? {}) as Record<string, unknown>;
     const level = i + 1;
@@ -648,6 +699,15 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
       if (key === 'level' || key === 'hp') continue;
       if (key === 'feat') {
         if (typeof t === 'string' && t.trim()) entry.feat = t.trim();
+        continue;
+      }
+      // Dual-classing: which class gained it, and a catching-up level.
+      if (key === 'class') {
+        if (second && typeof t === 'string' && t) entry.class = t;
+        continue;
+      }
+      if (key === 'catchup') {
+        if (second && t === true) entry.catchup = true;
         continue;
       }
       const step = parseTally(t);
@@ -670,7 +730,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
     origin: f.origin,
     ...(typeof f.subtype === 'string' && f.subtype.trim() ? { subtype: f.subtype.trim() } : {}),
     ...(typeof f.form === 'string' && f.form.trim() ? { form: f.form.trim() } : {}),
-    class: { name: cls.id, xp: Number.isInteger(f.class.xp) && f.class.xp >= 0 ? f.class.xp : 0, levelups },
+    class: { name: cls.id, xp: Number.isInteger(f.class.xp) && f.class.xp >= 0 ? f.class.xp : 0, levelups, ...(second ? { second } : {}) },
     abilities,
     inventory: {
       ...readGear(rules, inv),

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
-  import { equipment, type Character } from '../lib/character';
+  import { classLevel, equipment, type Character } from '../lib/character';
   import { byCircle, checkPreparations, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
 
   // Fill an empty slot from the class's list: anything the slot's rank can hold.
@@ -13,7 +13,7 @@
   let label = $derived(rankName(c.rules, pool.rank, circle));
 
   function fits(n: number) {
-    return checkPreparations(pool.table ?? [], c.level, [...c.data.inventory.prepared, { circle: n }], effect.penalty, pool.holds).over.length === 0;
+    return checkPreparations(pool.table ?? [], classLevel(c, prep.owner), [...c.data.inventory.prepared, { circle: n }], effect.penalty, pool.holds).over.length === 0;
   }
   let choices = $derived(byCircle(c.data.inventory.book).map(({ entry: b, i }) => ({ ...b, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) })));
 
