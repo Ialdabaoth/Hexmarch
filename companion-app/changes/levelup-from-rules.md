@@ -1,2 +1,3 @@
 - Levelling up follows the rules' "levelup" steps: what the panel says drops, the hit die (the rules' die plus their "hitbonus" formula), which classes pick a skill to train, scheduled training, and when a feat is chosen. The level cap comes from the rules too. Class kinds are the rules' own words, and formulas gain mod().
 - An option module's "creation" or "levelup" step with a base step's name changes just the fields it gives (MM feats can open the feat step to experts); new steps follow.
+- A creation "feat" step (an option's level-one feat) asks for the feat in the builder and records it at level 1.

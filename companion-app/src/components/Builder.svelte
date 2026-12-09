@@ -45,6 +45,8 @@
   let talentBase = $state<Record<TalentId, number>>(defaultTalents(zeroAbilities(), startRules));
   let classId = $state<ClassId>(startRules.origins[0].classes[0]);
   let firstTraining = $state<TalentId | undefined>(undefined);
+  // A creation "feat" step (an option's level-one feat): the feat named.
+  let firstFeat = $state('');
   let swapA = $state<AbilityId>(startRules.abilities[0]?.id ?? '');
   let swapB = $state<AbilityId>(startRules.abilities[1]?.id ?? '');
   let swapped = $state(false);
@@ -55,7 +57,8 @@
   let me = $derived(rules.me(classId, abilities, 1));
   let steps = $derived(rules.creation.filter((st) => rules.stepApplies(st, me)));
   let training = $derived(steps.some((st) => st.do === 'train'));
-  let ready = $derived((rolled || manual) && talentSpreadValid(abilities, talentBase, rules) && (!training || !!firstTraining));
+  let featStep = $derived(steps.find((st) => st.do === 'feat'));
+  let ready = $derived((rolled || manual) && talentSpreadValid(abilities, talentBase, rules) && (!training || !!firstTraining) && (!featStep || !!firstFeat.trim()));
 
   // Switching rules starts the character over: origins and classes differ.
   function pickRules(id: string) {
@@ -67,6 +70,7 @@
     rolls = {};
     manual = false;
     firstTraining = undefined;
+    firstFeat = '';
     classId = rulesFor(id).origins[0].classes[0];
     pickOrigin(rulesFor(id).origins[0].id);
   }
@@ -159,7 +163,7 @@
   }
 
   async function create() {
-    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, subtype, form, classId, abilities, talentBase, firstTraining });
+    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, subtype, form, classId, abilities, talentBase, firstTraining, ...(featStep ? { firstFeat } : {}) });
     await app.add(sheet);
     app.view = { name: 'sheet', id: sheet.id };
   }
@@ -282,6 +286,13 @@
         <option value={undefined}>Choose…</option>
         {#each rules.trainableAt(cls, 1) as t}<option value={t}>{rules.attributeLabel(t)}</option>{/each}
       </select>
+    </section>
+    {:else if st.do === 'feat'}
+    <section class="card">
+      <h3>{i + 1}. {st.label}</h3>
+      <input bind:value={firstFeat} list="first-feats" placeholder={st.label} aria-label={st.label} />
+      {#if cls.feats}<datalist id="first-feats">{#each cls.feats as f}<option value={f}></option>{/each}</datalist>{/if}
+      {#if st.about}<p class="small muted">{st.about}</p>{/if}
     </section>
     {:else if st.do === 'name'}
     <section class="card">

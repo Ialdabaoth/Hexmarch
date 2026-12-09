@@ -238,3 +238,10 @@ describe('options change level-up steps by name', () => {
     expect(out.creation!.map((s) => s.step)).toEqual(base.creation!.map((s) => s.step));
   });
 });
+
+describe('a creation feat step', () => {
+  it('records the level-one feat in the chronicle', () => {
+    const s = createSheet({ name: 'F', rules: 'e9', origin: 'human', classId: 'fighter', abilities, talentBase: defaultTalents(abilities), firstFeat: ' Cleave ' });
+    expect(s.class.levelups[0].feat).toBe('Cleave');
+  });
+});

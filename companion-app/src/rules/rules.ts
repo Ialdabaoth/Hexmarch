@@ -99,7 +99,7 @@ export interface LevelStep {
 
 export interface CreationStep {
   step: string;
-  do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'name';
+  do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'feat' | 'name';
   label: string;
   about?: string;
   group?: string;

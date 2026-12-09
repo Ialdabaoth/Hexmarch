@@ -296,6 +296,8 @@ export interface DraftCharacter {
   // Starting talent thresholds after ability adjustments (6, 5 or 4).
   talentBase: Record<TalentId, number>;
   firstTraining?: TalentId;
+  // From a creation "feat" step.
+  firstFeat?: string;
 }
 
 export function createSheet(d: DraftCharacter): SheetData {
@@ -316,6 +318,7 @@ export function createSheet(d: DraftCharacter): SheetData {
   const first: LevelupEntry = { level: 1, hp: rules.startingHp(rules.me(d.classId, d.abilities, 1)) };
   // A creation train step (E9 experts, p. 11) trains a skill at level one too; the builder asks only when it applies.
   if (d.firstTraining) first[d.firstTraining] = 1;
+  if (d.firstFeat?.trim()) first.feat = d.firstFeat.trim();
   const kit = parseKit(rules, cls.gear);
   return {
     format: FORMAT,
