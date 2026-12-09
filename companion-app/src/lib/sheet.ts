@@ -6,7 +6,7 @@
 // character.ts adds current HP and temporary boosts or debuffs on top.
 
 import { roll, rollDie, type Rng } from './dice';
-import { ensureHoldings, resourcesOf, type Holding, type Holdings } from './resources';
+import { ensureHoldings, holdersOf, resourcesOf, type Holding, type Holdings } from './resources';
 import { kindLevels, nextTrack, tracks } from './dualclass';
 import {
   type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, eitherGrip, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
@@ -560,6 +560,33 @@ function readHoldings(rules: Ruleset, cls: CharacterClass, raw: unknown): Holdin
   return ensureHoldings(cls, out);
 }
 
+// The catalog system a list holds, found on any class of the rules that has it.
+function listSystem(rules: Ruleset, listId: string | undefined): MagicSystem | undefined {
+  if (!listId) return undefined;
+  for (const c of rules.classes) for (const l of resourcesOf(c)?.res.lists ?? []) if (l.id === listId) return l.holds?.system;
+  return undefined;
+}
+
+// A list kept in items (rules "in": "item") has its entries written in a carried book. Entries held for it under
+// resources (older sheets, and the converter below) go into the first such book, which is added if there is none.
+function intoBooks(rules: Ruleset, cls: CharacterClass, sheet: SheetData): SheetData {
+  for (const list of resourcesOf(cls)?.res.lists ?? []) {
+    if (list.in !== 'item') continue;
+    const loose = sheet.resources[list.id];
+    delete sheet.resources[list.id];
+    if (!Array.isArray(loose) || !loose.length) continue;
+    let book = holdersOf(list, sheet.inventory.items)[0];
+    if (!book) {
+      const ref = rules.equipment.items.find((x) => x.holds === list.id);
+      if (!ref) continue;
+      book = { ...newItem(rules, ref.name), entries: [] };
+      sheet.inventory.items.push(book);
+    }
+    book.entries = [...(book.entries ?? []), ...loose.map(({ ref, magic, circle }) => ({ ...(ref ? { ref } : {}), magic, circle }))];
+  }
+  return sheet;
+}
+
 // CONVERTER, remove at 0.8 (Heph 2026-12-09): sheets saved before resources were kept by id held a magic-user's
 // list as inventory.book and its preparations as inventory.prepared. They move once to the class's list and slots
 // pool ids the first time the sheet is read.
@@ -587,7 +614,10 @@ function readItem(rules: Ruleset, x: any): CarriedItem[] {
   if (!name) return [];
   const qty = Math.max(1, count(x.qty, 1));
   const item: CarriedItem = ref ? { id: text(x.id) || itemId(), ref, name, qty } : { ...newItem(rules, name, qty), id: text(x.id) || itemId() };
-  return [enchantment ? { ...item, enchantment } : item];
+  // A book's entries are read like any list's (matched against the catalog).
+  const holds = resolveItem(ref)?.holds;
+  const entries = Array.isArray(x.entries) || holds ? (Array.isArray(x.entries) ? x.entries : []).map((b: any) => readMagic(rules, listSystem(rules, holds), b)) : undefined;
+  return [{ ...item, ...(enchantment ? { enchantment } : {}), ...(entries ? { entries } : {}) }];
 }
 
 // A dweomer: { ref, rarity, charges, quality, cursed }, a bare ref ("mm:earthbreaker"),
@@ -763,7 +793,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
   });
 
   const inv = f.inventory ?? {};
-  return {
+  const sheet: SheetData = {
     format: FORMAT,
     version: FORMAT_VERSION,
     rules: normalizeRulesId(f.rules),
@@ -790,6 +820,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
     knowledge: readKnowledge(f.knowledge),
     notes: String(f.notes ?? '')
   };
+  return intoBooks(rules, cls, sheet);
 }
 
 // Accepts one sheet, a bundle from "Export all", or a plain array of sheets. `existing` finds the
@@ -812,7 +843,7 @@ export function writeSheet(d: SheetData): object {
       ...inv,
       armor: inv.armor.map(compactArmor),
       weapons: inv.weapons.map(compactWeapon),
-      items: inv.items.map(compactItem),
+      items: inv.items.map((i) => ({ ...compactItem(i), ...(i.entries ? { entries: i.entries.map((b) => compactMagic(rules, b)) } : {}) })),
       ...(inv.equipped ? { equipped: inv.equipped } : {})
     },
     resources: Object.fromEntries(Object.entries(d.resources).map(([id, h]) => [id, Array.isArray(h) ? h.map((b) => ('tag' in b && b.tag ? { tag: b.tag, circle: b.circle, spent: (b as Preparation).spent } : compactMagic(rules, b))) : h]))

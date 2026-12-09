@@ -1,0 +1,1 @@
+- The wizard's spellbook list is kept "in" items, and the Spellbook item "holds" it, so spells live in the book you carry.

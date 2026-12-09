@@ -64,6 +64,8 @@ export interface CarriedItem {
   qty: number;
   // Rings, amulets, potions and other magic items carry their dweomer here.
   enchantment?: Enchantment;
+  // What is written in it, for an item that holds a list (equipment "holds": a spellbook's spells).
+  entries?: { ref?: string; magic: string; circle: number }[];
 }
 
 // Ids of the weapons in the main and off hands ("" for empty). A medium weapon held in

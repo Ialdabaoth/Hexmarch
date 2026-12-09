@@ -21,7 +21,7 @@
   let choices = $derived(
     pool.prepares === 'tag'
       ? prepTags(c.rules, prep.list).map((t, i) => ({ tag: t, magic: t, circle, i, ok: fits(circle) }))
-      : byCircle(listEntries(c.rules, prep.list, c.data.resources)).map(({ entry: b, i }) => ({ ...b, tag: undefined, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) }))
+      : byCircle(listEntries(c.rules, prep.list, c.data)).map(({ entry: b, i }) => ({ ...b, tag: undefined, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) }))
   );
 
   function choose(entry: { ref?: string; tag?: string; magic: string; circle: number }) {

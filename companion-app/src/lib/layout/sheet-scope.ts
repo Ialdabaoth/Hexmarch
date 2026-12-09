@@ -3,7 +3,7 @@
 // under d.*. E9 and Materia Mundi keep their own rules engine (rules.ts), so d.* is that engine's
 // results as plain data; a root with only derive.json fills d.* from its tables instead.
 import { WORN_SLOTS, damage as dice, grips, itemLabel, twoHandsOnly, type WeaponItem } from '../gear';
-import { byCircle, entriesOf, resourcesOf } from '../resources';
+import { byCircle, entriesOf, listEntries, resourcesOf } from '../resources';
 import type { SheetView } from '../render';
 import { writeParts, type Preparation } from '../sheet';
 import { meOf } from '../character';
@@ -24,7 +24,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const parts = JSON.parse(JSON.stringify(writeParts(data))) as Record<string, unknown>;
   // The class's list and slots pool, held under their ids (empty for a class without prepared magic).
   const prepared = v.prep ? entriesOf<Preparation>(data.resources, v.prep.pool.id) : [];
-  const book = v.prep ? entriesOf(data.resources, v.prep.list.id) : [];
+  // A list known whole prints nothing; one kept in books prints what they hold.
+  const book = v.prep && !v.prep.list.all ? listEntries(v.c.rules, v.prep.list, data) : [];
 
   // Preparations and empty slots together, by circle; filled slots come before empty ones of the same circle.
   const prepLines = [

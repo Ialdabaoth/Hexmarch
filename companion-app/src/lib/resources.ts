@@ -4,7 +4,8 @@
 
 import type { CharacterClass, ClassResources, RankDef, ResourceList, ResourcePool, Ruleset } from '../rules/rules';
 import type { BookEntry, Preparation } from './sheet';
-import { magicLevels } from '../equipment/equipment';
+import { magicLevels, resolveItem } from '../equipment/equipment';
+import type { CarriedItem } from './gear';
 
 // What a character holds of each list and pool, by its id (CHARACTER_MODEL 4.6): a list's entries, a slots pool's
 // preparations, a counter's uses. A free pool keeps nothing.
@@ -103,7 +104,7 @@ export function resourcesOf(cls: CharacterClass): { res: ClassResources; owner: 
 // second class taken in play). What it already holds stays, even for a class it no longer has.
 export function ensureHoldings(cls: CharacterClass, held: Holdings): Holdings {
   const res = resourcesOf(cls)?.res;
-  for (const l of res?.lists ?? []) if (!l.all) held[l.id] ??= [];
+  for (const l of res?.lists ?? []) if (!l.all && l.in !== 'item') held[l.id] ??= [];
   for (const p of res?.pools ?? []) {
     if (p.kind === 'slots') held[p.id] ??= [];
     else if (p.kind === 'counter') held[p.id] ??= { used: 0 };
@@ -119,9 +120,16 @@ export function entriesOf<T extends BookEntry = BookEntry>(held: Holdings, id: s
 
 // A list's entries: what the sheet holds, or for a list known whole ("all"), every catalog entry it holds, lowest
 // rank first, at its lowest rank.
-export function listEntries(rules: Ruleset, list: ResourceList, held: Holdings): BookEntry[] {
-  if (!list.all) return entriesOf(held, list.id);
+// A list kept in items is everything written in the books the character carries.
+export function listEntries(rules: Ruleset, list: ResourceList, data: { resources: Holdings; inventory: { items: CarriedItem[] } }): BookEntry[] {
+  if (list.in === 'item') return holdersOf(list, data.inventory.items).flatMap((i) => i.entries ?? []);
+  if (!list.all) return entriesOf(data.resources, list.id);
   return catalogOf(rules, list).map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
+}
+
+// The carried items a list is kept in: those whose equipment entry "holds" its id (a wizard's spellbooks).
+export function holdersOf(list: ResourceList, items: CarriedItem[]): CarriedItem[] {
+  return list.in === 'item' ? items.filter((i) => resolveItem(i.ref)?.holds === list.id) : [];
 }
 
 // What the equipment files offer a list, with the ranks each entry can be had at, lowest first.

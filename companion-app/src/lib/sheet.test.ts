@@ -65,16 +65,28 @@ describe('character sheet', () => {
   });
 
   // Remove with the converter at 0.8.
-  it('moves an old inventory.book and inventory.prepared to resource ids once', () => {
-    const s = JSON.parse(JSON.stringify(createSheet({ name: 'A', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) })));
+  it('moves an old inventory.book into the spellbook carried, and inventory.prepared to its pool id, once', () => {
+    const s = JSON.parse(JSON.stringify(createSheet({ rules: 'e9', name: 'A', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) })));
     delete s.resources;
-    s.inventory.book = [{ magic: 'Arcane Bolts', circle: 1 }];
-    s.inventory.prepared = [{ magic: 'Arcane Bolts', circle: 1, spent: false }];
+    s.inventory.book = [{ magic: 'Light', circle: 1 }];
+    s.inventory.prepared = [{ magic: 'Light', circle: 1, spent: false }];
     const back = readSheet(s);
-    expect(back.resources.spellbook).toEqual([{ ref: 'mm:arcane-bolts', magic: 'Arcane Bolts', circle: 1 }]);
-    expect(back.resources.prepared).toEqual([{ ref: 'mm:arcane-bolts', magic: 'Arcane Bolts', circle: 1, spent: false }]);
+    // e9-core's wizard keeps the spellbook list "in" an item: the Spellbook in the starting kit.
+    expect(back.inventory.items.find((i) => i.name === 'Spellbook')?.entries).toEqual([{ magic: 'Light', circle: 1 }]);
+    expect(back.resources).toEqual({ prepared: [{ magic: 'Light', circle: 1, spent: false }] });
     expect('book' in back.inventory).toBe(false);
     expect((writeSheet(back) as any).inventory.book).toBeUndefined();
+  });
+
+  it('writes a list kept in items into the book, adding one when none is carried', () => {
+    const s = JSON.parse(JSON.stringify(createSheet({ rules: 'e9', name: 'A', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) })));
+    s.inventory.items = s.inventory.items.filter((i: any) => i.name !== 'Spellbook');
+    s.resources.spellbook = [{ magic: 'Light', circle: 1 }];
+    const back = readSheet(s);
+    const book = back.inventory.items.find((i) => i.name === 'Spellbook');
+    expect(book?.entries).toEqual([{ magic: 'Light', circle: 1 }]);
+    // Saved with the item; lose the book and the spells go with it.
+    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(back)))).inventory.items.find((i) => i.name === 'Spellbook')?.entries).toEqual([{ magic: 'Light', circle: 1 }]);
   });
 
   it("keeps a counter's uses and carries resources in the gear part", () => {

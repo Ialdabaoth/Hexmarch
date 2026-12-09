@@ -119,7 +119,7 @@ describe('lists known whole and pools prepared by tag (2E priests and druids)', 
   const glamours = { id: 'glamours', label: 'Glamours', holds: { system: 'primal' }, rank: 'circle', all: true };
 
   it('a list known whole is every catalog entry it holds', () => {
-    const all = listEntries(mm, glamours, {});
+    const all = listEntries(mm, glamours, { resources: {}, inventory: { items: [] } });
     expect(all.length).toBe(mm.equipment.magicOf('primal').length);
     expect(all.map((e) => e.magic)).toContain('Earthquake');
   });

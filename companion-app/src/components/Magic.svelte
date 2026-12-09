@@ -3,8 +3,9 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import { classLevel, equipment, type Character } from '../lib/character';
-  import { byCircle, castableWith, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
-  import type { Preparation } from '../lib/sheet';
+  import { byCircle, castableWith, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
+  import type { BookEntry, Preparation } from '../lib/sheet';
+  import type { CarriedItem } from '../lib/gear';
   import { magicLevel, magicLevels, resolveMagic } from '../equipment/equipment';
 
   let { character: c }: { character: Character } = $props();
@@ -15,9 +16,11 @@
   let pool = $derived(prep.pool);
   // What the sheet holds of them, by their ids.
   // A list known whole ("all": 2E priests and druids) is the catalog itself: nothing to learn or forget.
-  let book = $derived(listEntries(c.rules, list, c.data.resources));
+  let book = $derived(listEntries(c.rules, list, c.data));
   // A pool that prepares a tag and a rank instead of an entry (2E druid talismans: a materia and a circle).
   let byTag = $derived(pool.prepares === 'tag');
+  // The carried books a list kept in items is written in.
+  let holders = $derived(holdersOf(list, c.data.inventory.items));
   let tags = $derived(byTag ? prepTags(c.rules, list) : []);
   let tagPick = $state('');
   let tagCircle = $state(1);
@@ -56,10 +59,15 @@
   let catalog = $derived(catalogOf(c.rules, list));
   let addRef = $state('');
 
-  function addToBook() {
+  // Where a new entry goes: the book item it is written in, or the sheet's list.
+  function target(holder?: CarriedItem): BookEntry[] {
+    return holder ? (holder.entries ??= []) : book;
+  }
+
+  function addToBook(holder?: CarriedItem) {
     if (!addRef) return;
     const m = catalog.find((x) => x.ref === addRef);
-    book.push(m ? { ref: m.ref, magic: m.name, circle: m.levels[0] } : { magic: '', circle: 1 });
+    target(holder).push(m ? { ref: m.ref, magic: m.name, circle: m.levels[0] } : { magic: '', circle: 1 });
     addRef = '';
     save();
   }
@@ -152,12 +160,13 @@
   {#if refreshLabel && prepared.some((p) => p.spent)}<button onclick={renew}>{refreshLabel}</button>{/if}
 </div>
 
-<details open={book.length > 0 && !list.all}>
-  <summary><strong>{list.label}</strong> <span class="small muted" class:failure={knownMax != null && book.length > knownMax}>({book.length}{knownMax != null ? ` of ${knownMax}` : ''})</span></summary>
-  {#if knownMax != null && book.length > knownMax}
+{#snippet bookPanel(title: string, entries: BookEntry[], holder?: CarriedItem)}
+<details open={entries.length > 0 && !list.all}>
+  <summary><strong>{title}</strong> <span class="small muted" class:failure={knownMax != null && entries.length > knownMax}>({entries.length}{knownMax != null ? ` of ${knownMax}` : ''})</span></summary>
+  {#if knownMax != null && entries.length > knownMax}
     <p class="small failure">Level {mLevel} can know {knownMax}; forget one to learn another.</p>
   {/if}
-  {#each byCircle(book) as { entry: b, i } (b)}
+  {#each byCircle(entries) as { entry: b, i } (b)}
     <div class="prep">
       {#if fixedLevel(b.ref) || list.all}
         <span class="level">{circleName(b.circle)}</span>
@@ -172,14 +181,14 @@
         <input bind:value={b.magic} onchange={save} placeholder="Name" aria-label="Book entry" />
       {/if}
       {#if !byTag}<button onclick={() => prepare(b)} disabled={!fits(b.circle)}>Prepare</button>{/if}
-      {#if !list.all}<button class="ghost" aria-label="Remove" onclick={() => { book.splice(i, 1); save(); }}>✕</button>{/if}
+      {#if !list.all}<button class="ghost" aria-label="Remove" onclick={() => { entries.splice(i, 1); save(); }}>✕</button>{/if}
     </div>
     {#if about(b.ref)}{@const m = about(b.ref)!}<p class="small muted about">{m.tags?.length ? `${m.tags.join(' ')} · ` : ''}<PageRef page={m.page} href={wikiForEntry(b.ref!)} />. {m.summary ?? ''}</p>{/if}
   {/each}
   {#if list.all}
     <!-- Known whole: nothing to learn or forget. -->
   {:else if catalog.length}
-    <select bind:value={addRef} onchange={addToBook} disabled={knownFull} aria-label="Add to {list.label.toLowerCase()}">
+    <select bind:value={addRef} onchange={() => addToBook(holder)} disabled={knownFull} aria-label="Add to {list.label.toLowerCase()}">
       <option value="">+ Add to {list.label.toLowerCase()}…</option>
       {#each ranks as n}
         {#if catalog.some((m) => m.levels[0] === n)}
@@ -191,10 +200,18 @@
       <option value="custom">Something else…</option>
     </select>
   {:else}
-    <button class="ghost" disabled={knownFull} onclick={() => { book.push({ magic: '', circle: 1 }); save(); }}>+ Add to {list.label.toLowerCase()}</button>
+    <button class="ghost" disabled={knownFull} onclick={() => { target(holder).push({ magic: '', circle: 1 }); save(); }}>+ Add to {list.label.toLowerCase()}</button>
   {/if}
-  {#if knownFull && knownMax === book.length}<span class="small muted">Full for level {mLevel}: forget one to learn another.</span>{/if}
+  {#if knownFull && knownMax === entries.length}<span class="small muted">Full for level {mLevel}: forget one to learn another.</span>{/if}
 </details>
+{/snippet}
+
+{#if list.in === 'item'}
+  <!-- Kept in books you carry: each book shows what is written in it. -->
+  {#each holders as h (h.id)}{@render bookPanel(h.name, h.entries ?? [], h)}{:else}<p class="small muted">You carry no {list.label.toLowerCase()}: add one to your gear to write in it.</p>{/each}
+{:else}
+  {@render bookPanel(list.label, book)}
+{/if}
 
 <style>
   h3 { margin-top: 0.5rem; }

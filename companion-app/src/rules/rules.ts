@@ -494,6 +494,9 @@ export interface ResourceList {
   // Known without learning: every catalog entry "holds" matches is in it, and the sheet keeps none (2E priests'
   // miracles, druids' glamours).
   all?: boolean;
+  // Kept in things you carry, not in your head: "item" = the list is what is written in the carried items whose
+  // equipment entry "holds" this list's id (a wizard's spellbooks). Lose the book, lose the spells.
+  in?: 'item';
 }
 export interface ResourcePool {
   id: string;

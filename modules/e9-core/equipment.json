@@ -43,7 +43,7 @@
     {"id": "shield", "name": "Shield", "kind": "weapon", "size": "light", "shield": true, "encumbrance": 1, "properties": ["Shield", "Agility, Finesse and Stealth checks are harder"], "page": 28},
     {"id": "dungeoneers-kit", "name": "Dungeoneer's kit", "kind": "gear"},
     {"id": "lockpicking-tools", "name": "Lockpicking tools", "kind": "gear"},
-    {"id": "spellbook", "name": "Spellbook", "kind": "gear"},
+    {"id": "spellbook", "name": "Spellbook", "kind": "gear", "holds": "spellbook"},
     {"id": "prayer-book", "name": "Prayer book", "kind": "gear"},
     {"id": "holy-symbol", "name": "Holy symbol", "kind": "gear"},
     {"id": "robes", "name": "Robes", "kind": "gear"},
