@@ -30,7 +30,7 @@ type T = 'number' | 'string' | 'bool' | 'any';
 const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number' };
 const ARITY: Record<string, [number, number]> = {
   if: [3, 3], min: [1, 99], max: [1, 99], floor: [1, 1], ceil: [1, 1], round: [1, 1], abs: [1, 1],
-  clamp: [3, 3], lookup: [2, 99], sum: [1, 1], count: [1, 1], has: [2, 2], try: [2, 2]
+  clamp: [3, 3], mod: [2, 2], lookup: [2, 99], sum: [1, 1], count: [1, 1], has: [2, 2], try: [2, 2]
 };
 const NUMBER_TYPES = new Set(['score', 'target', 'track', 'rung']);
 const typeOfGroup = (g: AttributeGroup): T => (NUMBER_TYPES.has(g.type) ? 'number' : g.type === 'flag' ? 'bool' : g.type === 'text' || g.type === 'choice' ? 'string' : 'any');

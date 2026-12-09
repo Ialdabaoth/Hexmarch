@@ -21,7 +21,8 @@ export type TalentId = string;
 export type OriginId = string;
 export type ClassId = string;
 
-export type ClassKind = 'fighter' | 'expert' | 'magic-user';
+// A class's kind (E9 fighter, expert, magic-user): the rules' own word, which formulas test with has(me.kinds, ...).
+export type ClassKind = string;
 
 export interface Ability {
   id: AbilityId;
@@ -83,6 +84,19 @@ export type CheckDice = Pick<CheckDef, 'dice' | 'spectrum' | 'critical'>;
 //   `up` (v > 0) or `down` (v < 0), and the player picks which.
 // - class: pick a class the origin allows. train: pick a skill the class can train at level 1. name: the name.
 // `when` is a formula on me (the class so far); false skips the step.
+// Gaining a level (rules.json "levelup"), step by step, like creation. me is the character at the new level.
+// hp: roll the hit die (mechanics.hitDie + the "hitbonus" formula); train: pick a skill the class may train
+// (class "trainable", or any); schedule: the class's fixed trainingSchedule; feat: name a feat (class "feats"
+// suggested, origin "feats" forced), not one already taken when "unique"; say: show the label. A level with no
+// feat step offers a free note instead.
+export interface LevelStep {
+  step: string;
+  do: 'hp' | 'train' | 'schedule' | 'feat' | 'say';
+  label: string;
+  when?: string;
+  unique?: boolean;
+}
+
 export interface CreationStep {
   step: string;
   do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'name';
@@ -234,11 +248,6 @@ export interface CharacterClass {
   parts?: CharacterClass[];
 }
 
-// A combined class counts as every kind its parts are.
-export function hasKind(cls: CharacterClass, kind: ClassKind): boolean {
-  return (cls.parts ?? [cls]).some((p) => p.kind === kind);
-}
-
 export function primesOf(cls: CharacterClass): AbilityId[] {
   return [...new Set((cls.parts ?? [cls]).flatMap((p) => (p.prime ? [p.prime] : [])))];
 }
@@ -253,7 +262,6 @@ export function scheduledTraining(cls: CharacterClass, level: number): TalentId[
 // lists one as "fighter+dweomersmith" to make it that origin's only class.
 function combine(parts: CharacterClass[]): CharacterClass {
   const union = <T>(lists: (T[] | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []))];
-  const experts = parts.filter((p) => p.kind === 'expert');
   const gear = new Map<string, string>();
   for (const p of parts) for (const g of p.gear.split(/,\s*/)) gear.set(g.toLowerCase(), g);
   return {
@@ -267,9 +275,9 @@ function combine(parts: CharacterClass[]): CharacterClass {
     // Proficiencies come from the first class listed, usually the fighter.
     martial: parts.find((p) => p.martial)?.martial,
     gear: [...gear.values()].join(', '),
-    // Any expert part without a list may train anything.
-    trainable: experts.some((p) => !p.trainable) ? undefined : union(experts.map((p) => p.trainable)),
-    anyTalentAt: union(experts.map((p) => p.anyTalentAt)),
+    // The parts' lists together; a combination where no part lists any may train anything.
+    trainable: parts.some((p) => p.trainable) ? union(parts.map((p) => p.trainable)) : undefined,
+    anyTalentAt: union(parts.map((p) => p.anyTalentAt)),
     expertise: union(parts.map((p) => p.expertise)),
     improvedCritical: parts.some((p) => p.improvedCritical),
     feats: union(parts.map((p) => p.feats)),
@@ -339,6 +347,8 @@ export interface Mechanics {
   attackProgression: 'all' | 'fighters';
   // Best possible saving or attack throw threshold.
   throwMin: number;
+  // The highest level a character can reach.
+  maxLevel?: number;
   // NPC talent thresholds by level band: the last row whose "from" is at or below the level.
   npcTalentThresholds?: { from: number; threshold: number }[];
   // Dash speed in paces a round, and while encumbered (E9 2E p. 26).
@@ -528,6 +538,7 @@ export interface RulesetOptions {
   // What holding a roll offers, for every check that doesn't say otherwise.
   modifiers?: RollModifiers;
   creation?: CreationStep[];
+  levelup?: LevelStep[];
   // Named formulas the others use (E9 "throw": a save or attack target from x).
   formulas?: Record<string, string>;
   scores?: ScoreRow[];
@@ -673,7 +684,8 @@ export class Ruleset {
   get retinue(): RetinueRules { return this.options.retinue ?? {}; }
   get creation(): CreationStep[] { return this.options.creation ?? []; }
   // Whether a creation step applies to a character so far (its "when" formula on me).
-  stepApplies(step: CreationStep, me: Record<string, unknown>): boolean {
+  get levelup(): LevelStep[] { return this.options.levelup ?? []; }
+  stepApplies(step: { when?: string }, me: Record<string, unknown>): boolean {
     return !step.when || !!formula(step.when, namedScope(this.formulas, me, this.mechanics));
   }
   // An attribute's label by id, from the rules' attribute groups.
@@ -814,9 +826,9 @@ export class Ruleset {
     return bonus === 0 ? die : `${die}${bonus > 0 ? '+' : ''}${bonus}`;
   }
 
+  // What a "train" step may pick at this level: the class's list, or any skill.
   trainableAt(cls: CharacterClass, level: number): TalentId[] {
-    if (!hasKind(cls, 'expert')) return [];
-    if (!cls.trainable || cls.anyTalentAt?.includes(level)) return TALENTS.map((t) => t.id);
+    if (!cls.trainable || cls.anyTalentAt?.includes(level)) return this.skills.map((t) => t.id);
     return cls.trainable;
   }
 

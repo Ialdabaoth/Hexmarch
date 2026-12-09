@@ -212,6 +212,8 @@ function evaluate(n: Node, scope: Record<string, unknown>): unknown {
         case 'ceil': return Math.ceil(nums()[0]);
         case 'round': return Math.round(nums()[0]);
         case 'abs': return Math.abs(nums()[0]);
+        // The remainder, always 0 or more: mod(me.level, 2) == 0 on even levels.
+        case 'mod': { const [a, b] = nums(); return ((a % b) + b) % b; }
         case 'clamp': { const [x, lo, hi] = nums(); return Math.min(hi, Math.max(lo, x)); }
         case 'lookup': return lookup(args[0], args.slice(1));
         case 'sum': return (Array.isArray(args[0]) ? args[0] : Object.values(args[0] ?? {})).reduce((s: number, x) => s + num(x, 'a summed value'), 0);

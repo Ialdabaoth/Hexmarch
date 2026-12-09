@@ -17,14 +17,13 @@ const KNOWN: Record<string, string[]> = {
   'components/Lore.svelte': ['Lore'],
   'components/Render.svelte': ['Glamour', 'Miracle', 'Spell'],
   'components/Rules.svelte': ['Lore'],
-  'components/XpPanel.svelte': ['Expert', 'Fighter'],
   'components/layout/LayoutNodes.svelte': ['Hold'],
   'equipment/equipment.ts': ['Arcane', 'Divine', 'Dweomer', 'Materia Mundi', 'Primal', 'physical'],
   'lib/magic-effects.ts': ['physical'],
-  'lib/sheet.ts': ['Dweomer', 'Expert', 'Friendly', 'Materia Mundi'],
+  'lib/sheet.ts': ['Dweomer', 'Friendly', 'Materia Mundi'],
   'lib/wiki.ts': ['Arcane'],
   'rules/lore.ts': ['Lore'],
-  'rules/rules.ts': ['Expert', 'Fighter', 'Lore']
+  'rules/rules.ts': ['Lore']
 };
 
 interface RulesFile {

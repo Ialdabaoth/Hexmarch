@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Character, freshState, defaultTalents, quickFollower, talentThreshold } from './character';
-import { createSheet, importFile, levelUp, readSheet, writeSheet } from './sheet';
+import { createSheet, importFile, levelSteps, levelUp, readSheet, writeSheet } from './sheet';
 import { RULESETS, rulesFor } from '../rules/rules';
 import { magicLevel, resolve, type MagicEntry } from '../equipment/equipment';
 
@@ -200,5 +200,27 @@ describe('magic items (item + dweomer)', () => {
   it('accepts a bare dweomer reference', () => {
     const s = sheetWith({ armor: [{ id: 'a1', type: 'heavy', enchantment: 'mm:orichalc-plate' }] });
     expect(s.inventory.armor[0].enchantment).toEqual({ ref: 'mm:orichalc-plate', name: 'Orichalc Plate' });
+  });
+});
+
+describe('level-up steps from the rules (rules.json "levelup")', () => {
+  const make = (classId: string) => createSheet({ name: 'L', rules: 'e9', origin: 'human', classId, abilities, talentBase: defaultTalents(abilities) });
+  const dos = (classId: string, levels = 0) => {
+    const s = make(classId);
+    for (let i = 0; i < levels; i++) levelUp(s, { hpRoll: 3 });
+    return levelSteps(s).steps.map((x) => x.step);
+  };
+  it('gives each class its own steps', () => {
+    expect(dos('fighter')).toEqual(['throws', 'hp', 'schedule', 'feat']);
+    expect(dos('fighter', 1)).toEqual(['throws', 'hp', 'schedule']);
+    expect(dos('expert')).toEqual(['saves', 'hp', 'train', 'schedule']);
+    expect(dos('wizard')).toEqual(['saves', 'hp', 'schedule']);
+  });
+  it('rolls the rules hit die plus the hitbonus formula', () => {
+    const s = make('fighter');
+    const e = levelUp(s, { feat: 'Cleave' }, () => 0.99);
+    // d6 rolls 6; Con -1 plus the fighter's hit die bonus.
+    expect(e.hp).toBe(6 - 1 + rulesFor('e9').getClass('fighter').hitDieBonus);
+    expect(e.feat).toBe('Cleave');
   });
 });

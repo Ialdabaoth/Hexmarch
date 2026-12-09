@@ -5,7 +5,7 @@
 // (sheet.hp() is max HP, sheet.con() is permanent Con). The live Character in
 // character.ts adds current HP and temporary boosts or debuffs on top.
 
-import { rollDie, type Rng } from './dice';
+import { roll, rollDie, type Rng } from './dice';
 import { preparedOf } from './resources';
 import {
   type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, eitherGrip, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
@@ -13,8 +13,8 @@ import {
 } from './gear';
 import { DAMAGE_TYPES, isBuiltIn, RARITIES, entryRarities, fixedRarity, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
 import {
-  ABILITIES, DEFAULT_RULES, TALENTS, findRules, hasKind, normalizeRulesId, rulesFor, scheduledTraining,
-  type AbilityId, type Attitude, type ClassId, type OriginId, type Ruleset, type TalentId
+  ABILITIES, DEFAULT_RULES, TALENTS, findRules, normalizeRulesId, rulesFor, scheduledTraining,
+  type AbilityId, type Attitude, type LevelStep, type ClassId, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
 
 export const FORMAT = 'hexmarch-character';
@@ -314,7 +314,8 @@ export function createSheet(d: DraftCharacter): SheetData {
       : d.abilities[a] ?? 0;
   // Experts train a talent at level one too (p. 11).
   const first: LevelupEntry = { level: 1, hp: rules.startingHp(rules.me(d.classId, d.abilities, 1)) };
-  if (hasKind(cls, 'expert') && d.firstTraining) first[d.firstTraining] = 1;
+  // A creation train step (E9 experts, p. 11) trains a skill at level one too; the builder asks only when it applies.
+  if (d.firstTraining) first[d.firstTraining] = 1;
   const kit = parseKit(rules, cls.gear);
   return {
     format: FORMAT,
@@ -341,8 +342,9 @@ export function createSheet(d: DraftCharacter): SheetData {
   };
 }
 
-export function rollHitDie(hitDieBonus: number, con: number, rng: Rng = Math.random): number {
-  return Math.max(1, rollDie(6, rng) + con + hitDieBonus);
+// One hit die for a level: the rules' die (mechanics.hitDie) plus their "hitbonus" formula, at least 1.
+export function rollHitDie(rules: Ruleset, me: Record<string, unknown>, rng: Rng = Math.random): number {
+  return Math.max(1, roll(rules.mechanics.hitDie ?? 'd6', rng).total + rules.named('hitbonus', me));
 }
 
 export interface LevelUpChoice {
@@ -351,20 +353,28 @@ export interface LevelUpChoice {
   hpRoll?: number;
 }
 
-// Gaining a level (p. 12) adds an entry to the chronicle: the hit die rolled and
-// any talent training. Prime +1 or better restarts XP at one.
+// The rules' level-up steps that apply to this character at the level it is gaining.
+export function levelSteps(sheet: SheetData): { steps: LevelStep[]; me: Record<string, unknown>; level: number } {
+  const rules = rulesFor(sheet.rules);
+  const level = sheet.class.levelups.length + 1;
+  const me = rules.me(sheet.class.name, Object.fromEntries(rules.abilities.map((a) => [a.id, abilityScore(sheet, a.id)])), level);
+  return { steps: rules.levelup.filter((s) => rules.stepApplies(s, me)), me, level };
+}
+
+// Gaining a level (rules.json "levelup") adds an entry to the chronicle: the hit die rolled, any skill training
+// (picked by a "train" step, fixed by a "schedule" step) and a feat or note. XP restarts at 0.
 export function levelUp(sheet: SheetData, choice: LevelUpChoice, rng: Rng = Math.random): LevelupEntry {
   const rules = rulesFor(sheet.rules);
   const cls = rules.getClass(sheet.class.name);
-  const next = sheet.class.levelups.length + 1;
-  const con = abilityScore(sheet, 'con');
-  const entry: LevelupEntry = { level: next, hp: choice.hpRoll ?? rollHitDie(cls.hitDieBonus, con, rng) };
-  // A combined class can do both: its expert part picks, its magic-user part trains on schedule.
-  if (hasKind(cls, 'expert') && choice.training && rules.trainableAt(cls, next).includes(choice.training)) {
+  const { steps, me, level: next } = levelSteps(sheet);
+  const has = (d: LevelStep['do']) => steps.some((s) => s.do === d);
+  const entry: LevelupEntry = { level: next, hp: choice.hpRoll ?? (has('hp') ? rollHitDie(rules, me, rng) : 0) };
+  // A combined class can do both: one part picks, another trains on schedule.
+  if (has('train') && choice.training && rules.trainableAt(cls, next).includes(choice.training)) {
     entry[choice.training] = 1;
   }
-  // Each class part that trains a talent this level counts, even the same talent twice.
-  for (const t of scheduledTraining(cls, next)) entry[t] = (entry[t] ?? 0) + 1;
+  // Each class part that trains a skill this level counts, even the same skill twice.
+  if (has('schedule')) for (const t of scheduledTraining(cls, next)) entry[t] = (entry[t] ?? 0) + 1;
   const feat = choice.feat?.trim();
   if (feat) entry.feat = feat;
   sheet.class.levelups.push(entry);

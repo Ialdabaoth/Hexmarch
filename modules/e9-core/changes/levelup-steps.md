@@ -1,0 +1,1 @@
+- New "levelup" steps (throws or saves drop, hit die, expert training, scheduled training, fighter feat at even levels) and mechanics.maxLevel 10.

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { hitDieLabel, xpToNext, type Character } from '../lib/character';
-  import { levelUp } from '../lib/sheet';
-  import { hasKind, scheduledTraining, type TalentId } from '../rules/rules';
+  import { levelSteps, levelUp } from '../lib/sheet';
+  import { scheduledTraining, type TalentId } from '../rules/rules';
 
   // XP tally and the level-up steps, shared by the Edit view and the postcard's XP editor.
   let { character: c, onleveled }: { character: Character; onleveled?: () => void } = $props();
@@ -12,10 +12,15 @@
   let leveling = $state(false);
   let levelTraining = $state<TalentId | undefined>(undefined);
   let levelFeat = $state('');
-  // A fighter can't take a feat they already have.
+  // The rules' level-up steps for the level being gained (rules.json "levelup").
+  let steps = $derived(levelSteps(c.data).steps);
+  let featStep = $derived(steps.find((s) => s.do === 'feat'));
+  let trainStep = $derived(steps.find((s) => s.do === 'train'));
+  let schedule = $derived(steps.some((s) => s.do === 'schedule') ? scheduledTraining(cls, c.level + 1) : []);
+  // A unique feat can't be taken twice.
   let ownedFeats = $derived(new Set(c.data.class.levelups.map((l) => l.feat?.trim().toLowerCase()).filter(Boolean)));
   let freeFeats = $derived((cls.feats ?? []).filter((f) => !ownedFeats.has(f.toLowerCase())));
-  let featTaken = $derived(hasKind(cls, 'fighter') && ownedFeats.has(levelFeat.trim().toLowerCase()));
+  let featTaken = $derived(!!featStep?.unique && ownedFeats.has(levelFeat.trim().toLowerCase()));
   // Some origins have their feat chosen for them at a level (an elf's Battle-Trance).
   let forced = $derived(c.rules.getOrigin(c.origin).feats?.[c.level + 1]);
   // Forced feats the character already has aren't offered again either.
@@ -46,39 +51,39 @@
   <button onclick={() => addXp(-1)} aria-label="Remove experience">−</button>
   <strong>{c.xp} / {toNext}</strong>
   <button onclick={() => addXp(1)} aria-label="Add experience">+</button>
-  {#if c.xp >= toNext && c.level < 10 && !leveling}
+  {#if c.xp >= toNext && c.level < (c.rules.mechanics.maxLevel ?? Infinity) && !leveling}
     <button class="primary" onclick={() => (leveling = true)}>Level up</button>
   {/if}
 </div>
 {#if leveling}
   <div class="levelup">
-    <p class="small">Level {c.level + 1}: {c.rules.mechanics.attackProgression === 'all' || hasKind(cls, 'fighter') ? 'every throw drops' : 'saving throws drop'} by 1 and you roll a hit die ({hitDieLabel(c)}) for more HP.</p>
-    {#if hasKind(cls, 'expert')}
+    <p class="small">Level {c.level + 1}: {steps.flatMap((s) => (s.do === 'say' ? [s.label] : s.do === 'hp' ? [`${s.label} (${hitDieLabel(c)}).`] : [])).join(' ')}</p>
+    {#if trainStep}
       <select bind:value={levelTraining}>
-        <option value={undefined}>Skill to train…</option>
+        <option value={undefined}>{trainStep.label}…</option>
         {#each c.rules.trainableAt(cls, c.level + 1).filter((t) => c.talents[t] > 2) as t}<option value={t}>{c.rules.skills.find((x) => x.id === t)!.name}</option>{/each}
       </select>
     {/if}
-    {#if scheduledTraining(cls, c.level + 1).length}
-      <p class="small">Trains {[...new Set(scheduledTraining(cls, c.level + 1))].map((t) => {
-        const times = scheduledTraining(cls, c.level + 1).filter((x) => x === t).length;
+    {#if schedule.length}
+      <p class="small">{steps.find((s) => s.do === 'schedule')?.label} {[...new Set(schedule)].map((t) => {
+        const times = schedule.filter((x) => x === t).length;
         return `${c.rules.skills.find((x) => x.id === t)!.name}${times > 1 ? ' twice' : ''}`;
       }).join(' and ')}.</p>
     {/if}
     {#if forced?.length}
-      <select bind:value={levelFeat} aria-label="Fighter feat">
-        {#if forcedFree.length > 1}<option value="">Fighter feat…</option>{/if}
+      <select bind:value={levelFeat} aria-label={featStep?.label ?? 'Feat'}>
+        {#if forcedFree.length > 1}<option value="">{featStep?.label ?? 'Feat'}…</option>{/if}
         {#each forcedFree as f}<option value={f}>{f}</option>{/each}
       </select>
-    {:else if hasKind(cls, 'fighter') && (c.level + 1) % 2 === 0}
-      <input bind:value={levelFeat} list="fighter-feats" placeholder="Fighter feat chosen" aria-label="Fighter feat" />
-      {#if cls.feats}<datalist id="fighter-feats">{#each freeFeats as f}<option value={f}></option>{/each}</datalist>{/if}
+    {:else if featStep}
+      <input bind:value={levelFeat} list="level-feats" placeholder="{featStep.label} chosen" aria-label={featStep.label} />
+      {#if cls.feats}<datalist id="level-feats">{#each freeFeats as f}<option value={f}></option>{/each}</datalist>{/if}
       {#if featTaken}<p class="small failure">You already have {levelFeat.trim()}.</p>{/if}
     {:else}
       <input bind:value={levelFeat} placeholder="Other choice to note (optional)" aria-label="Level-up note" />
     {/if}
     <div class="row">
-      <button class="primary" disabled={(hasKind(cls, 'expert') && !levelTraining) || featTaken || (!!forced?.length && !levelFeat)} onclick={doLevelUp}>Roll HP and level up</button>
+      <button class="primary" disabled={(!!trainStep && !levelTraining) || featTaken || (!!forced?.length && !levelFeat)} onclick={doLevelUp}>Roll HP and level up</button>
       <button class="ghost" onclick={() => (leveling = false)}>Cancel</button>
     </div>
   </div>

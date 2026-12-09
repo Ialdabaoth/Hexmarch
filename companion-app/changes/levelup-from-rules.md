@@ -1,0 +1,1 @@
+- Levelling up follows the rules' "levelup" steps: what the panel says drops, the hit die (the rules' die plus their "hitbonus" formula), which classes pick a skill to train, scheduled training, and when a feat is chosen. The level cap comes from the rules too. Class kinds are the rules' own words, and formulas gain mod().

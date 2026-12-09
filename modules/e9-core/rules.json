@@ -50,6 +50,15 @@
     {"step": "training", "do": "train", "label": "Level 1 skill training", "when": "has(me.kinds, 'expert')"},
     {"step": "name", "do": "name", "label": "Name"}
   ],
+  "levelup": [
+    {"step": "_about", "do": "say", "label": "Gaining a level (E9 2E p. 12), step by step; me is the character at the new level. hp = roll the hit die; train = pick a skill (class trainable, or any); schedule = the class's trainingSchedule; feat = name a feat (unique: not one already taken); say = show the label.", "when": "false"},
+    {"step": "throws", "do": "say", "label": "Every throw drops by 1.", "when": "mechanics.attackProgression == 'all' or has(me.kinds, 'fighter')"},
+    {"step": "saves", "do": "say", "label": "Saving throws drop by 1.", "when": "not (mechanics.attackProgression == 'all' or has(me.kinds, 'fighter'))"},
+    {"step": "hp", "do": "hp", "label": "Roll a hit die for more HP"},
+    {"step": "train", "do": "train", "label": "Skill to train", "when": "has(me.kinds, 'expert')"},
+    {"step": "schedule", "do": "schedule", "label": "Trains"},
+    {"step": "feat", "do": "feat", "label": "Fighter feat", "when": "has(me.kinds, 'fighter') and mod(me.level, 2) == 0", "unique": true}
+  ],
   "modifiers": {"hold": "slide", "spectrum": [{"id": "hard", "label": "Hard"}, {"id": "normal", "label": "Normal"}, {"id": "easy", "label": "Easy"}]},
   "formulas": {
     "throw": "clamp(15 - x, mechanics.throwMin, 20)",
@@ -145,6 +154,7 @@
   "mechanics": {
     "attackProgression": "fighters",
     "throwMin": 5,
+    "maxLevel": 10,
     "npcTalentThresholds": [
       { "from": 0, "threshold": 5 },
       { "from": 3, "threshold": 4 },
