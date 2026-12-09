@@ -713,7 +713,7 @@
               {#if !table}
                 <li>
                   <a href={TABLE_DEPLOY} target="_blank" rel="noopener">Deploy your table server</a> on Cloudflare: sign in or make a free account,
-                  keep the name, and press <button type="button" class="tip" data-tip="Cloudflare copies the Hexmarch table server into a new repository on your GitHub account and runs it under your own Cloudflare account, for free. It takes a minute or two."><strong>Deploy</strong></button>.
+                  keep the name, and press <button type="button" class="tip" data-tip="The first time, Cloudflare asks you to connect a Git account: press Connect, pick GitHub and Install &amp; Authorize, so it can copy the Hexmarch table server into a new repository on your GitHub account. It then runs it under your own Cloudflare account, for free. It takes a minute or two."><strong>Deploy</strong></button>.
                 </li>
                 <li>
                   Paste the address Cloudflare shows for it, then <button type="button" class="tip" data-tip="The first browser to open the setup page claims the server, so open it now, from this device. It sends you back to Scribe when it's done.">open its setup page</button>{#if tableSetup}: <a href={tableSetup} target="_blank" rel="noopener">open it now</a>{/if}.
