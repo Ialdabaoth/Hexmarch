@@ -140,9 +140,13 @@ export function hitDieLabel(c: Pick<Character, 'rules' | 'classId' | 'abilities'
   return c.rules.hitDieLabel(c.classId, c.abilities.con);
 }
 
-export function saveThreshold(c: Pick<Character, 'rules' | 'abilities' | 'level'> & { magic?: Magic }, ability: AbilityId): number {
+// The save that goes with an ability, worked out by the rules' saves formula (rules.json "attributes").
+export function saveThreshold(c: Pick<Character, 'rules' | 'abilities' | 'level'> & { magic?: Magic; classId?: ClassId }, ability: AbilityId): number {
   const magic = c.magic?.amount(`save:${ability}`) ?? 0;
-  return Math.max(c.rules.mechanics.throwMin, c.rules.throw(c.abilities[ability] + c.level) - magic);
+  const save = c.rules.attributeGroup('saves')?.items.find((x) => x.ability === ability);
+  const me = { ...c.abilities, level: c.level, class: c.classId ?? '' };
+  const target = save ? c.rules.derived('saves', save.id, me) : c.rules.throw(c.abilities[ability] + c.level);
+  return Math.max(c.rules.mechanics.throwMin, target - magic);
 }
 
 // Melee uses Str, ranged uses Dex. In E9 only fighters add their level. Nothing adds
