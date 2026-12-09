@@ -67,7 +67,7 @@
     if (!onroll) return;
     const difficulty = o.difficulty;
     if (check === 'attack') {
-      if (typeof value === 'number') onroll({ kind: 'check', label: o.label ?? 'Attack', sides: 20, threshold: value, attack: true, difficulty });
+      if (typeof value === 'number') onroll({ kind: 'check', label: o.label ?? 'Attack', dice: v.c.rules.throwDice('attack'), threshold: value, attack: true, difficulty });
     } else if (check === 'damage') {
       onroll({ kind: 'damage', label: `${v.gear.main?.name ?? 'Unarmed'} damage`, parts: v.gear.damageParts });
     } else if (check === 'dice') {

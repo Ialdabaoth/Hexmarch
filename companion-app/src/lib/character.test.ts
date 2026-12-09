@@ -263,7 +263,20 @@ describe('checks', () => {
   });
 
   it('scores improved critical hits', () => {
-    const r = thresholdCheck({ who: 'x', label: 'y', sides: 20, threshold: 9, difficulty: 'normal', improvedCritical: true }, seq([19], 20));
+    const dice = rulesFor('e9').throwDice('attack');
+    const r = thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, difficulty: 'normal', improvedCritical: true }, seq([19], 20));
     expect(r.outcome).toBe('critical');
+    // Without the class feature only a natural 20 is a critical hit.
+    expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, difficulty: 'normal' }, seq([19], 20)).outcome).toBe('success');
+    expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, difficulty: 'normal' }, seq([20], 20)).outcome).toBe('critical');
+  });
+
+  it("rolls the rules' own throw dice (2d6, easy 3d6 keep the best two)", () => {
+    const dice = { dice: '2d6', easier: '3d6kh2', harder: '3d6kl2', critical: { roll: 12, improved: { target: 6, by: 5 } } };
+    const easy = thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, difficulty: 'easy' }, seq([1, 4, 5], 6));
+    expect(easy.total).toBe(9);
+    expect(easy.outcome).toBe('success');
+    expect(easy.detail).toBe('2D6 vs. 9+: [~~1~~, 4, 5] → 9');
+    expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 6, difficulty: 'normal', improvedCritical: true }, seq([5, 6], 6)).outcome).toBe('critical');
   });
 });

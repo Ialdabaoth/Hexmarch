@@ -51,7 +51,7 @@
   // Loyalty sets the base difficulty; holding the button adds circumstances on top.
   async function morale(f: Follower, circumstance: Difficulty) {
     await app.record(
-      thresholdCheck({ who: `${f.name} (${c.name})`, label: 'Morale (save vs. Fear)', sides: 20, threshold: c.rules.throw(f.abilities.cha + f.level), difficulty: combine(followerDifficulty(f), circumstance) })
+      thresholdCheck({ who: `${f.name} (${c.name})`, label: 'Morale (save vs. Fear)', dice: c.rules.throwDice('save'), threshold: c.rules.throw(f.abilities.cha + f.level), difficulty: combine(followerDifficulty(f), circumstance) })
     );
   }
 
@@ -60,7 +60,7 @@
       thresholdCheck({
         who: `${f.name} (${c.name})`,
         label: 'Melee attack',
-        sides: 20,
+        dice: c.rules.throwDice('attack'),
         threshold: followerAttack(f),
         difficulty,
         improvedCritical: classOf(f)?.improvedCritical ?? false

@@ -46,7 +46,7 @@ describe('character data from rules.json', () => {
     expect(e.derived('saves', 'death', { level: 9, con: 3 })).toBe(5);
     expect(e.derived('saves', 'fear', { level: 1, cha: -3 })).toBe(17);
     expect(e.throw(0)).toBe(15);
-    expect(Object.keys(e.checks)).toEqual(['ability', 'save', 'skill']);
+    expect(Object.keys(e.checks)).toEqual(['ability', 'save', 'skill', 'attack']);
   });
 
   it('takes damage types and elements from the ruleset (E9 2E has no aetheric; Materia Mundi adds it)', () => {

@@ -38,8 +38,9 @@
   ],
   "checks": {
     "ability": {"label": "check", "dice": "d6", "add": "value", "easier": "2d6kh1", "harder": "2d6kl1"},
-    "save": {"label": "save", "dice": "d20", "against": "target", "pass": "atleast"},
-    "skill": {"label": "check", "dice": "d6", "against": "target", "pass": "atleast"}
+    "save": {"label": "save", "dice": "d20", "against": "target", "pass": "atleast", "easier": "2d20kh1", "harder": "2d20kl1"},
+    "skill": {"label": "check", "dice": "d6", "against": "target", "pass": "atleast", "easier": "2d6kh1", "harder": "2d6kl1"},
+    "attack": {"label": "attack", "dice": "d20", "against": "target", "pass": "atleast", "easier": "2d20kh1", "harder": "2d20kl1", "critical": {"roll": 20, "improved": {"target": 9, "by": 10}}}
   },
   "formulas": {"throw": "clamp(15 - x, mechanics.throwMin, 20)"},
   "scores": [
