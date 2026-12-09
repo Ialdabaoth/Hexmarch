@@ -153,7 +153,9 @@ Field names below are the ones inside each part (`inventory.armor` is `gear.armo
   `craftbook`. A list or a slots pool is a list of entries; a slots pool's entries
   also say whether they are `spent`; a pool that prepares by tag keeps
   `{ "tag": "Stone", "circle": 2, "spent": false }` instead of an entry. A list the
-  rules mark `"all"` (every miracle, every glamour) keeps nothing. A counter pool keeps its uses, `{ "used": 2 }`;
+  rules mark `"all"` (every miracle, every glamour) keeps nothing. A list the rules keep `"in": "item"`
+  (a wizard's spells) is written in carried items instead: an item whose equipment
+  entry `"holds"` that list keeps them as its own `entries`, so losing the book loses them. A counter pool keeps its uses, `{ "used": 2 }`;
   a free pool keeps nothing. Exported files carry `resources` in the `gear` part.
   Magic from the equipment file has a `ref` and its name in `magic`; its circle comes
   from the file. Anything else is written in with its `circle`: the spell circle, or
