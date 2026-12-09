@@ -178,7 +178,9 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
   }
 
   // 2. Formulas, statically.
-  const named = Object.keys(o.formulas ?? {}).map((k) => k.toLowerCase());
+  // Keys starting with _ are notes ("_about"), not formulas.
+  const formulas = Object.fromEntries(Object.entries(o.formulas ?? {}).filter(([k]) => !k.startsWith('_')));
+  const named = Object.keys(formulas).map((k) => k.toLowerCase());
   const me: Record<string, T> = { ...BUILT_IN_ME };
   for (const g of groups) for (const it of g.items) me[it.id] = typeOfGroup(g);
   const deps = new Map<string, string[]>();
@@ -228,7 +230,7 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
     if (c) { errors.push({ where: `attributes › ${ids.get(id)} › ${id}`, message: `depends on itself: ${c.map((x) => `me.${x}`).join(' → ')}` }); break; }
   }
   // Named formulas (E9's throw: x = ability + level).
-  for (const [name, src] of Object.entries(o.formulas ?? {})) {
+  for (const [name, src] of Object.entries(formulas)) {
     const where = `formulas › ${name}`;
     let n: Node;
     try { n = parseFormula(src); } catch (e) { errors.push({ where, message: (e as Error).message }); continue; }
@@ -249,7 +251,7 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
           const src = formulaOf(g, it)!;
           const where = `attributes › ${g.group} › ${it.id}`;
           try {
-            const v = formula(src, { ...namedScope(o.formulas ?? {}, meValues, mechanics), this: it });
+            const v = formula(src, { ...namedScope(formulas, meValues, mechanics), this: it });
             if (g.range && typeof v === 'number' && (v < g.range[0] || v > g.range[1]))
               warnings.push({ where, message: `is ${v} at level ${level}, outside ${g.range[0]} to ${g.range[1]}` });
             meValues[it.id] = v;
@@ -261,9 +263,9 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
         }
       }
       // Named formulas too, with x at the same end (a throw of x = 0 or x = 20).
-      for (const name of Object.keys(o.formulas ?? {})) {
+      for (const name of Object.keys(formulas)) {
         try {
-          formula(`${name}(${end ? 20 : 0})`, namedScope(o.formulas ?? {}, meValues, mechanics));
+          formula(`${name}(${end ? 20 : 0})`, namedScope(formulas, meValues, mechanics));
         } catch (e) {
           if (!(e instanceof FormulaError)) throw e;
           errors.push({ where: `formulas › ${name}`, message: `fails at level ${level} with every score at its ${end ? 'top' : 'bottom'}: ${e.message}` });

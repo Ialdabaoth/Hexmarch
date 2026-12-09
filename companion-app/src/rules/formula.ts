@@ -246,6 +246,7 @@ export function formulaNumber(src: string, scope: Record<string, unknown>): numb
 export function namedScope(formulas: Record<string, string>, me: Record<string, unknown>, mechanics: unknown, depth = 0): Record<string, unknown> {
   const fns: Record<string, (x?: unknown) => unknown> = {};
   for (const [name, src] of Object.entries(formulas)) {
+    if (name.startsWith('_')) continue;
     fns[name.toLowerCase()] = (x?: unknown) => {
       if (depth > 20) throw new FormulaError(`"${name}" calls itself in a circle`);
       return formula(src, { ...namedScope(formulas, me, mechanics, depth + 1), x: x ?? 0 });
