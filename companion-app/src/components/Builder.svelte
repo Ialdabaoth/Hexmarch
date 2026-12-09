@@ -9,11 +9,13 @@
   } from '../lib/character';
   import {
     DEFAULT_RULES, RULESETS, isBuiltInRules, isPickableRules, originLabel, rulesFor, settingsRules,
-    type OriginRollStep,
+    type CreationStep, type OriginRollStep,
     type AbilityId, type ClassId, type OriginId, type TalentId
   } from '../rules/rules';
 
   import { campaignRulesId } from '../lib/campaign';
+  import { rollDie } from '../lib/dice';
+  import { hasProcedure, runProcedure, type ProcedureEntry } from '../rules/procedures';
 
   // A campaign sets the rules; otherwise any of the app's own that aren't private.
   const campaign = app.campaign;
@@ -47,6 +49,8 @@
   let firstTraining = $state<TalentId | undefined>(undefined);
   // A creation "feat" step (an option's level-one feat): the feat named.
   let firstFeat = $state('');
+  // Creation "procedure" steps (a rolled starting spellbook): what each rolled, by step name.
+  let procRuns = $state<Record<string, ProcedureEntry>>({});
   let swapA = $state<AbilityId>(startRules.abilities[0]?.id ?? '');
   let swapB = $state<AbilityId>(startRules.abilities[1]?.id ?? '');
   let swapped = $state(false);
@@ -162,8 +166,21 @@
     return r.join(' ');
   }
 
+  function runStep(st: CreationStep) {
+    procRuns[st.step] = runProcedure(rules.procedures, st.procedure!, (sides) => rollDie(sides));
+  }
+  // The names of what a procedure step gained, from the list it goes into.
+  function gainedNames(st: CreationStep): string[] {
+    const list = (cls.parts ?? [cls]).flatMap((p) => p.resources?.lists ?? []).find((l) => l.id === st.into);
+    const catalog = rules.equipment.magicOf(list?.holds?.system);
+    return (procRuns[st.step]?.gains ?? []).map((id) => catalog.find((m) => m.id === id)?.name ?? id);
+  }
+
   async function create() {
-    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, subtype, form, classId, abilities, talentBase, firstTraining, ...(featStep ? { firstFeat } : {}) });
+    // Only the procedure steps that apply to this character, and were rolled.
+    const gained: Record<string, string[]> = {};
+    for (const st of steps) if (st.do === 'procedure' && st.into && procRuns[st.step]) (gained[st.into] ??= []).push(...procRuns[st.step].gains);
+    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, subtype, form, classId, abilities, talentBase, firstTraining, ...(featStep ? { firstFeat } : {}), gained });
     await app.add(sheet);
     app.view = { name: 'sheet', id: sheet.id };
   }
@@ -292,6 +309,18 @@
       <h3>{i + 1}. {st.label}</h3>
       <input bind:value={firstFeat} list="first-feats" placeholder={st.label} aria-label={st.label} />
       {#if cls.feats}<datalist id="first-feats">{#each cls.feats as f}<option value={f}></option>{/each}</datalist>{/if}
+      {#if st.about}<p class="small muted">{st.about}</p>{/if}
+    </section>
+    {:else if st.do === 'procedure' && st.procedure}
+    {@const run = procRuns[st.step]}
+    <section class="card">
+      <h3>{i + 1}. {st.label}</h3>
+      <button onclick={() => runStep(st)} disabled={!hasProcedure(rules.procedures, st.procedure)} title={hasProcedure(rules.procedures, st.procedure) ? '' : `The rules have no "${st.procedure}" procedure`}>{run ? 'Roll again' : 'Roll'}</button>
+      {#if run}
+        <p class="small">{gainedNames(st).join(', ') || 'Nothing'}</p>
+        <p class="small muted">Rolled {run.rolls.map((r) => `${r.label ?? r.roll} ${r.total}`).join(', ')}.</p>
+        {#each run.warnings as w}<p class="small failure">{w}</p>{/each}
+      {/if}
       {#if st.about}<p class="small muted">{st.about}</p>{/if}
     </section>
     {:else if st.do === 'name'}

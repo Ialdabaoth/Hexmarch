@@ -110,7 +110,11 @@ export interface DualClassRules {
 
 export interface CreationStep {
   step: string;
-  do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'feat' | 'name';
+  do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'feat' | 'name' | 'procedure';
+  // do "procedure": the rules procedure to run (procedures/*.json), and the list id its gained entries go into
+  // (a starting spellbook); a list kept in items is written into the first carried book.
+  procedure?: string;
+  into?: string;
   label: string;
   about?: string;
   group?: string;

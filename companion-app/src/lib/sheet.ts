@@ -309,6 +309,8 @@ export interface DraftCharacter {
   firstTraining?: TalentId;
   // From a creation "feat" step.
   firstFeat?: string;
+  // From creation "procedure" steps: the entry ids each gained, by the list id they go into.
+  gained?: Record<string, string[]>;
 }
 
 export function createSheet(d: DraftCharacter): SheetData {
@@ -331,7 +333,7 @@ export function createSheet(d: DraftCharacter): SheetData {
   if (d.firstTraining) first[d.firstTraining] = 1;
   if (d.firstFeat?.trim()) first.feat = d.firstFeat.trim();
   const kit = parseKit(rules, cls.gear);
-  return {
+  const sheet: SheetData = {
     format: FORMAT,
     version: FORMAT_VERSION,
     rules: rules.id,
@@ -353,6 +355,37 @@ export function createSheet(d: DraftCharacter): SheetData {
     knowledge: [],
     notes: ''
   };
+  for (const [listId, ids] of Object.entries(d.gained ?? {})) writeGained(rules, cls, sheet, listId, ids);
+  return sheet;
+}
+
+// Entries a creation procedure gained (magic ids) written into a list: a list kept in items goes into the first
+// carried book (one is added if none is carried), any other into the sheet's resources. An id the catalog doesn't
+// have is kept as written.
+function writeGained(rules: Ruleset, cls: CharacterClass, sheet: SheetData, listId: string, ids: string[]) {
+  const list = resourcesOf(cls)?.res.lists?.find((l) => l.id === listId);
+  if (!list || list.all) return;
+  const catalog = rules.equipment.magicOf(list.holds?.system);
+  const entries: BookEntry[] = ids.map((id) => {
+    const m = catalog.find((x) => x.id === id);
+    if (!m) return { magic: id, circle: 1 };
+    const sys = rules.magicSystem(m.system);
+    return { ref: m.ref, magic: m.name, circle: magicLevel(m, sys) ?? magicLevels(m, sys)[0] ?? 1 };
+  });
+  if (list.in === 'item') {
+    let book = holdersOf(list, sheet.inventory.items)[0];
+    if (!book) {
+      const item = rules.equipment.items.find((x) => x.holds === list.id);
+      if (!item) return;
+      book = newItem(rules, item.name);
+      sheet.inventory.items.push(book);
+    }
+    const have = new Set((book.entries ??= []).map((e) => e.ref ?? e.magic));
+    for (const e of entries) if (!have.has(e.ref ?? e.magic)) { book.entries.push(e); have.add(e.ref ?? e.magic); }
+  } else {
+    const held = (sheet.resources[list.id] ??= []) as BookEntry[];
+    for (const e of entries) if (!held.some((h) => (h.ref ?? h.magic) === (e.ref ?? e.magic))) held.push(e);
+  }
 }
 
 // One hit die for a level: the rules' die (mechanics.hitDie) plus their "hitbonus" formula, at least 1.

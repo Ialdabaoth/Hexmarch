@@ -14,6 +14,8 @@ export interface ProcedureEntry {
   rolls: ProcedureRoll[];
   text: string[];
   warnings: string[];
+  // Entry ids handed out by "gain" steps and rows (a rolled starting spellbook's spells).
+  gains: string[];
   result?: unknown;
 }
 
