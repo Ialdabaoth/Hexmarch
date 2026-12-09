@@ -45,13 +45,16 @@
     return a && lib.procs[a] ? { name: a, p: lib.procs[a] } : null;
   }
 
-  // dice: "2d6+1", "d20", "3"; rng() is in [0, 1). An rng with a die(sides) method (1..sides) rolls each die with it instead
+  // dice: "2d6+1", "d20", "3", and keep the lowest or highest few: "2d6kl1", "4d6kh3"; rng() is in [0, 1). An rng with a
+  // die(sides) method (1..sides) rolls each die with it instead. `rolls` lists every die rolled, kept or not.
   function dice(expr, rng) {
-    const s = String(expr).replace(/\s+/g, ''), m = s.match(/^(\d*)d(\d+)([+-]\d+)?$/i);
+    const s = String(expr).replace(/\s+/g, ''), m = s.match(/^(\d*)d(\d+)(?:k([lh])(\d+))?([+-]\d+)?$/i);
     if (!m) return /^-?\d+(\.\d+)?$/.test(s) ? { total: +s, rolls: [] } : null;
     const n = +(m[1] || 1), d = +m[2], rolls = [];
     for (let i = 0; i < Math.min(n, 100); i++) rolls.push(typeof rng.die === 'function' ? rng.die(d) : 1 + Math.floor(rng() * d));
-    return { total: rolls.reduce((a, b) => a + b, 0) + +(m[3] || 0), rolls };
+    let kept = rolls;
+    if (m[3]) { const sorted = [...rolls].sort((a, b) => a - b); kept = m[3].toLowerCase() === 'l' ? sorted.slice(0, +m[4]) : sorted.slice(-+m[4]); }
+    return { total: kept.reduce((a, b) => a + b, 0) + +(m[5] || 0), rolls };
   }
 
   // {who}, {threat}, {threat.damage}: a macro argument reads as its name, and its fields as the ruleset's meaning
@@ -83,7 +86,8 @@
     return out;
   }
 
-  function newEntry(name) { return { proc: name, text: [], players: [], rolls: [], effects: [], warnings: [] }; }
+  // gains: entry ids a procedure handed out ({"gain": "arcane-bolts"}), in order, through every call it made
+  function newEntry(name) { return { proc: name, text: [], players: [], rolls: [], effects: [], warnings: [], gains: [] }; }
 
   // run a procedure by name into entry; returns its result (a `result` step), if any
   function call(lib, name, w, ctx, entry, depth) {
@@ -92,8 +96,15 @@
     if (!f) { entry.warnings.push(`"${name}" is not a procedure of ${lib.ruleset}`); return undefined; }
     const vars = Object.assign({}, ctx.vars || {}, w);
     for (const p of f.p.params || []) if (!(p in vars)) vars[p] = '';
-    return steps(lib, f.p.steps || [], vars, ctx, entry, depth);
+    // {"again": true} runs the whole procedure again (a "roll again" row), a few times at most
+    for (let tries = 0; ; tries++) {
+      const v = Object.assign({}, vars), r = steps(lib, f.p.steps || [], v, ctx, entry, depth);
+      if (!v[AGAIN]) return r;
+      if (tries >= DEPTH) { entry.warnings.push(`"${name}" rolled again ${DEPTH} times; stopped`); return r; }
+    }
   }
+  const AGAIN = '\u0000again';
+  const REPEAT_MAX = 20;
 
   function say(step, vars, entry) {
     if (step.text) entry.text.push(fill(step.text, vars));
@@ -105,6 +116,15 @@
     for (const s of list) {
       if (!isObj(s)) continue;
       if ('result' in s) { result = answerOf(s.result, vars); continue; }
+      if (s.again === true) { vars[AGAIN] = true; return result; }
+      if (typeof s.gain === 'string') { entry.gains.push(fill(s.gain, vars)); say(s, vars, entry); continue; }
+      if (s.repeat !== undefined && Array.isArray(s.do)) {  // the steps in "do", a rolled number of times ("1d6"), at most REPEAT_MAX
+        const d = dice(value(s.repeat, vars), ctx.rng);
+        if (!d) { entry.warnings.push(`can't roll "${s.repeat}" to repeat`); continue; }
+        if (d.rolls.length) entry.rolls.push({ roll: String(s.repeat), total: d.total, rolls: d.rolls, ...(s.label ? { label: fill(s.label, vars) } : {}) });
+        for (let i = 0; i < Math.min(Math.max(0, d.total), REPEAT_MAX); i++) { result = steps(lib, s.do, vars, ctx, entry, depth) ?? result; if (vars[AGAIN]) return result; }
+        say(s, vars, entry); continue;
+      }
       if (s.walk) {  // once per hex of the route, by the app that knows the map (ctx.walk). "stop": "queued" (the default) stops at the first hex where
         // something joins the queue, "never" goes on to the end; a `halt` effect in the walked procedure stops it there either way
         if (!ctx.walk) { entry.warnings.push(`"${s.walk}" needs a map to walk`); continue; }
@@ -144,7 +164,7 @@
         else if (r && typeof r.pass === 'boolean') pick = r.pass ? s.pass : s.fail;
         else if (!isObj(r) && (r !== undefined || String(s.branch).includes('.'))) pick = (Array.isArray(r) ? r.length : r) ? s.pass : s.fail;  // a flag or other plain value: set or not ("flags.on-course"); a list (r.failed): any names in it
         else { entry.warnings.push(`can't tell how "${s.branch}" went; neither branch ran`); continue; }
-        result = steps(lib, pick || [], vars, ctx, entry, depth) ?? result; continue;
+        result = steps(lib, pick || [], vars, ctx, entry, depth) ?? result; if (vars[AGAIN]) return result; continue;
       }
       if (s.table) { table(lib, value(s.table, vars), vars, ctx, entry, depth + 1); say(s, vars, entry); continue; }
       if (s.call) { const r = call(lib, s.call, args(lib, s.with, vars), ctx, entry, depth + 1); if (s.as) vars[s.as] = r; say(s, vars, entry); continue; }
@@ -207,6 +227,7 @@
     const row = (t.rows || []).find(x => Array.isArray(x.roll) && d.total >= x.roll[0] && d.total <= (x.roll[1] ?? x.roll[0]));
     if (!row) { entry.warnings.push(`table "${t.id || id}" has no row for ${d.total}`); return; }
     if (row.text) entry.text.push(fill(row.text, vars));
+    if (typeof row.gain === 'string') entry.gains.push(fill(row.gain, vars));
     if (row.call) call(lib, row.call, args(lib, row.with, vars), ctx, entry, depth + 1);
     if (row.table) table(lib, row.table, vars, ctx, entry, depth + 1);
   }
@@ -240,6 +261,7 @@
       if (s.call) out.push(...rollsOf(lib, s.call, depth + 1, seen));
       if (s.walk) out.push(...rollsOf(lib, s.walk, depth + 1, seen));
       for (const t of Array.isArray(s.then) ? s.then : s.then ? [s.then] : []) out.push(...rollsOf(lib, t, depth + 1, seen));
+      if (s.repeat !== undefined) out.push(s.label || String(s.repeat)); walk(s.do);
       walk(s.pass); walk(s.fail); for (const x of s.ranges || []) walk(x.steps); } };
     walk(f.p.steps); return out;
   }

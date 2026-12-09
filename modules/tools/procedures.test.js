@@ -209,3 +209,18 @@ test('a roll table as a procedure: labelled rolls, a called result passed back, 
   assert.deepStrictEqual(e.result, { origin: 'human' });
   assert.strictEqual(P.run(l, 'origin', { rng: seq(0.99, 0.0, 0.5) }).result.origin, 'elf');  // a plain rng still works
 });
+
+test('keep lowest/highest dice, repeat, gain and roll again (starting spellbook)', () => {
+  assert.strictEqual(P.dice('2d6kl1', seq(0.9, 0.2)).total, 2);  // 6 and 2: keeps 2
+  assert.strictEqual(P.dice('4d6kh3', seq(0.0, 0.5, 0.9, 0.9)).total, 16);  // 1 4 6 6: keeps 4 6 6
+  const lib = P.load('mm', [{ rules: ['mm'], procedures: {
+    book: { steps: [{ repeat: '1d6', do: [{ call: 'spell' }] }] },
+    spell: { steps: [{ roll: '1d6', as: 'c' }, { branch: 'c', ranges: [{ roll: [1, 5], steps: [{ gain: 'bolt-{c}' }] }, { roll: [6, 6], steps: [{ again: true }] }] }] },
+    loop: { steps: [{ again: true }] } } }], null);
+  // repeat 2; first spell 6 (again) then 3; second spell 1
+  const e = P.run(lib, 'book', { rng: seq(0.2, 0.9, 0.4, 0.0) });
+  assert.deepStrictEqual(e.gains, ['bolt-3', 'bolt-1']);
+  assert.deepStrictEqual(e.warnings, []);
+  const l = P.run(lib, 'loop', {});
+  assert.match(l.warnings[0], /rolled again/);
+});

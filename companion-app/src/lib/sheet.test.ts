@@ -80,6 +80,13 @@ describe('character sheet', () => {
     expect(back?.entries?.length).toBe(ars.entries!.length + 1);
   });
 
+  it('writes what a creation procedure gained into the list (a rolled spellbook)', () => {
+    const s = createSheet({ rules: 'e9', name: 'W', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities), gained: { spellbook: ['arcane-bolts', 'not-a-spell'] } });
+    const books = s.inventory.items.filter((i) => i.entries);
+    expect(books.length).toBe(1);
+    expect(books[0].entries!.map((e) => e.magic)).toEqual(['Arcane Bolts', 'not-a-spell']);
+  });
+
   it('writes a list kept in items into the book, adding one when none is carried', () => {
     const s = JSON.parse(JSON.stringify(createSheet({ rules: 'e9', name: 'A', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) })));
     s.inventory.items = s.inventory.items.filter((i: any) => i.name !== 'Spellbook');
