@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { wikiForClass } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
@@ -28,13 +29,18 @@
 
   let { id, section }: { id: string; section?: string } = $props();
 
-  // Opened at a section, e.g. from the card's Carry box: jump straight to it.
+  // Opened at a section, e.g. from a link on the card (hexmarch-go to="inventory" or "inventory.hands"): jump to it.
   $effect(() => {
-    if (!section) return;
-    const el = document.getElementById(section);
-    if (el instanceof HTMLDetailsElement) el.open = true;
-    el?.scrollIntoView({ block: 'start' });
+    if (section) void openAt(section);
   });
+  async function openAt(to: string) {
+    const [panel, spot] = to.split('.');
+    if (!opened.includes(panel)) fold(panel, true);
+    await tick();
+    const d = document.getElementById(panel);
+    if (d instanceof HTMLDetailsElement) d.open = true;
+    (spot ? document.getElementById(`spot-${spot}`) : d)?.scrollIntoView({ block: 'start' });
+  }
 
   // c is computed from c.sheet; edits go to the sheet and c follows.
   let c = $derived(app.character(id)) as Character | undefined;
@@ -176,7 +182,7 @@
   </div>
 
 
-  {#snippet status()}
+  {#snippet status(_value?: unknown)}
   <section class="card">
     <div class="grid2 vitals">
       <div>
@@ -202,7 +208,7 @@
   <Effects character={c!} />
   {/snippet}
 
-  {#snippet hands()}
+  {#snippet hands(_value?: unknown)}
   <div class="grid2 hands">
     <button class="pickbox" onclick={() => (pickingGear = 'main')}>
       <span class="small muted">Main hand</span>
@@ -220,7 +226,7 @@
   </div>
   {/snippet}
 
-  {#snippet features()}
+  {#snippet features(_value?: unknown)}
   <XpPanel character={c!} />
   <ul class="features">
     {#each cls.features.filter((f) => f.level <= c!.level) as f}
@@ -242,11 +248,11 @@
   {/if}
   {/snippet}
 
-  {#snippet magic()}<Magic character={c!} />{/snippet}
+  {#snippet magic(_value?: unknown)}<Magic character={c!} />{/snippet}
 
-  {#snippet retinue()}<Followers character={c!} />{/snippet}
+  {#snippet retinue(_value?: unknown)}<Followers character={c!} />{/snippet}
 
-  {#snippet gearPanel()}
+  {#snippet gearPanel(_value?: unknown)}
   <GearEditor character={c!} />
   <MagicItems magic={c!.magic} />
   <label for="notes">Notes, feats, spells</label>
@@ -256,7 +262,7 @@
   <!-- The panels and their order are the module's (layout/screen.html); the widgets are the app's own editors. -->
   {#if lay?.surfaces.screen && scope}
     <div class={lay.scope}>
-      <LayoutNodes nodes={lay.surfaces.screen} {scope} frame={{ roll, actions: {}, widgets: { status, hands, magic, features, gear: gearPanel, retinue }, panels: { open: (n) => opened.includes(n), toggle: fold } }} />
+      <LayoutNodes nodes={lay.surfaces.screen} {scope} frame={{ roll, actions: {}, go: (to) => openAt(to), widgets: { status, hands, magic, features, gear: gearPanel, retinue }, panels: { open: (n) => opened.includes(n), toggle: fold } }} />
     </div>
   {:else}
     <p class="missing">This ruleset's module has no screen layout (layout/screen.html).</p>

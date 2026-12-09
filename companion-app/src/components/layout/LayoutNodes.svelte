@@ -11,7 +11,11 @@
     actions: Partial<Record<Action, (value: unknown) => void>>;
     portrait?: Snippet<[string]>;
     // The Companion's own editors a screen layout places (hexmarch-widget); left out, they show nothing.
-    widgets?: Partial<Record<Widget, Snippet>>;
+    widgets?: Partial<Record<Widget, Snippet<[unknown]>>>;
+    // The value a quick popup was opened with (the link's key: a slot, a circle), handed to its widgets.
+    value?: unknown;
+    // Deep links (hexmarch-go): open the screen sheet at a panel or spot, or first the quick popup. Undefined in print.
+    go?: (to: string, quick: string | undefined, value: unknown) => void;
     // Folding panels (hexmarch-panel) on the screen; without it a panel is a plain section, always open.
     panels?: { open: (name: string) => boolean; toggle: (name: string, open: boolean) => void };
   }
@@ -87,7 +91,12 @@
     {/if}
   {:else if n.t === 'widget'}
     {@const w = frame.widgets?.[n.name]}
-    {#if w}<div class={classes(n, `widget widget-${n.name}`)}>{@render w()}</div>{/if}
+    {#if w}<div class={classes(n, `widget widget-${n.name}`)}>{@render w(frame.value)}</div>{/if}
+  {:else if n.t === 'go'}
+    {@const value = n.key ? lookup(scope, n.key) : undefined}
+    <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.go || (!!n.off && truthy(lookup(scope, n.off)))} onclick={() => frame.go?.(n.to, n.quick, value)}><Self nodes={n.children} {scope} {frame} /></button>
+  {:else if n.t === 'anchor'}
+    <span class={classes(n, 'anchor')} id="spot-{n.name}"></span>
   {:else if n.t === 'ref'}
     {@const page = lookup(scope, n.ref)}
     <PageRef page={typeof page === 'number' || typeof page === 'string' ? page : n.ref} />

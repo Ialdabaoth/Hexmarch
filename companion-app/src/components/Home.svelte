@@ -4,23 +4,21 @@
   import { sheetView, type RollRequest } from '../lib/render';
   import { exportSheets } from '../lib/campaign';
   import { downloadJson } from '../lib/storage';
-  import type { WornSlot } from '../lib/gear';
   import Postcard from './Postcard.svelte';
-  import HpEditor from './HpEditor.svelte';
-  import XpEditor from './XpEditor.svelte';
-  import GearPicker from './GearPicker.svelte';
-  import EquipPicker from './EquipPicker.svelte';
-  import PrepPicker from './PrepPicker.svelte';
+  import QuickPopup from './QuickPopup.svelte';
+  import { layoutFor } from '../lib/layout/layouts';
   import RollLog from './RollLog.svelte';
 
   let fileInput = $state<HTMLInputElement>();
   let card = $state<ReturnType<typeof Postcard>>();
   let page = $state(0);
-  let editingHp = $state(false);
-  let editingXp = $state(false);
-  let pickingGear = $state<'armor' | 'main' | 'off' | null>(null);
-  let pickingWorn = $state<WornSlot | null>(null);
-  let preparingCircle = $state<number | null>(null);
+  // A deep link from the card (hexmarch-go): its quick popup when the module has one, else the screen sheet there.
+  let quick = $state<{ to: string; quick: string; value: unknown } | null>(null);
+  function go(to: string, q: string | undefined, value: unknown) {
+    if (!active) return;
+    if (q && lay?.surfaces[`quick-${q}`]) quick = { to, quick: q, value };
+    else app.view = { name: 'sheet', id: active.id, section: to };
+  }
   let jsonText = $state<string | null>(null);
   let tab = $state<'log' | 'backup'>('log');
 
@@ -48,6 +46,7 @@
   // Player mode before a character is picked: the ones on this device that could play.
   let choices = $derived(app.mode === 'player' && !app.me ? app.characters.filter((c) => c.data.owner !== 'referee') : []);
   let view = $derived(active ? sheetView(active.data, active.state) : undefined);
+  let lay = $derived(active ? layoutFor(active.rules.id) : undefined);
 
   // Player mode: the character goes to the referee as a join request until it is in the party (WORKFLOWS.md "Joining").
   let joining = $derived(app.mode === 'player' && !!app.me && !app.state.characters.some((c) => c.id === app.me!.id));
@@ -176,12 +175,10 @@
 {#if active && view}
   {#if active.data.owner === 'referee'}<p class="small muted elsewhere-note">{active.name} is an NPC you run. <button class="link" onclick={() => (app.view = { name: 'campaign' })}>Back to Creatures</button></p>{/if}
   {#if elsewhere(active)}<p class="small muted elsewhere-note">From {campaignName(active.data.campaign)}, not the campaign you're in.</p>{/if}
-  <Postcard bind:this={card} {view} layout="carousel" onroll={roll} onpage={(i) => (page = i)} onhp={() => (editingHp = true)} onportraitfile={setPortrait} onxp={() => (editingXp = true)} ongear={(slot) => (pickingGear = slot)} oncarry={() => (app.view = { name: 'sheet', id: active!.id, section: 'inventory' })} onprep={togglePrep} onprepslot={(n) => (preparingCircle = n)} onequip={(s) => (pickingWorn = s)} />
-  {#if pickingGear}<GearPicker character={active} slot={pickingGear} onclose={() => (pickingGear = null)} />{/if}
-  {#if pickingWorn}<EquipPicker character={active} slot={pickingWorn} onclose={() => (pickingWorn = null)} />{/if}
-  {#if preparingCircle !== null}<PrepPicker character={active} circle={preparingCircle} onclose={() => (preparingCircle = null)} />{/if}
-  {#if editingXp}<XpEditor character={active} onclose={() => (editingXp = false)} />{/if}
-  {#if editingHp}<HpEditor character={active} onclose={() => (editingHp = false)} />{/if}
+  <Postcard bind:this={card} {view} layout="carousel" onroll={roll} onpage={(i) => (page = i)} onportraitfile={setPortrait} ongo={go} onprep={togglePrep} />
+  {#if quick && lay && view}
+    <QuickPopup character={active} {view} {lay} quick={quick.quick} value={quick.value} onclose={() => (quick = null)} onfull={() => { const to = quick!.to; quick = null; app.view = { name: 'sheet', id: active!.id, section: to }; }} />
+  {/if}
 
   <div class="pager">
     {#each ['Front', 'Back'] as label, i}

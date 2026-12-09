@@ -1,6 +1,5 @@
 <script lang="ts">
   import { layoutRoll } from '../lib/layout/roll';
-  import type { WornSlot } from '../lib/gear';
   import type { RollRequest, SheetView } from '../lib/render';
   import { app } from '../lib/app.svelte';
   import type { Difficulty } from '../rules/rules';
@@ -18,35 +17,20 @@
     onroll,
     layout = 'stack',
     onpage,
-    onhp,
     onportraitfile,
-    onxp,
-    ongear,
-    oncarry,
-    onprep,
-    onprepslot,
-    onequip
+    ongo,
+    onprep
   }: {
     view: SheetView;
     onroll?: (r: RollRequest) => void;
     layout?: 'stack' | 'carousel';
     onpage?: (i: number) => void;
-    // Tapping HP calls this (the home screen opens an editor).
-    onhp?: () => void;
     // With this, the portrait is a photo picker and gets the chosen file.
     onportraitfile?: (file: File) => void;
-    // Tapping XP calls this (the home screen opens the XP and level-up editor).
-    onxp?: () => void;
-    // Tapping Armor or a hand calls this (the home screen opens a picker).
-    ongear?: (slot: 'armor' | 'main' | 'off') => void;
-    // Tapping Carry calls this (the home screen opens the inventory).
-    oncarry?: () => void;
+    // A deep link on the card (hexmarch-go): the screen sheet at a panel or spot, or first the module's quick popup.
+    ongo?: (to: string, quick: string | undefined, value: unknown) => void;
     // Tapping a preparation calls this: use it, or prepare it again once spent.
     onprep?: (index: number) => void;
-    // Tapping an empty preparation slot, with the circle it holds.
-    onprepslot?: (circle: number) => void;
-    // Tapping a worn slot calls this (the home screen opens a picker for it).
-    onequip?: (slot: WornSlot) => void;
   } = $props();
   let portrait = $derived(app.portraitSrc(v.c.data.portrait));
   let lay = $derived(layoutFor(v.c.rules.id));
@@ -70,17 +54,8 @@
 
   let frame: LayoutFrame = $derived({
     roll: onroll ? roll : undefined,
-    actions: {
-      hp: onhp && (() => onhp()),
-      xp: onxp && (() => onxp()),
-      armor: ongear && (() => ongear('armor')),
-      main: ongear && (() => ongear('main')),
-      off: ongear && (() => ongear('off')),
-      carry: oncarry && (() => oncarry()),
-      prep: onprep && ((i) => onprep(Number(i))),
-      prepslot: onprepslot && ((c) => onprepslot(Number(c))),
-      equip: onequip && ((s) => onequip(s as WornSlot))
-    },
+    actions: { prep: onprep && ((i) => onprep(Number(i))) },
+    go: ongo,
     portrait: portraitSlot
   });
 </script>

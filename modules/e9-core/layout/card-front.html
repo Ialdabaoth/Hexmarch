@@ -7,19 +7,19 @@
       <h1 class="name"><hexmarch-value key="d.name"></hexmarch-value></h1>
       <div class="sub"><hexmarch-value key="d.title"></hexmarch-value></div>
     </div>
-    <hexmarch-action do="xp" class="xp"><span>XP</span><b><hexmarch-value key="d.xp"></hexmarch-value></b></hexmarch-action>
+    <hexmarch-go to="features" quick="xp" class="xp"><span>XP</span><b><hexmarch-value key="d.xp"></hexmarch-value></b></hexmarch-go>
   </div>
 
   <!-- Stats and weapons read as one block, spaced like the boxes within a row. -->
   <div class="kit">
     <div class="vitals">
       <div class="stats">
-        <hexmarch-action do="hp">
+        <hexmarch-go to="status" quick="hp">
           <span>HP</span><b><hexmarch-if key="frame.live"><hexmarch-value key="d.hp"></hexmarch-value> </hexmarch-if><hexmarch-if key="frame.live" not><i class="blank"></i></hexmarch-if>/ <hexmarch-value key="d.hpMax"></hexmarch-value></b>
-        </hexmarch-action>
+        </hexmarch-go>
         <hexmarch-roll check="dice" key="d.hitDie" label="Hit die" min="1"><span>Hit die</span><b><hexmarch-value key="d.hitDie"></hexmarch-value></b></hexmarch-roll>
-        <hexmarch-action do="armor"><span>Armor</span><b><hexmarch-value key="d.defense"></hexmarch-value></b></hexmarch-action>
-        <hexmarch-action do="carry" hexmarch-class="over:d.carry.encumbered"><span>Carry</span><b><hexmarch-value key="d.carry.load"></hexmarch-value>/<hexmarch-value key="d.carry.capacity"></hexmarch-value></b></hexmarch-action>
+        <hexmarch-go to="status" quick="armor"><span>Armor</span><b><hexmarch-value key="d.defense"></hexmarch-value></b></hexmarch-go>
+        <hexmarch-go to="inventory" hexmarch-class="over:d.carry.encumbered"><span>Carry</span><b><hexmarch-value key="d.carry.load"></hexmarch-value>/<hexmarch-value key="d.carry.capacity"></hexmarch-value></b></hexmarch-go>
       </div>
       <hexmarch-roll check="attack" key="d.attacks.melee" label="Melee attack" class="atk"><span>Melee</span><b><hexmarch-value key="d.attacks.melee"></hexmarch-value>+</b></hexmarch-roll>
       <hexmarch-roll check="attack" key="d.attacks.ranged" label="Ranged attack" class="atk"><span>Ranged</span><b><hexmarch-value key="d.attacks.ranged"></hexmarch-value>+</b></hexmarch-roll>
@@ -29,11 +29,11 @@
          A weapon held in both hands greys out the off hand. -->
     <div class="hands">
       <div class="hand">
-        <hexmarch-action do="main" class="slot"><span>Main hand</span><b><hexmarch-value key="d.mainName"></hexmarch-value></b></hexmarch-action>
+        <hexmarch-go to="attacks.hands" quick="main" class="slot"><span>Main hand</span><b><hexmarch-value key="d.mainName"></hexmarch-value></b></hexmarch-go>
         <hexmarch-roll check="damage" key="d.mainDamage" class="chip"><hexmarch-value key="d.damage"></hexmarch-value></hexmarch-roll>
       </div>
       <div class="hand" hexmarch-class="blocked:d.mainHeavy">
-        <hexmarch-action do="off" off="d.mainHeavy" class="slot"><span>Off hand</span><b hexmarch-class="aside:d.bothHands"><hexmarch-value key="d.offName"></hexmarch-value></b></hexmarch-action>
+        <hexmarch-go to="attacks.hands" quick="off" off="d.mainHeavy" class="slot"><span>Off hand</span><b hexmarch-class="aside:d.bothHands"><hexmarch-value key="d.offName"></hexmarch-value></b></hexmarch-go>
         <hexmarch-if key="d.offNote"><span class="chip note"><hexmarch-value key="d.offNote"></hexmarch-value></span></hexmarch-if>
       </div>
     </div>

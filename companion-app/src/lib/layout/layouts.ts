@@ -4,7 +4,7 @@
 // own wins, the base fills in the rest. A root with no layout of its own still falls back to e9-core's for now.
 import { CORE_RULES } from '../../rules/core-modules';
 import { scopeCss } from './css';
-import { LayoutError, parseLayout, type LNode } from './parse';
+import { LayoutError, linksIn, parseLayout, type LNode } from './parse';
 
 // A surface is any layout file a module names (card-front.html, card-magic.html, page-2.html): the module says what
 // each is for in layout/layout.json (Heph 2026-12-08: the card layout is the module's). The Companion knows the roles:
@@ -100,7 +100,24 @@ export function buildLayout(module: string, files: Record<string, string>, css =
     if (c && typeof c.front === 'string') cards[k] = { front: c.front, ...(typeof c.back === 'string' ? { back: c.back } : {}) };
     else problems.push(`layout.json: the "${k}" card needs a front`);
   }
-  return { module, modules: [module], scope, surfaces, css: scoped, art, artSvg, sizes, cards, problems };
+  const out: Layout = { module, modules: [module], scope, surfaces, css: scoped, art, artSvg, sizes, cards, problems };
+  // A module with its own screen layout must link only to panels it has; one without may be layered over a base's.
+  if (surfaces.screen) problems.push(...linkProblems(out));
+  return out;
+}
+
+// Deep links that land nowhere: a hexmarch-go whose panel or spot the screen layout lacks, or whose quick popup
+// (layout/quick-<name>.html) is missing.
+export function linkProblems(lay: Layout): string[] {
+  const targets = new Set(linksIn(lay.surfaces.screen ?? []).targets);
+  const out: string[] = [];
+  for (const [surface, nodes] of Object.entries(lay.surfaces)) {
+    for (const l of linksIn(nodes ?? []).links) {
+      if (!targets.has(l.to)) out.push(`${surface}.html: to="${l.to}" isn't a panel or spot of screen.html`);
+      if (l.quick && !lay.surfaces[`quick-${l.quick}`]) out.push(`${surface}.html: quick="${l.quick}" needs layout/quick-${l.quick}.html`);
+    }
+  }
+  return [...new Set(out)];
 }
 
 function fromFiles(): Record<string, Layout> {
@@ -138,7 +155,7 @@ export const LAYOUTS: Record<string, Layout> = fromFiles();
 
 // One module's layout over another's: both scopes go on each surface, so both stylesheets apply (the top one last).
 export function layer(base: Layout, top: Layout): Layout {
-  return {
+  const out: Layout = {
     module: top.module,
     modules: [...top.modules, ...base.modules],
     scope: `${base.scope} ${top.scope}`,
@@ -150,6 +167,8 @@ export function layer(base: Layout, top: Layout): Layout {
     cards: { ...base.cards, ...top.cards },
     problems: [...base.problems, ...top.problems]
   };
+  out.problems = [...new Set([...out.problems, ...linkProblems(out)])];
+  return out;
 }
 
 const layered = new Map<string, Layout>();

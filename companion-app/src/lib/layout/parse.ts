@@ -31,25 +31,36 @@ export type LNode =
   // A panel on the screen sheet that folds away (its <h2> is the heading it folds under); printed, a plain section.
   | ({ t: 'panel'; name: string; children: LNode[] } & Common)
   // One of the Companion's own editors, placed by the layout (the screen sheet's HP and armor box, inventory...).
-  | ({ t: 'widget'; name: Widget } & Common);
+  | ({ t: 'widget'; name: Widget } & Common)
+  // A deep link (Heph 2026-12-09): opens the screen sheet at a panel ("inventory") or a spot in it ("inventory.hands");
+  // with quick, a tap first opens the module's quick popup (layout/quick-<name>.html), which links on to the full editor.
+  // key is handed to the popup (which slot or circle); off disables it.
+  | ({ t: 'go'; to: string; quick?: string; key?: string; off?: string; children: LNode[] } & Common)
+  // A spot inside a panel that a link can land on (to="panel.name").
+  | ({ t: 'anchor'; name: string } & Common);
 
 export const PLAIN = new Set(['div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'small', 'b', 'i', 'br', 'hr', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'header', 'footer', 'section']);
-const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget']);
+const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget', 'hexmarch-anchor']);
 // The Companion's own rolls; any other check is one the rules name (rules.json "checks": "save", "skill"), a single
 // lowercase word, rolled against the attribute whose id is the key.
 export const CHECKS = ['attack', 'damage', 'dice'] as const;
 export type Check = string;
 const RULES_CHECK = /^[a-z][a-z0-9-]*$/;
-// Taps that open one of the Companion's own editors instead of rolling. On paper they are plain text.
-export const ACTIONS = ['hp', 'xp', 'armor', 'main', 'off', 'carry', 'prep', 'prepslot', 'equip'] as const;
+// Taps that act on the character instead of rolling: prep uses a preparation (or prepares a spent one again). Editors and
+// pickers are reached by deep links (hexmarch-go) instead. On paper they are plain text.
+export const ACTIONS = ['prep'] as const;
 export type Action = (typeof ACTIONS)[number];
 // The Companion's own editors a screen layout can place (hexmarch-widget name="…"). They are app features, not rules:
 // status = HP, armor, carry and conditions; hands = what each hand holds and the damage roll; magic = preparations;
 // features = XP, level-up and class features; gear = inventory, magic items and notes; retinue = followers.
-export const WIDGETS = ['status', 'hands', 'magic', 'features', 'gear', 'retinue'] as const;
+// The pickers and editors a quick popup holds: hp-editor, xp-editor, armor-picker, main-picker, off-picker,
+// worn-picker (the slot the link's key names) and prep-picker (the circle the link's key names).
+export const WIDGETS = ['status', 'hands', 'magic', 'features', 'gear', 'retinue', 'hp-editor', 'xp-editor', 'armor-picker', 'main-picker', 'off-picker', 'worn-picker', 'prep-picker'] as const;
 export type Widget = (typeof WIDGETS)[number];
 
 const KEY = /^[a-zA-Z][\w]*(\.[\w]+)*$/;
+// A deep link's target: a panel, or panel.spot.
+export const LINK = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/;
 const CLASS = /^[a-zA-Z][\w-]*$/;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', mdash: '—', ndash: '–', times: '×', minus: '−' };
@@ -182,6 +193,20 @@ function node(tag: Tag, children: LNode[]): LNode {
       if (!WIDGETS.includes(w)) throw new LayoutError(`line ${tag.line}: name is one of ${WIDGETS.join(', ')}`);
       return { t: 'widget', name: w, ...common(tag, ['name']) };
     }
+    case 'hexmarch-go': {
+      const to = tag.attrs.to ?? '';
+      if (!LINK.test(to)) throw new LayoutError(`line ${tag.line}: to="${to}" should name a panel, or panel.spot`);
+      const quick = tag.attrs.quick;
+      if (quick !== undefined && !RULES_CHECK.test(quick)) throw new LayoutError(`line ${tag.line}: quick="${quick}" should be lowercase words joined by hyphens`);
+      const k = key(tag, 'key', false);
+      const off = key(tag, 'off', false);
+      return { t: 'go', to, ...(quick ? { quick } : {}), ...(k ? { key: k } : {}), ...(off ? { off } : {}), children, ...common(tag, ['to', 'quick', 'key', 'off']) };
+    }
+    case 'hexmarch-anchor': {
+      const name = tag.attrs.name ?? '';
+      if (!RULES_CHECK.test(name)) throw new LayoutError(`line ${tag.line}: <hexmarch-anchor> needs name="…", lowercase words joined by hyphens`);
+      return { t: 'anchor', name, ...common(tag, ['name']) };
+    }
     case 'hexmarch-page-ref': {
       const ref = tag.attrs.ref ?? '';
       if (!KEY.test(ref) && !/^[\w:-]+$/.test(ref)) throw new LayoutError(`line ${tag.line}: ref="${ref}" isn't a page reference`);
@@ -244,14 +269,33 @@ export function keysIn(nodes: LNode[], local: Set<string> = new Set()): { key: s
   const add = (k: string) => out.push({ key: k, local: local.has(k.split('.')[0]) });
   for (const n of nodes) {
     if (n.t === 'text') continue;
-    if (n.t !== 'el' && n.t !== 'portrait' && n.t !== 'ref' && n.t !== 'panel' && n.t !== 'widget') {
+    if (n.t !== 'el' && n.t !== 'portrait' && n.t !== 'ref' && n.t !== 'panel' && n.t !== 'widget' && n.t !== 'anchor') {
       if (n.t === 'each') add(n.list);
       else if ('key' in n && n.key) add(n.key);
-      if (n.t === 'action' && n.off) add(n.off);
+      if ((n.t === 'action' || n.t === 'go') && n.off) add(n.off);
     }
     for (const w of n.when) add(w.key);
     if (n.title) add(n.title);
     if ('children' in n) out.push(...keysIn(n.children, n.t === 'each' ? new Set([...local, n.as]) : local));
   }
   return out;
+}
+
+// Every deep link a layout makes (hexmarch-go), and every panel and spot it offers (hexmarch-panel, hexmarch-anchor), for
+// the load check: a link must land on a panel or panel.spot the screen layout has, and its quick popup must exist.
+export function linksIn(nodes: LNode[], panel = ''): { links: { to: string; quick?: string }[]; targets: string[] } {
+  const links: { to: string; quick?: string }[] = [];
+  const targets: string[] = [];
+  for (const n of nodes) {
+    if (n.t === 'text') continue;
+    if (n.t === 'go') links.push({ to: n.to, ...(n.quick ? { quick: n.quick } : {}) });
+    if (n.t === 'panel') targets.push(n.name);
+    if (n.t === 'anchor' && panel) targets.push(`${panel}.${n.name}`);
+    if ('children' in n) {
+      const inner = linksIn(n.children, n.t === 'panel' ? n.name : panel);
+      links.push(...inner.links);
+      targets.push(...inner.targets);
+    }
+  }
+  return { links, targets };
 }
