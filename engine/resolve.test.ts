@@ -42,6 +42,16 @@ describe('resolve', () => {
     expect(r.problems).toContainEqual({ kind: 'conflict', id: 'isle-of-mists', with: 'ose-core', range: '*' });
   });
 
+  it('layers option modules (kind "option") after their core without calling them roots, and refuses conflicting ones', async () => {
+    const opt = (id: string, more: Record<string, unknown> = {}) => ({ format: 'hexmarch-rules/1', kind: 'option', id, version: '0.1.0', extends: 'mm-core', ...more });
+    const reg = memoryRegistry([e9core, mmcore, opt('mm-feats'), opt('mm-2d6', { conflicts: { 'mm-feats': '*' } })]);
+    const ok = await resolve(campaign({ requires: { 'mm-core': '^0.2', 'mm-feats': '^0.1' } }), reg);
+    expect(ok.problems).toEqual([]);
+    expect(ok.modules.map((m) => m.manifest.id)).toEqual(['e9-core', 'mm-core', 'mm-feats']);
+    const clash = await resolve(campaign({ requires: { 'mm-core': '^0.2', 'mm-feats': '^0.1', 'mm-2d6': '^0.1' } }), reg);
+    expect(clash.problems).toEqual([{ kind: 'conflict', id: 'mm-2d6', with: 'mm-feats', range: '*' }]);
+  });
+
   it('writes a lockfile with manifest hashes that reads back', async () => {
     const top = campaign();
     const r = await resolve(top, memoryRegistry([e9core, mmcore, btp('0.4.11')]));

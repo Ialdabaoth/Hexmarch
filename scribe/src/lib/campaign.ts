@@ -3,12 +3,14 @@
 // start positions are every start of its modules, and each party picks one when the Atlas's Referee mode makes it.
 
 import { lockfile, memoryRegistry, readManifest, resolve, slug, type Lockfile, type Problem, type Start } from '../../../engine';
-import type { RootChoice } from './rules';
+import type { OptionChoice, RootChoice } from './rules';
 import type { SiteModule } from './data';
 
 export interface Choices {
   title: string;
   root: RootChoice;
+  // option modules (optional rules) for the root, as rules.ts offers them: the campaign requires them right after it
+  options?: OptionChoice[];
   modules: string[];
 }
 
@@ -40,7 +42,11 @@ export async function buildCampaign(c: Choices, site: SiteModule[], rules: unkno
     version: '0.1.0',
     kind: 'campaign',
     license: 'LicenseRef-Private',
-    requires: { [c.root.module]: caret(c.root.version), ...Object.fromEntries(picked.map((m) => [m.id, caret(m.version)])) },
+    requires: {
+      [c.root.module]: caret(c.root.version),
+      ...Object.fromEntries((c.options ?? []).map((o) => [o.id, caret(o.version)])),
+      ...Object.fromEntries(picked.map((m) => [m.id, caret(m.version)]))
+    },
     ...(c.root.option ? { option: c.root.option } : {}),
     created: now.toISOString().slice(0, 10)
   };
