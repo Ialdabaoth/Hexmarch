@@ -150,7 +150,7 @@
       </div>
       {#if missing(a.ref)}<p class="small muted note">Not in your equipment ({a.ref}); using the numbers saved with it.</p>{/if}
     {/if}
-    <EnchantmentField item={a} catalog={file} forms={['armor']} />
+    <EnchantmentField rules={c.rules} item={a} catalog={file} forms={['armor']} />
   </div>
 {/each}
 <div class="row">
@@ -204,7 +204,7 @@
       {#if w.properties.length}<p class="small muted props">{w.properties.join(', ')}</p>{/if}
       {#if missing(w.ref)}<p class="small muted note">Not in your equipment ({w.ref}); using the numbers saved with it.</p>{/if}
     {/if}
-    <EnchantmentField item={w} catalog={file} forms={w.shield ? ['shield'] : ['weapon']} />
+    <EnchantmentField rules={c.rules} item={w} catalog={file} forms={w.shield ? ['shield'] : ['weapon']} />
   </div>
 {/each}
 <div class="row">
@@ -224,7 +224,7 @@
       <button class="ghost" aria-label="Remove item" onclick={() => removeItem(it.id)}>✕</button>
     </div>
     {#if resolveItem(it.ref)?.summary}<p class="small muted props">{resolveItem(it.ref)?.summary}</p>{/if}
-    {#if it.enchantment}<EnchantmentField item={it} catalog={file} forms={CARRIED as any} />{/if}
+    {#if it.enchantment}<EnchantmentField rules={c.rules} item={it} catalog={file} forms={CARRIED as any} />{/if}
   </div>
 {/each}
 <div class="row">

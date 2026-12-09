@@ -68,12 +68,12 @@ export interface MagicEntry {
   effects?: MagicEffect[];
 }
 
-// Damage types (Compendium p. 33 and p. 98). Physical damage is slashing, piercing or
-// blunt, from the weapon's properties; armor reduces only physical and metal damage.
-export const DAMAGE_TYPES = [
-  'physical', 'metal', 'petrification', 'cold', 'acid', 'lightning', 'thunder', 'radiant', 'fire', 'poison', 'aetheric', 'psychic'
-] as const;
-export type DamageType = (typeof DAMAGE_TYPES)[number];
+// Damage types come from the rules modules (rules.json "damage"): this is every type any of them names, for reading
+// equipment files and sheets; a Ruleset's damage getter gives its own. Physical damage is slashing, piercing or
+// blunt, from the weapon's properties.
+const RULES_FILES = import.meta.glob<{ damage?: { types?: string[] } }>('../../../modules/*/rules.json', { eager: true, import: 'default' });
+export const DAMAGE_TYPES: string[] = [...new Set(Object.values(RULES_FILES).flatMap((r) => r.damage?.types ?? []))];
+export type DamageType = string;
 export const PHYSICAL = ['slashing', 'piercing', 'blunt'] as const;
 export type PhysicalSubtype = (typeof PHYSICAL)[number];
 // "physical:piercing"; "elemental" is an element picked when the item is made.

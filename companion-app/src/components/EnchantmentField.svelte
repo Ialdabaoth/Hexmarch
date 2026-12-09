@@ -1,15 +1,16 @@
 <script lang="ts">
+  import type { Ruleset } from '../rules/rules';
   import { wikiForEntry } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import type { Enchantment } from '../lib/gear';
   import type { Catalog, MagicEntry, Rarity } from '../equipment/equipment';
   import { RARITIES, magicLevel, magicLevels, resolveMagic } from '../equipment/equipment';
-  import { ELEMENTS, describeEffect, enchantmentRarity } from '../lib/magic-effects';
+  import { elementsOf, describeEffect, enchantmentRarity } from '../lib/magic-effects';
 
   // The enchantment box on an item: a dweomer from the equipment file (which makes the
   // item a magic item) or anything written in.
-  let { item, catalog, forms }: { item: { enchantment?: Enchantment }; catalog: Catalog; forms: MagicEntry['form'][] } = $props();
+  let { rules, item, catalog, forms }: { rules: Ruleset; item: { enchantment?: Enchantment }; catalog: Catalog; forms: MagicEntry['form'][] } = $props();
 
   let choices = $derived(catalog.magicOf('dweomer').filter((m) => forms.includes(m.form)).sort((a, b) => a.name.localeCompare(b.name)));
   let e = $derived(item.enchantment);
@@ -71,7 +72,7 @@
         <label>Element
           <select bind:value={e.element} onchange={save}>
             <option value={undefined}>Choose…</option>
-            {#each ELEMENTS as el}<option value={el}>{el[0].toUpperCase() + el.slice(1)}</option>{/each}
+            {#each elementsOf(rules) as el}<option value={el}>{el[0].toUpperCase() + el.slice(1)}</option>{/each}
           </select>
         </label>
       {/if}

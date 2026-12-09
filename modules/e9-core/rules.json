@@ -45,6 +45,11 @@
     ["Bitter", "Stern", "Reserved", "Excitable", "Gentle", "Sweet"]
   ],
   "wornSlots": [{"id": "crown", "label": "Crown", "form": "crown"}, {"id": "amulet", "label": "Amulet", "form": "amulet"}, {"id": "ringL", "label": "L Ring", "form": "ring"}, {"id": "ringR", "label": "R Ring", "form": "ring"}, {"id": "belt", "label": "Belt", "form": "belt"}, {"id": "boots", "label": "Boots", "form": "boots"}],
+  "damage": {
+    "_about": "Damage types (E9 SRH 2E, Damage and Conditions): types = every type an item or effect may deal; elements = the ones an 'elemental' item may be made with.",
+    "types": ["physical", "petrification", "cold", "acid", "lightning", "thunder", "radiant", "fire", "poison", "psychic"],
+    "elements": ["cold", "acid", "lightning", "thunder", "radiant", "fire", "poison", "psychic"]
+  },
   "bestiary": {
     "_about": "How the apps treat bestiary creatures (Heph 2026-12-08: nothing hard-coded). huge = what prints as a whole page instead of a card: creatures of these kinds or whose size starts with one of these words. companions = kinds a character can keep as a beast companion (with a fixed level). ranged = words in a creature's attack line that make an attack ranged (each matches at the start of a word).",
     "huge": {"kinds": [], "sizes": ["Huge"]},

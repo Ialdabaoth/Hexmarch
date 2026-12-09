@@ -3,9 +3,9 @@
 // inventory, never saved. Of several bonuses to the same thing only the highest counts
 // (Compendium p. 55); an effect with a "vs." condition is shown, not added.
 
-import { ABILITIES, TALENTS, type ArmorType } from '../rules/rules';
+import { ABILITIES, TALENTS, type ArmorType, type Ruleset } from '../rules/rules';
 import {
-  DAMAGE_TYPES, RARITIES, resolveMagic,
+  RARITIES, resolveMagic,
   type Amount, type DamageKind, type DamageType, type EffectTarget, type MagicEffect, type MagicEntry
 } from '../equipment/equipment';
 import type { Enchantment, WeaponItem } from './gear';
@@ -212,7 +212,8 @@ export function damageTypeName(k: string): string {
   return k.startsWith('physical:') ? k.slice('physical:'.length) : k;
 }
 
-export const ELEMENTS: DamageType[] = DAMAGE_TYPES.filter((t) => !['physical', 'metal', 'petrification'].includes(t));
+// The elements an "elemental" item can be made with: the ruleset's (rules.json damage.elements).
+export const elementsOf = (rules: Ruleset): DamageType[] => rules.damage.elements ?? [];
 
 export function targetName(t: EffectTarget): string {
   if (t === 'defense' || t === 'damage') return t;
