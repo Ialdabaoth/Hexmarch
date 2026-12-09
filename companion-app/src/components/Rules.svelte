@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { settingsRules } from '../rules/rules';
+  import { optionsOn } from '../rules/rule-options';
   import Classes from './Classes.svelte';
   import Origins from './Origins.svelte';
   import Bestiary from './Bestiary.svelte';
@@ -9,13 +10,18 @@
 
   // What the game is made of: classes, origins, monsters, gear and magic, and the procedures
   // the Campaign tab runs, for the rules chosen in Settings. The ruleset's "compendium" list picks the foldouts and their order.
-  let rules = $derived(settingsRules(app.settings.rules));
+  // Read again when the campaign changes, since its optional rules rebuild the ruleset.
+  let rules = $derived((app.campaignModuleIds, settingsRules(app.settings.rules)));
+  let options = $derived((app.campaignModuleIds, optionsOn(rules.id)));
 </script>
 
 <h1>Rules</h1>
 
 <p class="small muted" style="margin-top:-0.5rem">
   {rules.name} ·
+  {#if options.length}
+    <span title="Optional rules this campaign turns on in Scribe">With {options.map((o) => o.title).join(', ')}</span> ·
+  {/if}
   <button class="link" onclick={() => (app.view = { name: 'settings' })}>Change rules</button>
 </p>
 

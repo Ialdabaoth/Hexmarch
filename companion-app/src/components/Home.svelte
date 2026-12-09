@@ -86,7 +86,7 @@
           ? thresholdCheck({
               who: active.name,
               label: r.label,
-              sides: r.sides,
+              dice: r.dice,
               threshold: r.threshold,
               difficulty: r.difficulty ?? 'normal',
               improvedCritical: r.attack && active.rules.getClass(active.classId).improvedCritical

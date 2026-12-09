@@ -1,0 +1,1 @@
+**Attack throws are a check.** `checks.attack` gives the attack throw's dice (d20, easier 2d20 keep high, harder keep low) and its critical hits: a 20 rolled, or, for a class with Improved Critical Hits, beating a 9+ or better target by 10 or more (p. 13). Saves and skills name their easier and harder dice too.

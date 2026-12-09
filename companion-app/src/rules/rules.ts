@@ -68,7 +68,13 @@ export interface CheckDef {
   // Dice for an easier or harder roll that adds the value (E9: 2d6kh1, 2d6kl1).
   easier?: string;
   harder?: string;
+  // Attack throws (E9 p. 13): a kept roll of `roll` is a critical hit; a class with improvedCritical also scores
+  // one when its target is `improved.target` or better and the roll beats it by `improved.by` or more.
+  critical?: { roll?: number; improved?: { target: number; by: number } };
 }
+
+// The dice a threshold roll uses: a check's dice, easier and harder rolls, and critical hits.
+export type CheckDice = Pick<CheckDef, 'dice' | 'easier' | 'harder' | 'critical'>;
 
 // The E9 engine (this file, character.ts, sheet.ts) still reads three groups by these ids; the rest of the app
 // takes everything from the rules. Moving that engine into rules formulas and procedures is CHARACTER_MODEL.md's
@@ -437,15 +443,23 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     bestiary: { ...base.bestiary, ...add.bestiary },
     damage: { ...base.damage, ...add.damage },
     attributes: extendAttributes(base.attributes, add.attributes),
-    checks: { ...base.checks, ...add.checks },
+    checks: Object.fromEntries([...new Set([...Object.keys(base.checks ?? {}), ...Object.keys(add.checks ?? {})])].map((k) => [k, { ...base.checks?.[k], ...add.checks?.[k] } as CheckDef])),
     formulas: { ...base.formulas, ...add.formulas },
     equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
   };
 }
 
-// Attributes: a group with a base one's id replaces it, new groups follow.
-function extendAttributes(base: AttributeGroup[] = [], add: AttributeGroup[] = []): AttributeGroup[] {
-  return [...base.map((g) => add.find((x) => x.group === g.group) ?? g), ...add.filter((x) => !base.some((g) => g.group === x.group))];
+// Attributes: a group with a base one's id takes the fields it gives (an option can change just a formula), and its
+// items replace the base's of the same id, new items following; new groups follow.
+function extendAttributes(base: AttributeGroup[] = [], add: Partial<AttributeGroup>[] = []): AttributeGroup[] {
+  const items = (a: AttributeItem[] = [], b?: AttributeItem[]) => (b ? [...a.map((x) => ({ ...x, ...b.find((y) => y.id === x.id) })), ...b.filter((y) => !a.some((x) => x.id === y.id))] : a);
+  return [
+    ...base.map((g) => {
+      const x = add.find((y) => y.group === g.group);
+      return x ? { ...g, ...x, items: items(g.items, x.items) } : g;
+    }),
+    ...(add.filter((x) => !base.some((g) => g.group === x.group)) as AttributeGroup[])
+  ];
 }
 
 export const COMPENDIUM_SECTIONS = ['classes', 'origins', 'bestiary', 'panoply', 'procedures', 'lore'] as const;
@@ -584,6 +598,20 @@ export class Ruleset {
     let t = table[0]?.threshold ?? 5;
     for (const row of table) if (level >= row.from) t = row.threshold;
     return t;
+  }
+
+  // The dice of the rules' attack or saving throws (rules.json checks.attack / checks.save).
+  throwDice(kind: 'attack' | 'save'): CheckDice {
+    const d = this.checks[kind];
+    if (!d) throw new Error(`${this.name} has no "${kind}" check`);
+    return d;
+  }
+
+  // A throw target a bestiary entry lists: as written, or read through the rules' "statThrow" formula (x = the
+  // listed target) when an option changes the throw dice.
+  statThrow(listed: number): number {
+    const src = this.options.formulas?.statThrow;
+    return src ? formulaNumber(src, { x: listed, mechanics: this.mechanics }) : listed;
   }
 
   // A save or attack target from x = ability + level: the rules' "throw" formula (E9 p. 11).

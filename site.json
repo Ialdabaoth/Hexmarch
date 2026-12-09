@@ -4,6 +4,6 @@
   "data": {
     "repo": "Ialdabaoth/MateriaMundiRPG",
     "url": "https://ialdabaoth.github.io/MateriaMundiRPG/",
-    "copy": ["modules/mm-core", "links.json"]
+    "copy": ["modules/mm-*", "links.json"]
   }
 }

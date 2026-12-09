@@ -1,5 +1,5 @@
-import { rollDie, roll, describe, type Rng } from './dice';
-import type { Difficulty } from '../rules/rules';
+import { roll, describe, type Rng } from './dice';
+import type { CheckDice, Difficulty } from '../rules/rules';
 
 export interface LogEntry {
   id: string;
@@ -50,27 +50,34 @@ export function rolledLine(e: LogEntry): string {
   return `(Rolled ${e.detail.replace(/~~(\d+)~~/g, '($1)')})`;
 }
 
-// Easy rolls two dice and keeps the better, hard keeps the worse (p. 10).
+// Easy rolls two dice and keeps the better, hard keeps the worse (p. 10). `dice` gives the rules' own dice for the
+// throw (rules.json checks, e.g. 2d6 with 3d6kh2 / 3d6kl2 under an option); without it, one die of `sides`.
 export function thresholdCheck(
-  opts: { who: string; label: string; sides: 6 | 20; threshold: number; difficulty: Difficulty; improvedCritical?: boolean },
+  opts: { who: string; label: string; sides?: 6 | 20; dice?: CheckDice; threshold: number; difficulty: Difficulty; improvedCritical?: boolean },
   rng: Rng = Math.random
 ): LogEntry {
-  const dice = opts.difficulty === 'normal' ? [rollDie(opts.sides, rng)] : [rollDie(opts.sides, rng), rollDie(opts.sides, rng)];
-  const kept = opts.difficulty === 'easy' ? Math.max(...dice) : Math.min(...dice);
+  const d: CheckDice = opts.dice ?? { dice: `d${opts.sides ?? 20}`, easier: `2d${opts.sides ?? 20}kh1`, harder: `2d${opts.sides ?? 20}kl1` };
+  const expression = (opts.difficulty === 'easy' ? d.easier : opts.difficulty === 'hard' ? d.harder : undefined) ?? d.dice;
+  const r = roll(expression, rng);
+  const kept = r.total;
   let outcome: LogEntry['outcome'] = kept >= opts.threshold ? 'success' : 'failure';
-  // Improved Critical Hit (p. 13): threshold 9+ or better, beat it by 10 or more.
-  if (opts.improvedCritical && opts.threshold <= 9 && kept - opts.threshold >= 10) outcome = 'critical';
-  const shown = dice.length > 1 ? `[${dice.join(', ')}] → ${kept}` : String(kept);
+  // A natural top roll (E9: a 20 on an attack throw), and Improved Critical Hit (p. 13): beat a good enough target by enough.
+  const natural = r.groups.flatMap((g) => g.rolls.filter((_, i) => g.kept[i]));
+  if (d.critical?.roll !== undefined && natural.reduce((a, b) => a + b, 0) >= d.critical.roll) outcome = 'critical';
+  const imp = d.critical?.improved;
+  if (opts.improvedCritical && imp && opts.threshold <= imp.target && kept - opts.threshold >= imp.by) outcome = 'critical';
+  const dice = r.groups.flatMap((g) => g.rolls.map((value, i) => ({ sides: g.sides, value, kept: g.kept[i] })));
+  const shown = dice.length > 1 ? `[${dice.map((x) => (x.kept ? String(x.value) : `~~${x.value}~~`)).join(', ')}] → ${kept}` : String(kept);
   return {
     id: crypto.randomUUID(),
     at: new Date().toISOString(),
     who: opts.who,
     label: opts.label,
-    detail: `D${opts.sides} vs. ${opts.threshold}+: ${shown}`,
+    detail: `${d.dice.toUpperCase()} vs. ${opts.threshold}+: ${shown}`,
     total: kept,
     outcome,
     difficulty: opts.difficulty,
-    dice: dice.map((value, i) => ({ sides: opts.sides, value, kept: dice.length === 1 || i === dice.indexOf(kept) }))
+    dice
   };
 }
 

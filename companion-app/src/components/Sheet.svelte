@@ -12,7 +12,7 @@
   import { exportSheet } from '../lib/campaign';
   import { PARTS, partsIn, type Part } from '../lib/sheet';
   import { isWebImageUrl } from '../lib/portraits';
-  import { originLabel, type Difficulty, type TalentId } from '../rules/rules';
+  import { originLabel, type CheckDice, type Difficulty, type TalentId } from '../rules/rules';
   import { holdRoll } from '../lib/hold.svelte';
   import Followers from './Followers.svelte';
   import Magic from './Magic.svelte';
@@ -79,13 +79,13 @@
     app.persist();
   }
 
-  async function check(label: string, sides: 6 | 20, threshold: number, difficulty: Difficulty, opts: { attack?: boolean } = {}) {
+  async function check(label: string, dice: CheckDice, threshold: number, difficulty: Difficulty, opts: { attack?: boolean } = {}) {
     if (!c) return;
     await app.record(
       thresholdCheck({
         who: c.name,
         label,
-        sides,
+        dice,
         threshold,
         difficulty,
         improvedCritical: opts.attack && cls?.improvedCritical
@@ -99,7 +99,7 @@
   function rollAttribute(g: GroupView, a: AttributeView, d: Difficulty) {
     const r = checkRoll(c?.rules.checks[a.check ?? ''], a.label, a.value, d);
     if (!r) return;
-    if (r.kind === 'check') check(r.label, r.sides, r.threshold, d);
+    if (r.kind === 'check') check(r.label, r.dice, r.threshold, d);
     else if (r.kind === 'expr') rollExpr(r.label, r.expression);
   }
 
@@ -228,10 +228,10 @@
 
   {#snippet attacks()}
   <div class="grid2">
-    <button class="stat" use:holdRoll={(d) => check('Melee attack', 20, atk.melee, d, { attack: true })}>
+    <button class="stat" use:holdRoll={(d) => check('Melee attack', c.rules.throwDice('attack'), atk.melee, d, { attack: true })}>
       <span>Melee</span><strong>{atk.melee}+</strong>
     </button>
-    <button class="stat" use:holdRoll={(d) => check('Ranged attack', 20, atk.ranged, d, { attack: true })}>
+    <button class="stat" use:holdRoll={(d) => check('Ranged attack', c.rules.throwDice('attack'), atk.ranged, d, { attack: true })}>
       <span>Ranged</span><strong>{atk.ranged}+</strong>
     </button>
   </div>
@@ -324,7 +324,7 @@
       {#if g.items.some((a) => a.expert)}<p class="small muted">* expertise: easy for this class's specialty (see p. {cls.page}). Hold any roll and slide up for Easy or down for Hard.</p>{/if}
     </details>
   {/each}
-  {@render panel('attacks', 'Attacks (d20)', attacks)}
+  {@render panel('attacks', `Attacks (${c.rules.throwDice('attack').dice})`, attacks)}
   {#if cls.magic}{@render panel('magic', 'Magic', magic, 'magic')}{/if}
   {@render panel('features', 'Class features', features)}
   {@render panel('gear', 'Gear', gearPanel, 'inventory')}

@@ -314,7 +314,7 @@ export const SAVE_ABILITY: Record<SaveKind, AbilityKey> = Object.fromEntries(
 // A save's target: the book's number, or ability + level for classed NPCs.
 export function saveTarget(stats: CreatureStats, kind: SaveKind, rules: Ruleset): number | undefined {
   const given = stats.saves[kind];
-  if (given !== undefined) return given;
+  if (given !== undefined) return rules.statThrow(given);
   if (stats.saveFrom !== 'abilities') return undefined;
   return rules.throw(stats.abilities[SAVE_ABILITY[kind]] + Math.floor(stats.level));
 }
