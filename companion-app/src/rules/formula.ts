@@ -16,7 +16,7 @@
 export class FormulaError extends Error {}
 
 type Tok = { t: 'num' | 'str' | 'name' | 'op' | 'end'; v: string };
-type Node =
+export type Node =
   | { k: 'lit'; v: unknown }
   | { k: 'name'; v: string }
   | { k: 'get'; of: Node; key: Node }

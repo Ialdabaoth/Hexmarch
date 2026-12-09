@@ -3,9 +3,9 @@
   "name": "E9",
   "source": "E9 System Reference Handbook, Second Edition (2027), CC BY-SA 4.0. Page numbers are the handbook's printed page numbers. Wizard and priest point to the Materia Mundi Compendium, Second Edition (their \"book\"): the handbook names them (p. 8) but does not print them.",
   "compendium": ["classes", "bestiary", "panoply", "procedures"],
-  "_character": "What a character is made of, as the apps show it (Heph 2026-12-08: nothing hard-coded; CHARACTER_MODEL.md). attributes: groups in sheet order; abilities are recorded -3 to +3, rolled in this order, each naming its save; saves are derived, the group's formula worked out for each item; skills each name their ability. checks: how a roll on each group works (its dice, rolled against the target or adding the value). formulas: named formulas the others use (throw: a save or attack target from x = ability + level, p. 11). scores: a 3d6 total up to max gives that score and label; attitudes: the 2d6 reaction table, and how hard a follower of each attitude is to direct (others: hard); npcTraits: d6 columns of d6 personality traits; wornSlots: where magic items are worn, by the form of item each takes.",
+  "_character": "What a character is made of, as the apps show it (Heph 2026-12-08: nothing hard-coded; CHARACTER_MODEL.md). attributes: groups in sheet order; abilities are recorded -3 to +3, rolled in this order, each naming its save; saves are derived, the group's formula worked out for each item; skills each name their ability; fields say which item fields point at another group (checked on load). checks: how a roll on each group works (its dice, rolled against the target or adding the value). formulas: named formulas the others use (throw: a save or attack target from x = ability + level, p. 11). scores: a 3d6 total up to max gives that score and label; attitudes: the 2d6 reaction table, and how hard a follower of each attitude is to direct (others: hard); npcTraits: d6 columns of d6 personality traits; wornSlots: where magic items are worn, by the form of item each takes.",
   "attributes": [
-    {"group": "abilities", "label": "Abilities", "type": "score", "range": [-3, 3], "check": "ability", "items": [
+    {"group": "abilities", "label": "Abilities", "type": "score", "range": [-3, 3], "check": "ability", "fields": {"save": "saves"}, "items": [
       {"id": "con", "label": "Constitution", "short": "Con", "save": "death"},
       {"id": "str", "label": "Strength", "short": "Str", "save": "hold"},
       {"id": "dex", "label": "Dexterity", "short": "Dex", "save": "blast"},
@@ -13,7 +13,7 @@
       {"id": "wis", "label": "Wisdom", "short": "Wis", "save": "curse"},
       {"id": "cha", "label": "Charisma", "short": "Cha", "save": "fear"}
     ]},
-    {"group": "saves", "label": "Saves", "type": "target", "derived": true, "check": "save", "formula": "clamp(15 - (me.level + me[this.ability]), mechanics.throwMin, 20)", "items": [
+    {"group": "saves", "label": "Saves", "type": "target", "derived": true, "check": "save", "fields": {"ability": "abilities"}, "formula": "clamp(15 - (me.level + me[this.ability]), mechanics.throwMin, 20)", "items": [
       {"id": "death", "label": "Death", "hint": "disease or poison", "ability": "con"},
       {"id": "hold", "label": "Hold", "hint": "knockdown or paralysis", "ability": "str"},
       {"id": "blast", "label": "Blast", "hint": "a cone, ray, or explosion", "ability": "dex"},
@@ -21,7 +21,7 @@
       {"id": "curse", "label": "Curse", "hint": "a magic spell", "ability": "wis"},
       {"id": "fear", "label": "Fear", "hint": "morale checks", "ability": "cha"}
     ]},
-    {"group": "skills", "label": "Skills", "type": "target", "check": "skill", "items": [
+    {"group": "skills", "label": "Skills", "type": "target", "check": "skill", "fields": {"ability": "abilities"}, "items": [
       {"id": "agility", "label": "Agility", "ability": "dex", "hint": "Climb, balance, precise athletics"},
       {"id": "finesse", "label": "Finesse", "ability": "dex", "hint": "Pick locks, disarm traps, craft or repair"},
       {"id": "stealth", "label": "Stealth", "ability": "dex", "hint": "Move silently, hide, ambush, pick pockets"},

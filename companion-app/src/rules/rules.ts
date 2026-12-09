@@ -11,6 +11,7 @@ import { CORE_RULES } from './core-modules';
 import { hasProcedure, proceduresFor, runProcedure, type ProcedureLib } from './procedures';
 import { catalogFor, type Catalog, type MagicSystem } from '../equipment/equipment';
 import { formulaNumber } from './formula';
+import { validateRules } from './validate';
 
 export type AbilityId = 'con' | 'str' | 'dex' | 'int' | 'wis' | 'cha';
 
@@ -53,6 +54,8 @@ export interface AttributeGroup {
   derived?: boolean;
   check?: string;
   formula?: string;
+  // Which of its items' fields point at another group ({"ability": "abilities"}); the validator checks them.
+  fields?: Record<string, string>;
   items: AttributeItem[];
 }
 // How a roll on a group works (rules.json "checks", CHARACTER_MODEL.md section 2).
@@ -685,7 +688,7 @@ export function originLabel(rules: Ruleset, origin: OriginId, subtype?: string, 
   return form ? `${name} (${form})` : name;
 }
 
-const E9 = e9Options as RulesetOptions;
+const E9 = e9Options as unknown as RulesetOptions;
 const MM = mmOptions as unknown as RulesetOptions;
 
 export const RULESETS: Ruleset[] = [
@@ -707,6 +710,9 @@ export function registerRuleset(options: RulesetOptions): Ruleset {
   for (const key of ['name', 'mechanics', 'originRoll', 'origins', 'classes', 'equipment'] as const) {
     if (!(key in options)) throw new Error(`Ruleset "${options.id}" has no "${key}"`);
   }
+  // A module with errors can't be used (Heph 2026-12-09); the message says where and what.
+  const { errors } = validateRules(options);
+  if (errors.length) throw new Error(`Ruleset "${options.id}" has ${errors.length === 1 ? 'an error' : `${errors.length} errors`}: ${errors.slice(0, 5).map((e) => `${e.where}: ${e.message}`).join('; ')}`);
   const r = new Ruleset(options);
   const i = RULESETS.findIndex((x) => x.id === r.id);
   if (i >= 0) RULESETS[i] = r;
