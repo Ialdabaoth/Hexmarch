@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyOptions, moduleChain, optionsFrom, optionsOn, useRuleOptions, type RuleOption } from './rule-options';
+import { RULE_OPTIONS, applyOptions, moduleChain, optionsFrom, optionsOn, useRuleOptions, type RuleOption } from './rule-options';
 import { Ruleset, rulesFor, type RulesetOptions } from './rules';
 
 // The 2d6 throws option as the MM thread might write it (Compendium 2E p. 11-12).
@@ -64,9 +64,19 @@ describe('optional rules modules', () => {
     expect(r.derived('saves', 'death', { level: 9, con: 3 })).toBe(4);
     expect(r.statThrow(14)).toBe(9);
     expect(r.throwDice('attack').dice).toBe('2d6');
-    // With no such module bundled, nothing changes.
-    useRuleOptions(['mm-2d6-throws']);
+    // An id no bundled module has changes nothing.
+    useRuleOptions(['no-such-option']);
     expect(optionsOn('mm')).toEqual([]);
+    expect(rulesFor('mm').throwDice('save').dice).toBe('d20');
+  });
+
+  // The data repo's own option modules (copied in by scripts/data.sh), when they are there.
+  it.runIf(RULE_OPTIONS.some((o) => o.id === 'mm-2d6-throws'))('turns the bundled 2d6 throws on for MM only, and off again', () => {
+    expect(useRuleOptions(['mm-2d6-throws'])).toEqual([]);
+    expect(optionsOn('mm').map((o) => o.id)).toEqual(['mm-2d6-throws']);
+    expect(rulesFor('mm').throwDice('save').dice).toBe('2d6');
+    expect(rulesFor('e9').throwDice('save').dice).toBe('d20');
+    useRuleOptions(null);
     expect(rulesFor('mm').throwDice('save').dice).toBe('d20');
   });
 });
