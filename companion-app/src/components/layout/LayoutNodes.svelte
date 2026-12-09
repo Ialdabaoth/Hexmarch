@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { Snippet } from 'svelte';
-  import type { Action, Check, LNode } from '../../lib/layout/parse';
+  import type { Action, Check, LNode, Widget } from '../../lib/layout/parse';
   import type { Scope } from '../../lib/layout/values';
   import type { Difficulty } from '../../rules/rules';
 
@@ -10,6 +10,10 @@
     roll?: (check: Check, value: unknown, opts: { label?: string; min?: number; difficulty?: Difficulty }) => void;
     actions: Partial<Record<Action, (value: unknown) => void>>;
     portrait?: Snippet<[string]>;
+    // The Companion's own editors a screen layout places (hexmarch-widget); left out, they show nothing.
+    widgets?: Partial<Record<Widget, Snippet>>;
+    // Folding panels (hexmarch-panel) on the screen; without it a panel is a plain section, always open.
+    panels?: { open: (name: string) => boolean; toggle: (name: string, open: boolean) => void };
   }
 </script>
 
@@ -41,25 +45,28 @@
   }
 
   const within = (as: string, item: unknown): Scope => ({ ...scope, [as]: item });
+  const tip = (n: Exclude<LNode, { t: 'text' }>): string | undefined => (n.title ? show(lookup(scope, n.title)) || undefined : undefined);
+  // A panel's heading is its first <h2>; the rest is what folds away.
+  const headOf = (n: Extract<LNode, { t: 'panel' }>) => n.children.find((x) => x.t === 'el' && x.tag === 'h2');
 </script>
 
 {#each nodes as n, idx (idx)}
   {#if n.t === 'text'}{n.text}{:else if n.t === 'el'}
-    <svelte:element this={n.tag} class={classes(n) || undefined}>{#if n.children.length}<Self nodes={n.children} {scope} {frame} />{/if}</svelte:element>
+    <svelte:element this={n.tag} class={classes(n) || undefined} title={tip(n)}>{#if n.children.length}<Self nodes={n.children} {scope} {frame} />{/if}</svelte:element>
   {:else if n.t === 'value'}
     {@const text = show(lookup(scope, n.key), n.format)}
-    {#if n.cls || n.when.length || n.print}<span class={classes(n)}>{text || n.fallback || ''}</span>{:else}{text || n.fallback || ''}{/if}
+    {#if n.cls || n.when.length || n.print || n.title}<span class={classes(n)} title={tip(n)}>{text || n.fallback || ''}</span>{:else}{text || n.fallback || ''}{/if}
   {:else if n.t === 'roll'}
     {@const value = lookup(scope, n.key)}
     {#if !NO_HOLD.includes(n.check)}
-      <button type="button" class={classes(n, 'tap')} disabled={!frame.roll} use:holdRoll={(difficulty) => frame.roll?.(n.check, value, { label: n.label, min: n.min, difficulty })}><Self nodes={n.children} {scope} {frame} /></button>
+      <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.roll} use:holdRoll={(difficulty) => frame.roll?.(n.check, value, { label: n.label, min: n.min, difficulty })}><Self nodes={n.children} {scope} {frame} /></button>
     {:else}
-      <button type="button" class={classes(n, 'tap')} disabled={!frame.roll} onclick={() => frame.roll?.(n.check, value, { label: n.label, min: n.min })}><Self nodes={n.children} {scope} {frame} /></button>
+      <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.roll} onclick={() => frame.roll?.(n.check, value, { label: n.label, min: n.min })}><Self nodes={n.children} {scope} {frame} /></button>
     {/if}
   {:else if n.t === 'action'}
     {@const handler = frame.actions[n.do]}
     {@const value = n.key ? lookup(scope, n.key) : undefined}
-    <button type="button" class={classes(n, 'tap')} disabled={!handler || (!!n.off && truthy(lookup(scope, n.off)))} onclick={() => handler?.(value)}><Self nodes={n.children} {scope} {frame} /></button>
+    <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!handler || (!!n.off && truthy(lookup(scope, n.off)))} onclick={() => handler?.(value)}><Self nodes={n.children} {scope} {frame} /></button>
   {:else if n.t === 'each'}
     {#each items(n) as item, i (i)}<Self nodes={n.children} scope={within(n.as, item)} {frame} />{/each}
   {:else if n.t === 'if'}
@@ -67,6 +74,20 @@
     {#if (n.over !== undefined ? Array.isArray(v) && v.length > n.over : truthy(v)) !== n.not}<Self nodes={n.children} {scope} {frame} />{/if}
   {:else if n.t === 'portrait'}
     {@render frame.portrait?.(classes(n))}
+  {:else if n.t === 'panel'}
+    {@const head = headOf(n)}
+    {@const body = n.children.filter((x) => x !== head)}
+    {#if frame.panels}
+      <details class={classes(n, 'section panel')} id={n.name} open={frame.panels.open(n.name)} ontoggle={(e) => frame.panels?.toggle(n.name, (e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>{#if head}<Self nodes={[head]} {scope} {frame} />{/if}</summary>
+        <Self nodes={body} {scope} {frame} />
+      </details>
+    {:else}
+      <section class={classes(n, 'section panel')} id={n.name}><Self nodes={n.children} {scope} {frame} /></section>
+    {/if}
+  {:else if n.t === 'widget'}
+    {@const w = frame.widgets?.[n.name]}
+    {#if w}<div class={classes(n, `widget widget-${n.name}`)}>{@render w()}</div>{/if}
   {:else if n.t === 'ref'}
     {@const page = lookup(scope, n.ref)}
     <PageRef page={typeof page === 'number' || typeof page === 'string' ? page : n.ref} />

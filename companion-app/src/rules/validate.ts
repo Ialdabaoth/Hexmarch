@@ -162,8 +162,6 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
   // 1. Declared fields point at real groups and real ids.
   const fieldsOf = (g: AttributeGroup) => g.fields ?? {};
   for (const g of groups) {
-    // "panel": the group whose panel shows this one on the sheet.
-    if (g.panel !== undefined && !groups.some((x) => x.group === g.panel && x !== g)) errors.push({ where: `attributes › ${g.group} › panel`, message: `no other group "${g.panel}"${didYouMean(String(g.panel), groups.map((x) => x.group))}` });
     for (const [field, target] of Object.entries(fieldsOf(g))) {
       const tg = groups.find((x) => x.group === target);
       if (!tg) { errors.push({ where: `attributes › ${g.group} › fields › ${field}`, message: `no group "${target}"${didYouMean(target, groups.map((x) => x.group))}` }); continue; }

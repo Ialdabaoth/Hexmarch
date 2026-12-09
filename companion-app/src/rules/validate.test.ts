@@ -36,11 +36,6 @@ describe('rules validator (Heph 2026-12-09)', () => {
     expect(messages(validateRules({ mechanics, attributes: [abilities(), bad] } as any)).join('\n')).toContain('"dexx" isn\'t in abilities; did you mean "dex"?');
   });
 
-  it('needs "panel" to name another group', () => {
-    expect(messages(validateRules({ mechanics, attributes: [abilities(), saves('15', { panel: 'abilites' })] } as any)).join('\n')).toContain('no other group "abilites"; did you mean "abilities"?');
-    expect(messages(validateRules({ mechanics, attributes: [abilities(), saves('15', { panel: 'abilities' })] } as any))).toEqual([]);
-  });
-
   it('checks function arity and result types', () => {
     const v = validateRules({ mechanics, attributes: [abilities(), saves("clamp(15 - me.level, 5) + 'x'")] } as any);
     const all = messages(v).join('\n');

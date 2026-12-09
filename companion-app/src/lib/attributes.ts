@@ -30,8 +30,6 @@ export interface GroupView {
   items: AttributeView[];
   // A declared field whose group comes earlier: the sheet lays this group out in columns by it (skills by ability).
   by?: string;
-  // The group whose panel shows this one (rules.json "panel").
-  panel?: string;
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -70,7 +68,6 @@ export function attributeGroups(c: Character): GroupView[] {
       type: g.type,
       ...(g.check ? { check: g.check, dice: rules.checks[g.check]?.dice } : {}),
       ...(by ? { by } : {}),
-      ...(g.panel ? { panel: g.panel } : {}),
       items: g.items.map((it) => {
         const value = values.get(it.id) as AttributeView['value'];
         const ref: AttributeView['ref'] = {};

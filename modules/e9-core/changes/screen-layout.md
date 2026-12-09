@@ -1,0 +1,1 @@
+**Screen sheet layout** (`layout/screen.html`): the Companion's character screen as before: Status, Abilities and Saves (each ability with the save it names, ability checks underneath), Skills in columns under their ability, Attacks, Magic for casters, Class features, Gear and Retinue. The saves group no longer says `"panel"`; screen.html places them.

@@ -1,0 +1,75 @@
+<!-- E9 character sheet on screen (Heph 2026-12-09: the screen sheet is the module's layout, like the card).
+     Each hexmarch-panel folds away; its h2 is the heading. hexmarch-widget places one of the Companion's own
+     editors. Rolls: hold and slide up for Easy, down for Hard. -->
+<div class="scr">
+  <hexmarch-panel name="status">
+    <h2>Status</h2>
+    <hexmarch-widget name="status"></hexmarch-widget>
+  </hexmarch-panel>
+
+  <!-- Each ability with the save it names; tap rolls the save. Ability checks underneath. -->
+  <hexmarch-panel name="abilities">
+    <h2>Abilities and Saves (<hexmarch-value key="d.checks.save.dice"></hexmarch-value>)</h2>
+    <div class="grid2">
+      <hexmarch-each group="abilities" as="a">
+        <hexmarch-roll check="save" key="a.save" class="stat">
+          <span><hexmarch-value key="a.short"></hexmarch-value> <hexmarch-value key="a.shown"></hexmarch-value><br /><small class="muted">vs. <hexmarch-value key="a.ref.save.label"></hexmarch-value></small></span>
+          <strong><hexmarch-value key="a.ref.save.shown"></hexmarch-value></strong>
+        </hexmarch-roll>
+      </hexmarch-each>
+    </div>
+    <h3>Checks <span class="small muted">(<hexmarch-value key="d.checks.ability.dice"></hexmarch-value> + ability)</span></h3>
+    <div class="row checks">
+      <hexmarch-each group="abilities" as="a">
+        <hexmarch-roll check="ability" key="a.id" class="mini" hexmarch-title="a.label"><hexmarch-value key="a.short"></hexmarch-value></hexmarch-roll>
+      </hexmarch-each>
+    </div>
+  </hexmarch-panel>
+
+  <!-- One column per ability, its skills underneath. -->
+  <hexmarch-panel name="skills">
+    <h2>Skills (<hexmarch-value key="d.checks.skill.dice"></hexmarch-value>)</h2>
+    <div class="talents">
+      <hexmarch-each list="d.columns.skills" as="col">
+        <div class="tcol">
+          <span class="thead"><hexmarch-value key="col.short"></hexmarch-value> <hexmarch-value key="col.shown"></hexmarch-value></span>
+          <hexmarch-each list="col.items" as="t">
+            <hexmarch-roll check="skill" key="t.id" class="stat talent" hexmarch-title="t.hint"><span><hexmarch-value key="t.label"></hexmarch-value></span><strong><hexmarch-value key="t.shown"></hexmarch-value></strong></hexmarch-roll>
+          </hexmarch-each>
+        </div>
+      </hexmarch-each>
+    </div>
+    <hexmarch-if key="d.expertise"><p class="small muted">* expertise: easy for this class's specialty (see <hexmarch-page-ref ref="d.cls.page"></hexmarch-page-ref>). Hold any roll and slide up for Easy or down for Hard.</p></hexmarch-if>
+  </hexmarch-panel>
+
+  <hexmarch-panel name="attacks">
+    <h2>Attacks (<hexmarch-value key="d.checks.attack.dice"></hexmarch-value>)</h2>
+    <div class="grid2">
+      <hexmarch-roll check="attack" key="d.attacks.melee" label="Melee attack" class="stat"><span>Melee</span><strong><hexmarch-value key="d.attacks.melee"></hexmarch-value>+</strong></hexmarch-roll>
+      <hexmarch-roll check="attack" key="d.attacks.ranged" label="Ranged attack" class="stat"><span>Ranged</span><strong><hexmarch-value key="d.attacks.ranged"></hexmarch-value>+</strong></hexmarch-roll>
+    </div>
+    <hexmarch-widget name="hands"></hexmarch-widget>
+  </hexmarch-panel>
+
+  <hexmarch-if key="d.magic.prepared">
+    <hexmarch-panel name="magic">
+      <h2>Magic</h2>
+      <hexmarch-widget name="magic"></hexmarch-widget>
+    </hexmarch-panel>
+  </hexmarch-if>
+
+  <hexmarch-panel name="features">
+    <h2>Class features</h2>
+    <hexmarch-widget name="features"></hexmarch-widget>
+  </hexmarch-panel>
+
+  <hexmarch-panel name="inventory">
+    <h2>Gear</h2>
+    <hexmarch-widget name="gear"></hexmarch-widget>
+  </hexmarch-panel>
+
+  <hexmarch-panel name="retinue">
+    <h2>Retinue</h2>
+    <hexmarch-widget name="retinue"></hexmarch-widget>
+  </hexmarch-panel>
+</div>

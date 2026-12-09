@@ -12,6 +12,8 @@ interface Common {
   cls: string;
   when: { cls: string; key: string }[];
   print?: Print;
+  // hexmarch-title="a.hint": a tooltip from a value (UI rule: explanations in tooltips).
+  title?: string;
 }
 
 export type LNode =
@@ -25,10 +27,14 @@ export type LNode =
   // over: true when the list has more than that many entries (a fixed form overflowing).
   | ({ t: 'if'; key: string; not: boolean; over?: number; children: LNode[] } & Common)
   | ({ t: 'portrait' } & Common)
-  | ({ t: 'ref'; ref: string; children: LNode[] } & Common);
+  | ({ t: 'ref'; ref: string; children: LNode[] } & Common)
+  // A panel on the screen sheet that folds away (its <h2> is the heading it folds under); printed, a plain section.
+  | ({ t: 'panel'; name: string; children: LNode[] } & Common)
+  // One of the Companion's own editors, placed by the layout (the screen sheet's HP and armor box, inventory...).
+  | ({ t: 'widget'; name: Widget } & Common);
 
 export const PLAIN = new Set(['div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'small', 'b', 'i', 'br', 'hr', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'header', 'footer', 'section']);
-const VOID = new Set(['br', 'hr', 'hexmarch-portrait']);
+const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget']);
 // The Companion's own rolls; any other check is one the rules name (rules.json "checks": "save", "skill"), a single
 // lowercase word, rolled against the attribute whose id is the key.
 export const CHECKS = ['attack', 'damage', 'dice'] as const;
@@ -37,6 +43,11 @@ const RULES_CHECK = /^[a-z][a-z0-9-]*$/;
 // Taps that open one of the Companion's own editors instead of rolling. On paper they are plain text.
 export const ACTIONS = ['hp', 'xp', 'armor', 'main', 'off', 'carry', 'prep', 'prepslot', 'equip'] as const;
 export type Action = (typeof ACTIONS)[number];
+// The Companion's own editors a screen layout can place (hexmarch-widget name="…"). They are app features, not rules:
+// status = HP, armor, carry and conditions; hands = what each hand holds and the damage roll; magic = preparations;
+// features = XP, level-up and class features; gear = inventory, magic items and notes; retinue = followers.
+export const WIDGETS = ['status', 'hands', 'magic', 'features', 'gear', 'retinue'] as const;
+export type Widget = (typeof WIDGETS)[number];
 
 const KEY = /^[a-zA-Z][\w]*(\.[\w]+)*$/;
 const CLASS = /^[a-zA-Z][\w-]*$/;
@@ -87,7 +98,7 @@ function* tokens(src: string): Generator<Tag | { text: string }> {
 
 function common(tag: Tag, allowed: string[]): Common {
   for (const a of Object.keys(tag.attrs)) {
-    if (!['class', 'data-print', 'hexmarch-class', ...allowed].includes(a)) throw new LayoutError(`line ${tag.line}: <${tag.name}> can't have "${a}"`);
+    if (!['class', 'data-print', 'hexmarch-class', 'hexmarch-title', ...allowed].includes(a)) throw new LayoutError(`line ${tag.line}: <${tag.name}> can't have "${a}"`);
   }
   const cls = (tag.attrs.class ?? '').split(/\s+/).filter(Boolean);
   for (const c of cls) if (!CLASS.test(c)) throw new LayoutError(`line ${tag.line}: "${c}" isn't a class name`);
@@ -98,7 +109,9 @@ function common(tag: Tag, allowed: string[]): Common {
   });
   const print = tag.attrs['data-print'];
   if (print !== undefined && print !== 'only' && print !== 'never') throw new LayoutError(`line ${tag.line}: data-print is "only" or "never"`);
-  return { cls: cls.join(' '), when, ...(print ? { print } : {}) };
+  const title = tag.attrs['hexmarch-title'];
+  if (title !== undefined && !KEY.test(title)) throw new LayoutError(`line ${tag.line}: hexmarch-title="${title}" isn't a value name`);
+  return { cls: cls.join(' '), when, ...(print ? { print } : {}), ...(title ? { title } : {}) };
 }
 
 function key(tag: Tag, attr: string, required = true): string {
@@ -159,6 +172,16 @@ function node(tag: Tag, children: LNode[]): LNode {
       return { t: 'if', key: key(tag, 'key'), not: 'not' in tag.attrs, ...(count(tag, 'over') !== undefined ? { over: count(tag, 'over') } : {}), children, ...common(tag, ['key', 'not', 'over']) };
     case 'hexmarch-portrait':
       return { t: 'portrait', ...common(tag, []) };
+    case 'hexmarch-panel': {
+      const name = tag.attrs.name ?? '';
+      if (!RULES_CHECK.test(name)) throw new LayoutError(`line ${tag.line}: <hexmarch-panel> needs name="…", one lowercase word`);
+      return { t: 'panel', name, children, ...common(tag, ['name']) };
+    }
+    case 'hexmarch-widget': {
+      const w = tag.attrs.name as Widget;
+      if (!WIDGETS.includes(w)) throw new LayoutError(`line ${tag.line}: name is one of ${WIDGETS.join(', ')}`);
+      return { t: 'widget', name: w, ...common(tag, ['name']) };
+    }
     case 'hexmarch-page-ref': {
       const ref = tag.attrs.ref ?? '';
       if (!KEY.test(ref) && !/^[\w:-]+$/.test(ref)) throw new LayoutError(`line ${tag.line}: ref="${ref}" isn't a page reference`);
@@ -221,12 +244,13 @@ export function keysIn(nodes: LNode[], local: Set<string> = new Set()): { key: s
   const add = (k: string) => out.push({ key: k, local: local.has(k.split('.')[0]) });
   for (const n of nodes) {
     if (n.t === 'text') continue;
-    if (n.t !== 'el' && n.t !== 'portrait' && n.t !== 'ref') {
+    if (n.t !== 'el' && n.t !== 'portrait' && n.t !== 'ref' && n.t !== 'panel' && n.t !== 'widget') {
       if (n.t === 'each') add(n.list);
       else if ('key' in n && n.key) add(n.key);
       if (n.t === 'action' && n.off) add(n.off);
     }
     for (const w of n.when) add(w.key);
+    if (n.title) add(n.title);
     if ('children' in n) out.push(...keysIn(n.children, n.t === 'each' ? new Set([...local, n.as]) : local));
   }
   return out;

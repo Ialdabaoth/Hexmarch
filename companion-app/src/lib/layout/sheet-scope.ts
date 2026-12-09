@@ -67,6 +67,10 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     mainDamage: 'main',
     // The rules' attribute groups by id (each group="abilities"), and a group laid out by a declared field as
     // columns (d.columns.skills: one column per ability, its skills underneath).
+    // The rules' checks by name, for headings (d.checks.save.dice: "d20").
+    checks: rules.checks,
+    // Whether any skill is this class's expertise (the "*" note).
+    expertise: v.groups.some((g) => g.items.some((a) => a.expert)),
     groups: Object.fromEntries(v.groups.map((g) => [g.group, g.items.map((a) => ({ ...a, label: a.label + (a.expert ? '*' : '') }))])),
     columns: Object.fromEntries(
       v.groups.filter((g) => g.by).map((g) => {

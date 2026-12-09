@@ -3,17 +3,21 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import {
-    attackThresholds, carrying, equipment, hasExpertise, hitDieLabel,
+    carrying, equipment, hitDieLabel,
     type Character
   } from '../lib/character';
-  import { damageRoll, expressionRoll, thresholdCheck, type DamagePart } from '../lib/checks';
-  import { attributeGroups, checkRoll, type AttributeView, type GroupView } from '../lib/attributes';
+  import { damageRoll, type DamagePart } from '../lib/checks';
+  import { sheetView } from '../lib/render';
+  import { layoutFor } from '../lib/layout/layouts';
+  import { sheetScope } from '../lib/layout/sheet-scope';
+  import { layoutRoll, rollEntry } from '../lib/layout/roll';
+  import type { Check } from '../lib/layout/parse';
+  import LayoutNodes from './layout/LayoutNodes.svelte';
   import { downloadJson, slug } from '../lib/storage';
   import { exportSheet } from '../lib/campaign';
   import { PARTS, partsIn, type Part } from '../lib/sheet';
   import { isWebImageUrl } from '../lib/portraits';
-  import { originLabel, type CheckDice, type Difficulty, type TalentId } from '../rules/rules';
-  import { holdRoll } from '../lib/hold.svelte';
+  import { originLabel, type Difficulty } from '../rules/rules';
   import Followers from './Followers.svelte';
   import Magic from './Magic.svelte';
   import Effects from './Effects.svelte';
@@ -79,34 +83,16 @@
     app.persist();
   }
 
-  async function check(label: string, dice: CheckDice, threshold: number, difficulty: Difficulty, opts: { attack?: boolean } = {}) {
-    if (!c) return;
-    await app.record(
-      thresholdCheck({
-        who: c.name,
-        label,
-        dice,
-        threshold,
-        difficulty,
-        improvedCritical: opts.attack && cls?.improvedCritical
-      })
-    );
-  }
+  let view = $derived(c ? sheetView(c.data, c.state) : undefined);
+  let lay = $derived(c ? layoutFor(c.rules.id) : undefined);
+  let scope = $derived(view ? sheetScope(view, { live: true, edit: false }) : undefined);
 
-  let groups = $derived(c ? attributeGroups(c) : []);
-
-  // A tap on an attribute rolls its group's check (rules.json "checks").
-  function rollAttribute(g: GroupView, a: AttributeView, d: Difficulty) {
-    const r = checkRoll(c?.rules.checks[a.check ?? ''], a.label, a.value, d);
-    if (!r) return;
-    if (r.kind === 'check') check(r.label, r.dice, r.threshold, d);
-    else if (r.kind === 'expr') rollExpr(r.label, r.expression);
-  }
-
-  async function rollExpr(label: string, expression: string) {
-    if (!c) return;
+  // The screen sheet is the module's layout (screen.html, Heph 2026-12-09); its roll buttons roll here.
+  async function roll(check: Check, value: unknown, o: { label?: string; min?: number; difficulty?: Difficulty }) {
+    if (!c || !view) return;
     try {
-      await app.record(expressionRoll({ who: c.name, label, expression }));
+      const r = layoutRoll(view, check, value, o);
+      if (r) await app.record(rollEntry(c, r));
     } catch (e) {
       app.notify((e as Error).message);
     }
@@ -119,10 +105,6 @@
     } catch (e) {
       app.notify((e as Error).message);
     }
-  }
-
-  function signed(n: number) {
-    return (n > 0 ? '+' : '') + n;
   }
 
   function adjustHp(delta: number) {
@@ -148,8 +130,7 @@
       return [];
     }
   })());
-  function fold(name: string, e: Event) {
-    const open = (e.currentTarget as HTMLDetailsElement).open;
+  function fold(name: string, open: boolean) {
     if (open === opened.includes(name)) return;
     opened = open ? [...opened, name] : opened.filter((x) => x !== name);
     try {
@@ -160,15 +141,10 @@
   }
 </script>
 
-{#snippet panel(name: string, title: string, body: import('svelte').Snippet, id?: string)}
-  <details class="section panel" open={opened.includes(name)} ontoggle={(e) => fold(name, e)} {id}>
-    <summary><h2>{title}</h2></summary>
-    {@render body()}
-  </details>
-{/snippet}
+<!-- The module's own stylesheet (layout.css, scoped to its layout), as on the card. -->
+<svelte:head>{#if lay?.css}{@html `<style data-layout="${lay.module}">${lay.css}</style>`}{/if}</svelte:head>
 
 {#if c && cls}
-  {@const atk = attackThresholds(c)}
   {@const carry = carrying(c)}
   {@const gear = equipment(c)}
   <div class="row">
@@ -226,15 +202,7 @@
   <Effects character={c!} />
   {/snippet}
 
-  {#snippet attacks()}
-  <div class="grid2">
-    <button class="stat" use:holdRoll={(d) => check('Melee attack', c.rules.throwDice('attack'), atk.melee, d, { attack: true })}>
-      <span>Melee</span><strong>{atk.melee}+</strong>
-    </button>
-    <button class="stat" use:holdRoll={(d) => check('Ranged attack', c.rules.throwDice('attack'), atk.ranged, d, { attack: true })}>
-      <span>Ranged</span><strong>{atk.ranged}+</strong>
-    </button>
-  </div>
+  {#snippet hands()}
   <div class="grid2 hands">
     <button class="pickbox" onclick={() => (pickingGear = 'main')}>
       <span class="small muted">Main hand</span>
@@ -250,66 +218,6 @@
     <span class="small muted">{gear.damageTypes}</span>
     {#if gear.off?.shield}<span class="small muted">Shield: attacks you see coming are harder.</span>{/if}
   </div>
-  {/snippet}
-
-  {#snippet attributeButton(g: GroupView, a: AttributeView)}
-    <button class="stat" class:talent={!!g.by} title={a.hint} use:holdRoll={(d) => rollAttribute(g, a, d)}>
-      <span>
-        {a.short}{#if g.type === 'score'} {a.shown}{/if}{a.expert ? '*' : ''}
-        {#each Object.values(a.ref).filter((r) => g.by === undefined || r.id !== a.ref[g.by]?.id) as r}<br /><small class="muted">{r.label}</small>{/each}
-      </span>
-      {#if g.type !== 'score'}<strong>{a.shown}</strong>{/if}
-    </button>
-  {/snippet}
-
-  <!-- A panel holding other groups: each item that points at a guest's item (a declared field) shows and rolls that
-       one, and the panel's own check becomes a row of small buttons; guests no item points at follow as their own grid. -->
-  {#snippet hostBody(g: GroupView, guests: GroupView[])}
-    {@const linked = guests.filter((x) => g.items.some((a) => Object.values(a.ref).some((r) => x.items.some((y) => y.id === r.id))))}
-    {#if linked.length}
-      {@const guest = linked[0]}
-      <div class="grid2">
-        {#each g.items as a}
-          {@const t = guest.items.find((y) => Object.values(a.ref).some((r) => r.id === y.id))}
-          {#if t}
-            <button class="stat" title={t.hint} use:holdRoll={(d) => rollAttribute(guest, t, d)}>
-              <span>{a.short} {a.shown}<br /><small class="muted">vs. {t.label}</small></span>
-              <strong>{t.shown}</strong>
-            </button>
-          {:else}{@render attributeButton(g, a)}{/if}
-        {/each}
-      </div>
-      {#if g.check}
-        {@const word = c!.rules.checks[g.check]?.label ?? g.check}
-        <h3>{word[0].toUpperCase()}{word.slice(1)} <span class="small muted">({g.dice})</span></h3>
-        <div class="row checks">
-          {#each g.items as a}<button class="mini" title={a.label} use:holdRoll={(d) => rollAttribute(g, a, d)}>{a.short}</button>{/each}
-        </div>
-      {/if}
-      {#each guests.filter((x) => !linked.includes(x)) as x}{@render groupBody(x)}{/each}
-    {:else}
-      {@render groupBody(g)}
-      {#each guests as x}<h3>{x.label}</h3>{@render groupBody(x)}{/each}
-    {/if}
-  {/snippet}
-
-  {#snippet groupBody(g: GroupView)}
-    {#if g.by}
-      <!-- In columns by the group a declared field points at (E9's skills under their abilities). -->
-      {@const heads = [...new Map(g.items.map((a) => [a.ref[g.by!]?.id ?? '', a.ref[g.by!]])).values()]}
-      <div class="talents" style:grid-template-columns="repeat({heads.length}, 1fr)">
-        {#each heads as h}
-          <div class="tcol">
-            {#if h}<span class="thead">{h.short} {h.shown}</span>{/if}
-            {#each g.items.filter((a) => (a.ref[g.by!]?.id ?? '') === (h?.id ?? '')) as a}{@render attributeButton(g, a)}{/each}
-          </div>
-        {/each}
-      </div>
-    {:else}
-      <div class="grid2">
-        {#each g.items as a}{@render attributeButton(g, a)}{/each}
-      </div>
-    {/if}
   {/snippet}
 
   {#snippet features()}
@@ -345,25 +253,14 @@
   <textarea id="notes" bind:value={c!.data.notes} onchange={save}></textarea>
   {/snippet}
 
-  <!-- Panel order (Heph 2026-11-09). -->
-  {@render panel('status', 'Status', status)}
-  <!-- One panel per group the rules give (rules.json "attributes"), titled by them. -->
-  <!-- A group with "panel" shows inside that group's panel instead (E9's saves beside their abilities). -->
-  {#each groups.filter((g) => !g.panel || !groups.some((h) => h.group === g.panel)) as g (g.group)}
-    {@const guests = groups.filter((x) => x.panel === g.group)}
-    {@const titled = [g, ...guests]}
-    {@const dice = titled.map((x) => x.dice).filter(Boolean).at(-1)}
-    <details class="section panel" open={opened.includes(g.group)} ontoggle={(e) => fold(g.group, e)}>
-      <summary><h2>{titled.map((x) => x.label).join(' and ')}{dice ? ` (${dice})` : ''}</h2></summary>
-      {#if guests.length}{@render hostBody(g, guests)}{:else}{@render groupBody(g)}{/if}
-      {#if g.items.some((a) => a.expert)}<p class="small muted">* expertise: easy for this class's specialty (see p. {cls.page}). Hold any roll and slide up for Easy or down for Hard.</p>{/if}
-    </details>
-  {/each}
-  {@render panel('attacks', `Attacks (${c.rules.throwDice('attack').dice})`, attacks)}
-  {#if cls.magic}{@render panel('magic', 'Magic', magic, 'magic')}{/if}
-  {@render panel('features', 'Class features', features)}
-  {@render panel('gear', 'Gear', gearPanel, 'inventory')}
-  {@render panel('retinue', 'Retinue', retinue)}
+  <!-- The panels and their order are the module's (layout/screen.html); the widgets are the app's own editors. -->
+  {#if lay?.surfaces.screen && scope}
+    <div class={lay.scope}>
+      <LayoutNodes nodes={lay.surfaces.screen} {scope} frame={{ roll, actions: {}, widgets: { status, hands, magic, features, gear: gearPanel, retinue }, panels: { open: (n) => opened.includes(n), toggle: fold } }} />
+    </div>
+  {:else}
+    <p class="missing">This ruleset's module has no screen layout (layout/screen.html).</p>
+  {/if}
 
   <h2>Manage</h2>
   <div class="row">
@@ -406,17 +303,7 @@
   .vitals strong { font-size: 1.3rem; font-family: Georgia, serif; }
   .hp { gap: 0.35rem; flex-wrap: nowrap; }
   .hp button { min-width: 40px; padding: 0.3rem; }
-  .stat { display: flex; justify-content: space-between; align-items: center; text-align: left; gap: 0.4rem; }
-  .stat strong { font-size: 1.25rem; font-family: Georgia, serif; }
-  .checks { gap: 0.3rem; }
-  .mini { min-height: 36px; padding: 0.2rem 0.55rem; }
-  .talents { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
-  .tcol { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
-  .thead { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); text-align: center; }
-  /* Name above threshold so four columns fit a phone. */
-  .talent { flex-direction: column; align-items: flex-start; gap: 0; padding: 0.35rem 0.5rem; font-size: 0.85rem; min-width: 0; }
-  .talent span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .talent strong { font-size: 1.1rem; }
+  .missing { color: var(--muted); }
   .pickbox { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0.1rem; }
   .pickbox strong { font-size: 1.2rem; font-family: Georgia, serif; }
   .pickbox:disabled { opacity: 0.5; }

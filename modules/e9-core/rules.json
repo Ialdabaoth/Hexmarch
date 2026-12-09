@@ -13,7 +13,7 @@
       {"id": "wis", "label": "Wisdom", "short": "Wis", "save": "curse"},
       {"id": "cha", "label": "Charisma", "short": "Cha", "save": "fear"}
     ]},
-    {"group": "saves", "label": "Saves", "type": "target", "derived": true, "check": "save", "panel": "abilities", "fields": {"ability": "abilities"}, "formula": "clamp(15 - (me.level + me[this.ability]), mechanics.throwMin, 20)", "items": [
+    {"group": "saves", "label": "Saves", "type": "target", "derived": true, "check": "save", "fields": {"ability": "abilities"}, "formula": "clamp(15 - (me.level + me[this.ability]), mechanics.throwMin, 20)", "items": [
       {"id": "death", "label": "Death", "hint": "disease or poison", "ability": "con"},
       {"id": "hold", "label": "Hold", "hint": "knockdown or paralysis", "ability": "str"},
       {"id": "blast", "label": "Blast", "hint": "a cone, ray, or explosion", "ability": "dex"},

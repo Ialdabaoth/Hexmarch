@@ -26,6 +26,17 @@ describe('layout markup', () => {
     expect(keysIn(nodes).map((k) => `${k.key}${k.local ? ' (local)' : ''}`)).toEqual(['flavor.name', 'd.saves', 's.id (local)', 's.low (local)', 's.target (local)', 'd.dead', 'd.magic']);
   });
 
+  it('reads screen panels, widgets and tooltips (the screen sheet is the module layout, Heph 2026-12-09)', () => {
+    const nodes = parseLayout(`<hexmarch-panel name="abilities"><h2>Abilities</h2><hexmarch-roll check="save" key="a.save" hexmarch-title="a.hint">x</hexmarch-roll><hexmarch-widget name="status"></hexmarch-widget></hexmarch-panel>`);
+    expect(nodes[0]).toMatchObject({ t: 'panel', name: 'abilities' });
+    const panel = nodes[0] as Extract<(typeof nodes)[0], { t: 'panel' }>;
+    expect(panel.children.map((n) => n.t)).toEqual(['el', 'roll', 'widget']);
+    expect(panel.children[1]).toMatchObject({ title: 'a.hint' });
+    expect(panel.children[2]).toMatchObject({ t: 'widget', name: 'status' });
+    expect(keysIn(nodes).map((k) => k.key)).toEqual(['a.save', 'a.hint']);
+    for (const b of ['<hexmarch-widget name="console"></hexmarch-widget>', '<hexmarch-panel>x</hexmarch-panel>', '<div hexmarch-title="a b">x</div>']) expect(() => parseLayout(b), b).toThrow(LayoutError);
+  });
+
   it('refuses anything that could run or reach out', () => {
     const bad = [
       '<script>alert(1)</script>',
@@ -91,7 +102,7 @@ describe('the E9 layout', () => {
   it('loads cleanly, with every surface but the magic card and its back (each game draws its own: mm-core has them)', () => {
     const e9 = LAYOUTS['e9-core'];
     expect(e9.problems).toEqual([]);
-    expect(Object.keys(e9.surfaces).sort()).toEqual(['card-back', 'card-front', 'creature-back', 'page-1', 'page-2', 'page-3']);
+    expect(Object.keys(e9.surfaces).sort()).toEqual(['card-back', 'card-front', 'creature-back', 'page-1', 'page-2', 'page-3', 'screen']);
     expect(pagesOf(e9)).toEqual(['page-1', 'page-2', 'page-3']);
     expect(e9.sizes['card-front']).toEqual({ width: 5, height: 3 });
     expect(e9.cards).toEqual({});

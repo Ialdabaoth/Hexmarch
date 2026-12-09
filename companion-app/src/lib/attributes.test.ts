@@ -19,8 +19,6 @@ describe('attributes from the rules', () => {
     expect(groups.find((g) => g.group === 'saves')!.items[0]).toMatchObject({ id: 'death', value: 12, check: 'save' });
     // Skills lay out in columns by the ability they name.
     expect(groups.find((g) => g.group === 'skills')!.by).toBe('ability');
-    // E9's saves show inside the abilities panel, beside the ability each one names (rules.json "panel").
-    expect(groups.find((g) => g.group === 'saves')!.panel).toBe('abilities');
   });
 
   it("rolls each attribute by its group's check", () => {
