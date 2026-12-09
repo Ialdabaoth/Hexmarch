@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 const KNOWN: Record<string, string[]> = {
   'bestiary/bestiary.ts': ['Blast', 'Curse', 'Death', 'Fear', 'Hold', 'Trick'],
   'bestiary/creature.ts': ['fey beast'],
-  'components/Builder.svelte': ['Expert', 'Human'],
   'components/Creatures.svelte': ['Hold'],
   'components/DicePanel.svelte': ['Hold'],
   'components/EnchantmentField.svelte': ['Arcane', 'Dweomer'],

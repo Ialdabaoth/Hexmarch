@@ -10,7 +10,7 @@ import e9Options from '../../../modules/e9-core/rules.json';
 import { CORE_RULES } from './core-modules';
 import { hasProcedure, proceduresFor, runProcedure, type ProcedureLib } from './procedures';
 import { catalogFor, type Catalog, type MagicSystem } from '../equipment/equipment';
-import { formulaNumber, namedScope } from './formula';
+import { formula, formulaNumber, namedScope } from './formula';
 import { validateRules } from './validate';
 
 // Ability and skill ids are the rules' own (rules.json "attributes"); the app knows none of them.
@@ -73,6 +73,28 @@ export interface CheckDef {
 
 // The dice a threshold roll uses: a check's dice, its dice along the spectrum, and critical hits.
 export type CheckDice = Pick<CheckDef, 'dice' | 'spectrum' | 'critical'>;
+
+// How a character is made (rules.json "creation", CHARACTER_MODEL.md section 3): the steps in order, each one of the
+// builder's kinds ("do"), with the rules' own labels and numbers.
+// - origin: pick an origin, or roll the rules' origin procedure.
+// - roll: roll each attribute of `group` with `roll.dice` (an origin's enhanced/deficient ones with those dice), read
+//   the total through the rules' "scores" table; `enter` lets them be typed in, `swap` lets these origins swap a pair.
+// - spread: each item of `group` starts at `spread.base`; its `by` attribute's value v moves min(max, |v|) of them to
+//   `up` (v > 0) or `down` (v < 0), and the player picks which.
+// - class: pick a class the origin allows. train: pick a skill the class can train at level 1. name: the name.
+// `when` is a formula on me (the class so far); false skips the step.
+export interface CreationStep {
+  step: string;
+  do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'name';
+  label: string;
+  about?: string;
+  group?: string;
+  roll?: { dice: string; enhanced?: string; deficient?: string };
+  enter?: boolean;
+  swap?: { origins: string[]; label: string };
+  spread?: { by: string; base: number; up: number; down: number; max: number };
+  when?: string;
+}
 
 // What holding a roll button offers (rules.json "modifiers", CHARACTER_MODEL.md section 2.1). "slide" offers one
 // step of the spectrum, an ordered scale from worst to best with the plain roll in the middle (E9 hard, normal,
@@ -429,6 +451,7 @@ export interface RulesetOptions {
   checks?: Record<string, CheckDef>;
   // What holding a roll offers, for every check that doesn't say otherwise.
   modifiers?: RollModifiers;
+  creation?: CreationStep[];
   // Named formulas the others use (E9 "throw": a save or attack target from x).
   formulas?: Record<string, string>;
   scores?: ScoreRow[];
@@ -564,6 +587,11 @@ export class Ruleset {
   get attitudes(): AttitudeRules { return this.options.attitudes ?? ROOT.attitudes!; }
   get attitudeNames(): string[] { return this.attitudes.table.map((r) => r.name); }
   get retinue(): RetinueRules { return this.options.retinue ?? {}; }
+  get creation(): CreationStep[] { return this.options.creation ?? []; }
+  // Whether a creation step applies to a character so far (its "when" formula on me).
+  stepApplies(step: CreationStep, me: Record<string, unknown>): boolean {
+    return !step.when || !!formula(step.when, namedScope(this.formulas, me, this.mechanics));
+  }
   // An attribute's label by id, from the rules' attribute groups.
   attributeLabel(id: string): string { return this.attributes.flatMap((g) => g.items).find((x) => x.id === id)?.label ?? id; }
   scoreLabel(score: number): string { return (this.options.scores ?? ROOT.scores!).find((r) => r.score === score)?.label ?? ''; }
