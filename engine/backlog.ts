@@ -109,8 +109,8 @@ function messages(q) {
       var res = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bot ' + q.token }, muteHttpExceptions: true });
       var code = res.getResponseCode();
       if (code === 401) throw new Error('Discord refused the bot token');
-      if (code === 403) throw new Error('the bot can\\'t read channel ' + c.id + ' (View Channel and Read Message History)');
-      if (code !== 200) throw new Error('Discord said ' + code + ' for channel ' + c.id);
+      if (code === 403) throw new Error(refused(res, c.id));
+      if (code !== 200) throw new Error('Discord said ' + code + ' for channel ' + c.id + ': ' + said(res));
       var list = JSON.parse(res.getContentText());
       list.forEach(function (m) {
         posts.push({
@@ -125,6 +125,24 @@ function messages(q) {
     }
   });
   return { ok: true, posts: posts };
+}
+
+// A 403 is either Discord's own refusal (JSON with a code: 50001 Missing Access, 50013 Missing Permissions) or a
+// block in front of Discord (an HTML page, e.g. Cloudflare refusing Google's servers). Say which.
+function refused(res, id) {
+  var body = res.getContentText();
+  try {
+    var j = JSON.parse(body);
+    if (j.code === 50001) return 'the bot can\\'t see channel ' + id + ' (Discord 50001 Missing Access: is the bot in that server, with View Channel?)';
+    if (j.code === 50013) return 'the bot lacks a permission in channel ' + id + ' (Discord 50013: View Channel and Read Message History)';
+    return 'Discord refused channel ' + id + ': ' + (j.message || body.slice(0, 200)) + (j.code ? ' (code ' + j.code + ')' : '');
+  } catch (err) {
+    return 'something in front of Discord blocked the script (403, not from Discord itself): ' + said(res);
+  }
+}
+
+function said(res) {
+  return res.getContentText().replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 200);
 }
 
 // Discord ids grow with time; compared as text so they never lose digits.
