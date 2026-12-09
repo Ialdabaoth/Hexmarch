@@ -1,30 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { BACKLOG_SCRIPT, advance, backlogUrls, isBacklogUrl, newerId, readBacklog, withBacklogUrl } from './backlog';
 
-const URL1 = 'https://script.google.com/macros/s/AKfycbx_abc-123/exec';
+const URL1 = 'https://hexmarch-backlog.someone.workers.dev';
 const TOKEN = 'MTA.xyz.abc';
 
-// The script itself, run with stand-ins for Apps Script's UrlFetchApp and ContentService.
-function runScript(pages: Record<string, { id: string; channel_id: string }[]>, body: object) {
+// The Worker itself, run with a stand-in for fetch (Discord).
+async function runScript(pages: Record<string, { id: string; channel_id: string }[]>, body: object) {
   const asked: string[] = [];
-  const UrlFetchApp = {
-    fetch: (url: string, o: { headers: Record<string, string> }) => {
-      asked.push(url);
-      expect(o.headers.Authorization).toBe(`Bot ${TOKEN}`);
-      const after = /after=(\d+)/.exec(url)?.[1] ?? '';
-      const list = pages[after] ?? [];
-      return { getResponseCode: () => 200, getContentText: () => JSON.stringify(list) };
-    }
+  const fake = async (url: string, o: { headers: Record<string, string> }) => {
+    asked.push(url);
+    expect(o.headers.Authorization).toBe(`Bot ${TOKEN}`);
+    const after = /after=(\d+)/.exec(url)?.[1] ?? '';
+    return new Response(JSON.stringify(pages[after] ?? []), { status: 200 });
   };
-  const ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t: string) => ({ setMimeType: () => t }) };
-  const doPost = new Function('UrlFetchApp', 'ContentService', `${BACKLOG_SCRIPT}\nreturn doPost;`)(UrlFetchApp, ContentService);
-  return { out: JSON.parse(doPost({ postData: { contents: JSON.stringify(body) } })), asked };
+  const worker = new Function('fetch', `${BACKLOG_SCRIPT.replace('export default', 'const worker =')}\nreturn worker;`)(fake);
+  const res: Response = await worker.fetch(new Request(URL1, { method: 'POST', body: JSON.stringify(body) }));
+  expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  return { out: await res.json(), asked };
 }
 
 describe('Discord backlog', () => {
-  it('keeps one script URL per campaign, only Apps Script web apps', () => {
+  it('keeps one relay address per campaign, never an Apps Script web app', () => {
     expect(isBacklogUrl(URL1)).toBe(true);
-    expect(isBacklogUrl('https://example.com/exec')).toBe(false);
+    expect(isBacklogUrl('https://script.google.com/macros/s/AKfycbx_abc-123/exec')).toBe(false);
+    expect(isBacklogUrl('http://example.com/')).toBe(false);
     const all = withBacklogUrl({}, 'c1', URL1);
     expect(backlogUrls(all)).toEqual({ c1: URL1 });
     expect(withBacklogUrl(all, 'c1', '')).toEqual({});
@@ -52,17 +51,17 @@ describe('Discord backlog', () => {
     await expect(readBacklog(URL1, TOKEN, [], bad)).rejects.toThrow('refused');
   });
 
-  it('the script pages on through everything after the cursor, and takes the latest 100 without one', () => {
+  it('the Worker pages on through everything after the cursor, and takes the latest 100 without one', async () => {
     const ch = '200000000000000000';
     const full = Array.from({ length: 100 }, (_, i) => ({ id: String(1000000000000000100n + BigInt(i)), channel_id: ch }));
     const pages = { '1000000000000000001': full, '1000000000000000199': [{ id: '1000000000000000200', channel_id: ch }] };
-    const { out, asked } = runScript(pages, { action: 'messages', token: TOKEN, channels: [{ id: ch, after: '1000000000000000001' }] });
+    const { out, asked } = await runScript(pages, { action: 'messages', token: TOKEN, channels: [{ id: ch, after: '1000000000000000001' }] });
     expect(out.ok).toBe(true);
     expect(out.posts).toHaveLength(101);
     expect(asked).toHaveLength(2);
-    const first = runScript({ '': full }, { action: 'messages', token: TOKEN, channels: [{ id: ch }] });
+    const first = await runScript({ '': full }, { action: 'messages', token: TOKEN, channels: [{ id: ch }] });
     expect(first.out.posts).toHaveLength(100);
     expect(first.asked).toHaveLength(1);
-    expect(runScript({}, { action: 'messages', token: 'nope', channels: [] }).out).toEqual({ ok: false, error: 'no bot token' });
+    expect((await runScript({}, { action: 'messages', token: 'nope', channels: [] })).out).toEqual({ ok: false, error: 'no bot token' });
   });
 });
