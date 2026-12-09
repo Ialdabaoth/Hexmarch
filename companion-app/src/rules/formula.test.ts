@@ -13,10 +13,10 @@ describe('rules formulas', () => {
   });
 
   it('reads names, paths and computed keys', () => {
-    const scope = { level: 3, abilities: { con: 2, dex: -1 }, item: { ability: 'dex' }, mechanics: { throwMin: 5 } };
+    const scope = { level: 3, abilities: { con: 2, dex: -1 }, this: { ability: 'dex' }, mechanics: { throwMin: 5 } };
     expect(formula('abilities.con', scope)).toBe(2);
-    expect(formula('abilities[item.ability]', scope)).toBe(-1);
-    expect(formulaNumber('clamp(15 - (abilities[item.ability] + level), mechanics.throwMin, 20)', scope)).toBe(13);
+    expect(formula('abilities[this.ability]', scope)).toBe(-1);
+    expect(formulaNumber('clamp(15 - (abilities[this.ability] + level), mechanics.throwMin, 20)', scope)).toBe(13);
   });
 
   it('looks up range and keyed tables, and fails loudly on a missing row or name', () => {

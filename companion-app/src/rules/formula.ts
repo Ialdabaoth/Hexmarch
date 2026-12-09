@@ -4,7 +4,7 @@
 // no access to anything but the names it is given.
 //
 //   numbers, 'strings', true, false, null
-//   names and paths: level, abilities.con, abilities[item.ability], item.id
+//   names and paths: me.level, me.con, me[this.ability], this.id (this = the attribute being worked out)
 //   + - * /   == != < <= > >=   and or not   ( )
 //   if(c, a, b)  min(..)  max(..)  floor(x)  ceil(x)  round(x)  abs(x)  clamp(x, lo, hi)
 //   lookup(table, key, ...)  each key in turn: a range table [{max|min, ...}] finds its row, a keyed object its entry

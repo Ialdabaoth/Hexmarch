@@ -497,13 +497,13 @@ export class Ruleset {
   get skills(): Talent[] { return skillsOf(this.attributes); }
 
   // A derived attribute's value: the item's own formula, else its group's, with me = the character's values
-  // (level, class, and every attribute by id) and item = the attribute itself.
+  // (level, class, and every attribute by id) and this = the attribute itself (Heph 2026-12-09).
   derived(group: string, id: string, me: Record<string, unknown>): number {
     const g = this.attributeGroup(group);
     const item = g?.items.find((x) => x.id === id);
     const src = item?.formula ?? g?.formula;
     if (!g || !item || !src) throw new Error(`${this.name} has no formula for ${group} "${id}"`);
-    return formulaNumber(src, { me, item, mechanics: this.mechanics });
+    return formulaNumber(src, { me, this: item, mechanics: this.mechanics });
   }
   get attitudes(): AttitudeRules { return this.options.attitudes ?? ROOT.attitudes!; }
   get attitudeNames(): string[] { return this.attitudes.table.map((r) => r.name); }
