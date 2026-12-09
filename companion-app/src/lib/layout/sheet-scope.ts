@@ -2,10 +2,11 @@
 // (stats, gear, knowledge, flavor, as in CHARACTER_FORMAT.md version 4) and the root's derived values
 // under d.*. E9 and Materia Mundi keep their own rules engine (rules.ts), so d.* is that engine's
 // results as plain data; a root with only derive.json fills d.* from its tables instead.
-import { WORN_SLOTS, damage as dice, grips, itemLabel, type WeaponItem } from '../gear';
+import { WORN_SLOTS, damage as dice, grips, itemLabel, twoHandsOnly, type WeaponItem } from '../gear';
 import { byCircle } from '../resources';
 import type { SheetView } from '../render';
 import { writeParts } from '../sheet';
+import { meOf } from '../character';
 import { originLabel } from '../../rules/rules';
 import type { Scope } from './values';
 
@@ -32,9 +33,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const prepShown = prepLines.length <= prepRows + 1 ? prepLines.length : prepRows;
   const blocked = !!v.magicBlockedBy;
 
-  const held = (w: WeaponItem) => (inv.wielded[0] === w.id ? (inv.wielded[1] === w.id || w.size === 'heavy' ? 'both hands' : 'main') : inv.wielded[1] === w.id ? 'off' : '');
-  const str = v.c.abilities.str;
-  const weaponDamage = (w: WeaponItem) => (w.shield ? 'shield' : grips(w).map((x) => dice(w, undefined, x === 'two', str)).filter((d, i, all) => all.indexOf(d) === i).join(' / '));
+  const held = (w: WeaponItem) => (inv.wielded[0] === w.id ? (inv.wielded[1] === w.id || twoHandsOnly(rules, w) ? 'both hands' : 'main') : inv.wielded[1] === w.id ? 'off' : '');
+  const weaponDamage = (w: WeaponItem) => (w.shield ? 'shield' : grips(rules, w).map((x) => dice(rules, w, undefined, x === 'two', (f) => rules.formula(f, meOf(v.c)))).filter((d, i, all) => all.indexOf(d) === i).join(' / '));
   const reach = (w: WeaponItem) => (w.ranged ? `range ${w.range}` : [w.reach ? `reach ${w.reach}` : '', w.range ? `thrown ${w.range}` : ''].filter(Boolean).join(', '));
   const rules = v.c.rules;
   const talentName = (id: string) => v.talents.find((x) => x.id === id)?.name ?? id;
@@ -57,7 +57,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     // The sheet's Run Speed box is the ruleset's dash speed.
     carry: { load: v.carry.load, capacity: v.carry.capacity, threshold: v.carry.threshold, encumbered: v.carry.encumbered, run: v.carry.dash },
     mainName: g.main?.name ?? (v.live ? 'Empty' : ''),
-    mainHeavy: g.main?.size === 'heavy',
+    mainHeavy: twoHandsOnly(rules, g.main),
     bothHands: g.bothHands,
     offName: g.bothHands ? 'Main weapon two-handed' : g.off?.name ?? (v.live ? 'Empty' : ''),
     offNote: g.off ? (g.off.shield ? 'Shield' : '+d6') : '',

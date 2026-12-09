@@ -144,7 +144,7 @@ function check(n: Node, env: Env, problems: string[]): Found {
   return { type, reads };
 }
 
-export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'>): Validation {
+export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'> & Partial<Pick<RulesetOptions, 'hands' | 'load'>>): Validation {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
   const groups = o.attributes ?? [];
@@ -236,6 +236,20 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
     try { n = parseFormula(src); } catch (e) { errors.push({ where, message: (e as Error).message }); continue; }
     const problems: string[] = [];
     check(n, { me, mechanics, groups, named, extra: { x: 'number' } }, problems);
+    for (const p of problems) errors.push({ where, message: p });
+  }
+  // Formulas inside other blocks: what a damage row adds, where a load state starts.
+  const inline: [string, string | undefined][] = [
+    ...(o.hands?.damage ?? []).map((r, i): [string, string | undefined] => [`hands › damage › ${i + 1}`, r.add]),
+    [`hands › unarmed`, o.hands?.unarmed?.add],
+    ...(o.load ?? []).map((l, i): [string, string | undefined] => [`load › ${l.label ?? i + 1}`, l.over])
+  ];
+  for (const [where, src] of inline) {
+    if (!src) continue;
+    let n: Node;
+    try { n = parseFormula(src); } catch (e) { errors.push({ where, message: (e as Error).message }); continue; }
+    const problems: string[] = [];
+    check(n, { me, mechanics, groups, named }, problems);
     for (const p of problems) errors.push({ where, message: p });
   }
   if (errors.length) return { errors, warnings };

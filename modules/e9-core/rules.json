@@ -60,6 +60,7 @@
     "startinghp": "max(1, 6 + me.con + me.hitdiebonus)",
     "damagebonus": "me.str",
     "capacity": "6 + me.str",
+    "dash": "if(x > floor(capacity() / 2), mechanics.dash.encumbered, mechanics.dash.paces)",
     "followers": "max(0, 7 - me.bearing)"
   },
   "scores": [
@@ -100,6 +101,26 @@
       {"id": "divine", "name": "Divine", "noun": "Miracle", "heading": "Divine Miracles", "tags": "Domains", "by": "circle", "card": "{name} {noun} ({tags})"}
     ]
   },
+  "hands": {
+    "_about": "How weapons are held and what they deal (E9 2E p. 35). sizes = weapon sizes, smallest first; grips = the hands each size can be held in (a shield always takes one); offhand = what else may go in the off hand; damage = rows tried in order, the first matching the weapon's sizes, grip and ranged wins: dice, add = a formula added (the weapon's own bonus always is), offhand = a weapon in the off hand adds offhandDice; unarmed = with nothing in the main hand.",
+    "sizes": ["light", "medium", "heavy"],
+    "grips": {"light": ["one"], "medium": ["one", "two"], "heavy": ["two"]},
+    "offhand": {"sizes": ["light"], "ranged": false},
+    "damage": [
+      {"ranged": true, "sizes": ["heavy"], "dice": "2d6"},
+      {"ranged": true, "dice": "d6"},
+      {"sizes": ["light"], "dice": "d6", "offhand": true},
+      {"sizes": ["heavy"], "dice": "2d6", "add": "damagebonus()"},
+      {"sizes": ["medium"], "grip": "two", "dice": "2d6"},
+      {"sizes": ["medium"], "dice": "d6", "add": "damagebonus()", "offhand": true}
+    ],
+    "unarmed": {"dice": "d6", "offhand": true},
+    "offhandDice": "d6"
+  },
+  "load": [
+    {"_about": "Load states (E9 2E p. 32), each starting past its formula: past half your capacity (round down) you are encumbered (dash 10, no evade); past your capacity you are burdened (3 paces a round, slow actions, no dash or evade).", "label": "encumbered", "over": "floor(capacity() / 2)"},
+    {"label": "burdened", "over": "capacity()"}
+  ],
   "ranks": {
     "_about": "Named ordered scales (CHARACTER_MODEL 4.1): field = the catalog entry field it is read from, label = what one step is called, values = the scale lowest first, names = what the player reads, short = a badge or a printed line. Order is all the app knows: lower means earlier.",
     "circle": {"field": "circle", "label": "Circle", "values": [1, 2, 3, 4, 5], "names": ["First Circle", "Second Circle", "Third Circle", "Fourth Circle", "Fifth Circle"], "short": ["1st", "2nd", "3rd", "4th", "5th"]}
@@ -133,8 +154,7 @@
     "dash": { "paces": 20, "encumbered": 10, "page": 26 },
     "move": { "paces": 5, "slowed": 3, "page": 26 },
     "hitDie": "d6",
-    "abilityMax": 6,
-    "encumbrance": { "encumberedAt": "half", "roundDown": true, "page": 32, "note": "Past half your capacity (round down) you are encumbered: dash 10, no evade. Past your capacity you are burdened: 3 paces a round, slow actions, no dash or evade." }
+    "abilityMax": 6
   },
   "time": { "round": 0.1, "turn": 10, "hour": 60, "watch": 240 },
   "movement": {

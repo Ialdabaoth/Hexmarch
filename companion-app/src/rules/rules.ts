@@ -343,16 +343,45 @@ export interface Mechanics {
   npcTalentThresholds?: { from: number; threshold: number }[];
   // Dash speed in paces a round, and while encumbered (E9 2E p. 26).
   dash?: { paces: number; encumbered: number };
-  // Carrying capacity as "<base>+str"; past half of it you're encumbered (E9 2E p. 32).
-  encumbrance?: { encumberedAt: 'half' };
   // How high magic can lift an ability past its group's range (E9 +6).
   abilityMax?: number;
   // The hit die every class rolls (E9 d6); a class's hitDieBonus and the rules' "hitbonus" formula add to it.
   hitDie?: string;
 }
 
-export type ArmorType = 'light' | 'medium' | 'heavy';
-export type WeaponSize = 'light' | 'medium' | 'heavy';
+// Armor types and weapon sizes are the rules' own words (rules.json "hands".sizes, equipment armor types).
+export type ArmorType = string;
+export type WeaponSize = string;
+export type Grip = 'one' | 'two';
+
+// How weapons are held and what they deal (rules.json "hands", E9 2E p. 35). Damage rows are tried in order and
+// the first that matches the weapon's size, grip and ranged-ness wins; "add" is a formula (damagebonus) and the
+// weapon's own bonus is always added. A row with "offhand" lets a weapon in the off hand add offhandDice.
+export interface DamageRow {
+  sizes?: string[];
+  grip?: Grip;
+  ranged?: boolean;
+  dice: string;
+  add?: string;
+  offhand?: boolean;
+}
+export interface HandsRules {
+  // Weapon sizes, smallest first.
+  sizes?: string[];
+  // How many hands each size can be held in; a shield always takes one.
+  grips?: Record<string, Grip[]>;
+  // What may go in the off hand besides a shield.
+  offhand?: { sizes?: string[]; ranged?: boolean };
+  damage?: DamageRow[];
+  // With nothing in the main hand.
+  unarmed?: { dice: string; add?: string; offhand?: boolean };
+  offhandDice?: string;
+}
+// How heavy a load gets: each state starts past its formula (encumbered past half your capacity).
+export interface LoadState {
+  label: string;
+  over: string;
+}
 
 // A kind of armor from the ruleset's equipment chapter.
 export interface ArmorKind {
@@ -492,6 +521,8 @@ export interface RulesetOptions {
   // What each refresh event's button says ("rest": "Renew at sunrise/sunset").
   events?: Record<string, string>;
   bestiary?: BestiaryRules;
+  hands?: HandsRules;
+  load?: LoadState[];
   attributes?: AttributeGroup[];
   checks?: Record<string, CheckDef>;
   // What holding a roll offers, for every check that doesn't say otherwise.
@@ -541,6 +572,8 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     ranks: Object.fromEntries([...new Set([...Object.keys(base.ranks ?? {}), ...Object.keys(add.ranks ?? {})])].filter((k) => !k.startsWith('_')).map((k) => [k, { ...base.ranks?.[k], ...add.ranks?.[k] }])),
     events: { ...base.events, ...add.events },
     bestiary: { ...base.bestiary, ...add.bestiary },
+    hands: { ...base.hands, ...add.hands },
+    load: add.load ?? base.load,
     damage: { ...base.damage, ...add.damage },
     attributes: extendAttributes(base.attributes, add.attributes),
     checks: Object.fromEntries([...new Set([...Object.keys(base.checks ?? {}), ...Object.keys(add.checks ?? {})])].map((k) => [k, { ...base.checks?.[k], ...add.checks?.[k] } as CheckDef])),
@@ -633,6 +666,8 @@ export class Ruleset {
   }
   get attitudes(): AttitudeRules { return this.options.attitudes ?? ROOT.attitudes!; }
   get attitudeNames(): string[] { return this.attitudes.table.map((r) => r.name); }
+  get hands(): HandsRules { return this.options.hands ?? {}; }
+  get load(): LoadState[] { return this.options.load ?? []; }
   get ranks(): Record<string, RankDef> { return this.options.ranks ?? {}; }
   get events(): Record<string, string> { return this.options.events ?? {}; }
   get retinue(): RetinueRules { return this.options.retinue ?? {}; }
@@ -747,6 +782,11 @@ export class Ruleset {
   named(name: string, me: Record<string, unknown>, x = 0): number {
     const src = this.formulas[name.toLowerCase()];
     if (!src) throw new Error(`${this.name} has no "${name}" formula`);
+    return formulaNumber(src, { ...namedScope(this.formulas, me, this.mechanics), x });
+  }
+
+  // Any formula text worked out the same way (a load state's "over"), with the named formulas callable.
+  formula(src: string, me: Record<string, unknown>, x = 0): number {
     return formulaNumber(src, { ...namedScope(this.formulas, me, this.mechanics), x });
   }
 

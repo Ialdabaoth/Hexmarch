@@ -5,7 +5,7 @@
 // file's numbers too, but a saved sheet keeps only the ref and what's unique to it.
 
 import e9Rules from '../../../modules/e9-core/rules.json';
-import type { ArmorType, Ruleset, WeaponSize } from '../rules/rules';
+import type { ArmorType, DamageRow, Grip, Ruleset, WeaponSize } from '../rules/rules';
 import { fixedRarity, resolveItem, resolveMagic, type DamageType, type EquipmentItem, type Rarity } from '../equipment/equipment';
 
 // A dweomer worked into an item, which makes it a magic item. `ref` points at the
@@ -75,13 +75,13 @@ export function itemId(): string {
 }
 
 export function armorStats(e: EquipmentItem): Pick<ArmorItem, 'type' | 'encumbrance'> {
-  return { type: e.armorType ?? 'light', encumbrance: e.encumbrance ?? 0 };
+  return { type: e.armorType ?? '', encumbrance: e.encumbrance ?? 0 };
 }
 
 export function weaponStats(e: EquipmentItem): Omit<WeaponItem, 'id' | 'ref' | 'name' | 'bonus' | 'enchantment'> {
   return {
     type: e.name,
-    size: e.size ?? 'medium',
+    size: e.size ?? '',
     encumbrance: e.encumbrance ?? 0,
     reach: e.reach ?? 0,
     range: e.range ?? e.thrown ?? 0,
@@ -104,6 +104,11 @@ export function newArmor(rules: Ruleset, type: ArmorType, name?: string): ArmorI
   };
 }
 
+export function middleSize(rules: Ruleset): string {
+  const sizes = rules.hands.sizes ?? [];
+  return sizes[Math.floor((sizes.length - 1) / 2)] ?? '';
+}
+
 export function newWeapon(rules: Ruleset, type: string, name?: string): WeaponItem {
   const entry = rules.equipment.findItem(type, ['weapon']);
   if (entry) return { id: itemId(), ref: entry.ref, name: name ?? entry.name, ...weaponStats(entry), bonus: 0 };
@@ -111,7 +116,8 @@ export function newWeapon(rules: Ruleset, type: string, name?: string): WeaponIt
     id: itemId(),
     name: name ?? type,
     type,
-    size: 'medium',
+    // A written-in weapon starts at the middle size the rules give (E9 medium).
+    size: middleSize(rules),
     encumbrance: 0,
     reach: 0,
     range: 0,
@@ -192,23 +198,35 @@ export function defense(rules: Ruleset, armor: ArmorItem | undefined): number {
   return armor ? rules.armorKind(armor.type).defense + itemBonus(armor) : 0;
 }
 
-// Light weapons and shields take one hand and heavy weapons both; a medium weapon
-// takes one or two, chosen when it's wielded.
-export function grips(w: WeaponItem): ('one' | 'two')[] {
-  if (w.shield || w.size === 'light') return ['one'];
-  if (w.size === 'heavy') return ['two'];
-  return ['one', 'two'];
+// How a weapon can be held, from the rules ("hands".grips): a shield always takes one hand, and a size the rules
+// don't list takes one.
+export function grips(rules: Ruleset, w: WeaponItem): Grip[] {
+  if (w.shield) return ['one'];
+  return rules.hands.grips?.[w.size] ?? ['one'];
 }
 
-export function usesBothHands(main: WeaponItem | undefined, hands: Hands): boolean {
-  return !!main && (main.size === 'heavy' || (hands[1] === main.id && !main.shield));
+// Only two-handed: nothing can go in the off hand.
+export function twoHandsOnly(rules: Ruleset, w: WeaponItem | undefined): boolean {
+  const g = w ? grips(rules, w) : [];
+  return g.length === 1 && g[0] === 'two';
 }
 
-// What may go in the off hand: a shield or a light melee weapon, when the main hand
-// leaves it free.
-export function fitsOffHand(main: WeaponItem | undefined, hands: Hands, w: WeaponItem): boolean {
-  if (usesBothHands(main, hands) || w.id === main?.id) return false;
-  return w.shield || (w.size === 'light' && !w.ranged);
+// Held in one hand or two, the player's choice (E9: a medium weapon).
+export function eitherGrip(rules: Ruleset, w: WeaponItem): boolean {
+  const g = grips(rules, w);
+  return g.includes('one') && g.includes('two');
+}
+
+export function usesBothHands(rules: Ruleset, main: WeaponItem | undefined, hands: Hands): boolean {
+  return !!main && (twoHandsOnly(rules, main) || (hands[1] === main.id && !main.shield));
+}
+
+// What may go in the off hand: a shield, or what the rules' "offhand" allows (E9: a light melee weapon),
+// when the main hand leaves it free.
+export function fitsOffHand(rules: Ruleset, main: WeaponItem | undefined, hands: Hands, w: WeaponItem): boolean {
+  if (usesBothHands(rules, main, hands) || w.id === main?.id) return false;
+  const o = rules.hands.offhand ?? {};
+  return w.shield || ((o.sizes ?? []).includes(w.size) && (o.ranged || !w.ranged));
 }
 
 export function fitsMainHand(w: WeaponItem): boolean {
@@ -217,17 +235,20 @@ export function fitsMainHand(w: WeaponItem): boolean {
 
 const plus = (n: number) => (n > 0 ? `+${n}` : n < 0 ? String(n) : '');
 
-// Damage dice for the weapon in the main hand (Compendium p. 49, E9 p. 35). A medium
-// melee weapon deals d6+Str in one hand or 2d6 in two; a light weapon in the off hand
-// adds its d6 to a melee attack only: a ranged attack never gets the off-hand die.
-export function damage(main: WeaponItem | undefined, off: WeaponItem | undefined, bothHands: boolean, str: number): string {
-  const offDie = off && !off.shield && off.id !== main?.id ? '+d6' : '';
-  if (!main) return `d6${offDie}`;
-  const bonus = weaponBonus(main);
-  if (main.ranged) return (main.size === 'heavy' ? '2d6' : 'd6') + plus(bonus);
-  if (main.size === 'light') return `d6${plus(bonus)}${offDie}`;
-  if (main.size === 'heavy') return `2d6${plus(str + bonus)}`;
-  return bothHands ? `2d6${plus(bonus)}` : `d6${plus(str + bonus)}${offDie}`;
+// The rules' damage row for a weapon held this way (rules.json "hands".damage: the first that matches).
+export function damageRow(rules: Ruleset, w: WeaponItem | undefined, grip: Grip): DamageRow | undefined {
+  const h = rules.hands;
+  if (!w) return h.unarmed;
+  return (h.damage ?? []).find((r) => (!r.sizes || r.sizes.includes(w.size)) && (!r.grip || r.grip === grip) && (r.ranged === undefined || r.ranged === !!w.ranged));
+}
+
+// Damage dice for the weapon in the main hand, from the rules' damage rows. `add` is what the row's "add" formula
+// came to (E9 damagebonus = Str); a weapon in the off hand adds the rules' offhandDice when the row allows it.
+export function damage(rules: Ruleset, main: WeaponItem | undefined, off: WeaponItem | undefined, bothHands: boolean, add: (formula: string) => number): string {
+  const row = damageRow(rules, main, bothHands ? 'two' : 'one');
+  const offDie = row?.offhand && off && !off.shield && off.id !== main?.id && rules.hands.offhandDice ? `+${rules.hands.offhandDice}` : '';
+  const n = (row?.add ? add(row.add) : 0) + (main ? weaponBonus(main) : 0);
+  return `${row?.dice ?? '1'}${plus(n)}${offDie}`;
 }
 
 // Everything worn or carried at the ready (Compendium p. 51): armor counts whether
@@ -248,7 +269,8 @@ export function parseKit(rules: Ruleset, kit: string) {
     const m = raw.match(/^(two|three|four)\s+(.+?)s$/i);
     const count = m ? counts[m[1].toLowerCase()] : 1;
     const name = m ? m[2] : raw;
-    const armorType = name.match(/^(light|medium|heavy) armou?r$/i)?.[1].toLowerCase() as ArmorType | undefined;
+    // "<type> armor" for any armor type the equipment chapter has ("heavy armor").
+    const armorType = rules.gear.armor.map((a) => a.type).find((t) => name.toLowerCase().replace(/\s+armou?r$/, '') === t.toLowerCase() && /armou?r$/i.test(name)) as ArmorType | undefined;
     // Armor can also be named as the equipment file names it ("Leather", "Plate armor").
     const armorEntry = armorType ? undefined : (rules.equipment.findItem(name, ['armor']) ?? rules.equipment.findItem(name.replace(/\s+armou?r$/i, ''), ['armor']));
     if (armorType) {
@@ -265,15 +287,15 @@ export function parseKit(rules: Ruleset, kit: string) {
 }
 
 // Starting choices: wear the first armor, wield the first melee weapon, and fill the off
-// hand with a shield or a second light weapon when there's one to spare. A medium
-// weapon with nothing for the off hand is held two-handed.
-export function defaultLoadout(armor: ArmorItem[], weapons: WeaponItem[]): { worn: string; wielded: Hands } {
+// hand with a shield or a second weapon the off hand takes when there's one to spare. A
+// weapon that can be held in one hand or two, with nothing for the off hand, is held two-handed.
+export function defaultLoadout(rules: Ruleset, armor: ArmorItem[], weapons: WeaponItem[]): { worn: string; wielded: Hands } {
   const main = weapons.find((w) => fitsMainHand(w) && !w.ranged) ?? weapons.find((w) => fitsMainHand(w));
   const hands: Hands = [main?.id ?? '', ''];
   const off =
-    weapons.find((w) => w.shield && fitsOffHand(main, hands, w)) ??
-    weapons.find((w) => !w.shield && fitsOffHand(main, hands, w));
-  return { worn: armor[0]?.id ?? '', wielded: [hands[0], off?.id ?? (main?.size === 'medium' ? main.id : '')] };
+    weapons.find((w) => w.shield && fitsOffHand(rules, main, hands, w)) ??
+    weapons.find((w) => !w.shield && fitsOffHand(rules, main, hands, w));
+  return { worn: armor[0]?.id ?? '', wielded: [hands[0], off?.id ?? (main && eitherGrip(rules, main) ? main.id : '')] };
 }
 
 // Where magic items are worn, by the form of item each takes (e9-core rules.json "wornSlots"; rings go on either hand).

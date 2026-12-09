@@ -36,6 +36,13 @@ describe('rules validator (Heph 2026-12-09)', () => {
     expect(messages(validateRules({ mechanics, attributes: [abilities(), bad] } as any)).join('\n')).toContain('"dexx" isn\'t in abilities; did you mean "dex"?');
   });
 
+  it('checks formulas in the hands and load blocks', () => {
+    const v = validateRules({ mechanics, attributes: [abilities()], formulas: { cap: '6 + me.con' }, hands: { damage: [{ dice: 'd6', add: 'me.strr' }] }, load: [{ label: 'heavy', over: 'capp()' }] } as any);
+    const m = messages(v).join('\n');
+    expect(m).toContain('hands › damage › 1');
+    expect(m).toContain('load › heavy');
+  });
+
   it('checks function arity and result types', () => {
     const v = validateRules({ mechanics, attributes: [abilities(), saves("clamp(15 - me.level, 5) + 'x'")] } as any);
     const all = messages(v).join('\n');

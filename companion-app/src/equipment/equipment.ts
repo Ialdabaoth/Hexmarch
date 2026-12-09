@@ -93,7 +93,7 @@ interface EffectCommon {
   // A condition the app shows but doesn't check: "vs. unholy", "to hide".
   vs?: string;
   // Conditions the app checks: the armor worn, or the kind of attack.
-  when?: { armor?: ('none' | 'light' | 'medium' | 'heavy')[]; attack?: 'melee' | 'ranged' };
+  when?: { armor?: string[]; attack?: 'melee' | 'ranged' };
   // For potions and other passing effects: how long it lasts.
   lasts?: string;
   times?: number;

@@ -8,7 +8,7 @@
 import { rollDie, type Rng } from './dice';
 import { preparedOf } from './resources';
 import {
-  type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
+  type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, eitherGrip, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
   weaponStats, WORN_SLOTS, type ArmorItem, type CarriedItem, type Hands, type WeaponItem, type WornSlot
 } from './gear';
 import { DAMAGE_TYPES, isBuiltIn, RARITIES, entryRarities, fixedRarity, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
@@ -331,7 +331,7 @@ export function createSheet(d: DraftCharacter): SheetData {
     abilities: Object.fromEntries(rules.abilities.map((a) => [a.id, entry(a.id)])),
     inventory: {
       ...kit,
-      ...defaultLoadout(kit.armor, kit.weapons),
+      ...defaultLoadout(rules, kit.armor, kit.weapons),
       book: [],
       prepared: []
     },
@@ -404,7 +404,6 @@ function portrait(v: unknown): string {
   return /^cache:[\w-]+$/.test(p) || /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(p) || /^https:\/\/\S+$/.test(p) ? p : '';
 }
 
-const SIZES = ['light', 'medium', 'heavy'] as const;
 const count = (v: unknown, fallback = 0) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : fallback);
 const text = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback);
 
@@ -415,7 +414,8 @@ function readArmor(rules: Ruleset, a: any): ArmorItem {
   const entry = resolveItem(text(a?.ref));
   if (entry?.kind === 'armor') return { id, ref: a.ref, name: text(a?.name) || entry.name, ...armorStats(entry), bonus, ...(enchantment ? { enchantment } : {}) };
   // No reference, or one this device can't find: the sheet's own numbers.
-  const type = SIZES.includes(a?.type) ? a.type : 'light';
+  const types = rules.gear.armor.map((k) => k.type);
+  const type = types.includes(a?.type) ? a.type : types[0];
   const { ref, ...base } = newArmor(rules, type, text(a?.name) || undefined);
   const encumbrance = count(a?.encumbrance, base.encumbrance);
   const keep = text(a?.ref) || (encumbrance === base.encumbrance ? ref : '');
@@ -434,7 +434,7 @@ function readWeapon(rules: Ruleset, w: any): WeaponItem {
     ...(text(w?.ref) ? { ref: text(w.ref) } : base.ref ? { ref: base.ref } : {}),
     name: base.name,
     type: base.type,
-    size: SIZES.includes(w?.size) ? w.size : base.size,
+    size: (rules.hands.sizes ?? []).includes(w?.size) ? w.size : base.size,
     encumbrance: count(w?.encumbrance, base.encumbrance),
     reach: count(w?.reach, base.reach),
     range: count(w?.range, base.range),
@@ -531,7 +531,7 @@ function readGear(rules: Ruleset, inv: any): Pick<SheetData['inventory'], 'armor
   const legacy = inv.armor && !Array.isArray(inv.armor);
   const armor: ArmorItem[] = legacy
     ? Number(inv.armor.rating) > 0 || text(inv.armor.worn)
-      ? [{ ...newArmor(rules, SIZES[Math.min(2, Math.max(1, Number(inv.armor.rating) || 1)) - 1], text(inv.armor.worn) || undefined) }]
+      ? [{ ...newArmor(rules, rules.gear.armor[Math.min(2, Math.max(1, Number(inv.armor.rating) || 1)) - 1]?.type ?? '', text(inv.armor.worn) || undefined) }]
       : []
     : (Array.isArray(inv.armor) ? inv.armor : []).map((a: any) => readArmor(rules, a));
   const weapons: WeaponItem[] = (Array.isArray(inv.weapons) ? inv.weapons : []).map((w: any) => {
@@ -543,14 +543,15 @@ function readGear(rules: Ruleset, inv: any): Pick<SheetData['inventory'], 'armor
     return item;
   });
   if (legacy || !Array.isArray(inv.wielded)) {
-    const loadout = defaultLoadout(armor, weapons);
+    const loadout = defaultLoadout(rules, armor, weapons);
     return { armor, weapons, worn: armor[0]?.id ?? '', wielded: loadout.wielded };
   }
   const has = (list: { id: string }[], id: unknown) => (typeof id === 'string' && list.some((g) => g.id === id) ? id : '');
   const main = has(weapons, inv.wielded[0]);
   let off = has(weapons, inv.wielded[1]);
-  // The same id in both hands means a medium weapon held two-handed; nothing else can be.
-  if (off && off === main && weapons.find((w) => w.id === main)?.size !== 'medium') off = '';
+  // The same id in both hands means a weapon held two-handed by choice; only one that can go either way can be.
+  const mainWeapon = weapons.find((w) => w.id === main);
+  if (off && off === main && !(mainWeapon && !mainWeapon.shield && eitherGrip(rules, mainWeapon))) off = '';
   return { armor, weapons, worn: has(armor, inv.worn), wielded: [main, off] };
 }
 

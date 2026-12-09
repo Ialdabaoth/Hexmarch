@@ -31,35 +31,35 @@ describe('gear', () => {
   it('works out damage by size and hands', () => {
     const sword = newWeapon(mm, 'Longsword');
     const dagger = newWeapon(mm, 'Dagger');
-    expect(damage(sword, undefined, false, 1)).toBe('d6+1');
-    expect(damage(sword, undefined, true, 1)).toBe('2d6');
-    expect(damage(sword, dagger, false, 1)).toBe('d6+1+d6');
+    expect(damage(mm, sword, undefined, false, () => 1)).toBe('d6+1');
+    expect(damage(mm, sword, undefined, true, () => 1)).toBe('2d6');
+    expect(damage(mm, sword, dagger, false, () => 1)).toBe('d6+1+d6');
     // A ranged attack never adds the off-hand weapon's die.
-    expect(damage(newWeapon(mm, 'Light Crossbow'), dagger, false, 1)).toBe('d6');
-    expect(damage(newWeapon(mm, 'Greatsword'), undefined, true, 1)).toBe('2d6+1');
-    expect(damage(newWeapon(mm, 'Longbow'), undefined, true, 3)).toBe('2d6');
-    expect(damage({ ...dagger, bonus: 1 }, undefined, false, 0)).toBe('d6+1');
+    expect(damage(mm, newWeapon(mm, 'Light Crossbow'), dagger, false, () => 1)).toBe('d6');
+    expect(damage(mm, newWeapon(mm, 'Greatsword'), undefined, true, () => 1)).toBe('2d6+1');
+    expect(damage(mm, newWeapon(mm, 'Longbow'), undefined, true, () => 3)).toBe('2d6');
+    expect(damage(mm, { ...dagger, bonus: 1 }, undefined, false, () => 0)).toBe('d6+1');
   });
 
   it('takes one hand for light weapons and shields, two for heavy, either for medium', () => {
     const shield = newWeapon(mm, 'Shield');
     const sword = newWeapon(mm, 'Longsword');
     const great = newWeapon(mm, 'Greatsword');
-    expect(grips(shield)).toEqual(['one']);
-    expect(grips(newWeapon(mm, 'Dagger'))).toEqual(['one']);
-    expect(grips(great)).toEqual(['two']);
-    expect(grips(sword)).toEqual(['one', 'two']);
-    expect(usesBothHands(great, [great.id, ''])).toBe(true);
-    expect(usesBothHands(sword, [sword.id, sword.id])).toBe(true);
-    expect(usesBothHands(sword, [sword.id, shield.id])).toBe(false);
-    expect(fitsOffHand(great, [great.id, ''], shield)).toBe(false);
-    expect(fitsOffHand(sword, [sword.id, ''], shield)).toBe(true);
-    expect(fitsOffHand(sword, [sword.id, ''], newWeapon(mm, 'Longsword'))).toBe(false);
+    expect(grips(mm, shield)).toEqual(['one']);
+    expect(grips(mm, newWeapon(mm, 'Dagger'))).toEqual(['one']);
+    expect(grips(mm, great)).toEqual(['two']);
+    expect(grips(mm, sword)).toEqual(['one', 'two']);
+    expect(usesBothHands(mm, great, [great.id, ''])).toBe(true);
+    expect(usesBothHands(mm, sword, [sword.id, sword.id])).toBe(true);
+    expect(usesBothHands(mm, sword, [sword.id, shield.id])).toBe(false);
+    expect(fitsOffHand(mm, great, [great.id, ''], shield)).toBe(false);
+    expect(fitsOffHand(mm, sword, [sword.id, ''], shield)).toBe(true);
+    expect(fitsOffHand(mm, sword, [sword.id, ''], newWeapon(mm, 'Longsword'))).toBe(false);
   });
 
   it('holds a lone medium weapon two-handed to start', () => {
     const kit = parseKit(mm, 'Quarterstaff, medium armor');
-    const { wielded } = defaultLoadout(kit.armor, kit.weapons);
+    const { wielded } = defaultLoadout(mm, kit.armor, kit.weapons);
     expect(wielded).toEqual([kit.weapons[0].id, kit.weapons[0].id]);
   });
 
@@ -68,7 +68,10 @@ describe('gear', () => {
     expect(gearLoad(kit.armor, kit.weapons)).toBe(2 + 2 + 1);
     const s = createSheet({ name: 'W', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
     const carry = carrying(new Character(s, freshState()));
-    expect(carry).toMatchObject({ capacity: 8, threshold: 4, load: 4, encumbered: false, dash: 20 });
+    expect(carry).toMatchObject({ capacity: 8, threshold: 4, load: 4, encumbered: false, dash: 20, next: { label: 'encumbered', at: 4 } });
+    // Past half the capacity: the rules' first load state, and the dash formula slows.
+    s.inventory.armor.push({ ...s.inventory.armor[0], id: 'spare' });
+    expect(carrying(new Character(s, freshState()))).toMatchObject({ encumbered: true, state: 'encumbered', dash: 10 });
   });
 
   it('reads armor named as the equipment file names it (E9 2E kits)', () => {
@@ -82,7 +85,7 @@ describe('gear', () => {
 
   it('prefers a melee weapon in the main hand', () => {
     const kit = parseKit(mm, 'Light crossbow, two daggers, light armor');
-    const { wielded } = defaultLoadout(kit.armor, kit.weapons);
+    const { wielded } = defaultLoadout(mm, kit.armor, kit.weapons);
     expect(wielded.map((id) => kit.weapons.find((w) => w.id === id)?.type)).toEqual(['Dagger', 'Dagger']);
   });
 

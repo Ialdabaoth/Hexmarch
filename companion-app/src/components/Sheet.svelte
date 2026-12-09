@@ -7,6 +7,7 @@
     carrying, equipment, hitDieLabel,
     type Character
   } from '../lib/character';
+  import { twoHandsOnly } from '../lib/gear';
   import { damageRoll, type DamagePart } from '../lib/checks';
   import { sheetView } from '../lib/render';
   import { layoutFor } from '../lib/layout/layouts';
@@ -204,7 +205,7 @@
   <h3>Carry</h3>
   <div class="carry">
     <strong class="card" class:over={carry.encumbered}>{carry.load} / {carry.capacity}</strong>
-    <span class="small muted">({carry.burdened ? 'burdened' : carry.encumbered ? 'encumbered' : `encumbered past ${carry.threshold}`})</span>
+    <span class="small muted">({carry.state ?? (carry.next ? `${carry.next.label} past ${carry.next.at}` : '')})</span>
   </div>
   <Effects character={c!} />
   {/snippet}
@@ -215,7 +216,7 @@
       <span class="small muted">Main hand</span>
       <strong>{gear.main?.name ?? 'Empty'}</strong>
     </button>
-    <button class="pickbox" disabled={gear.main?.size === 'heavy'} onclick={() => (pickingGear = 'off')}>
+    <button class="pickbox" disabled={twoHandsOnly(c!.rules, gear.main)} onclick={() => (pickingGear = 'off')}>
       <span class="small muted">Off hand</span>
       <strong>{gear.bothHands ? 'Main weapon two-handed' : gear.off?.name ?? 'Empty'}</strong>
     </button>

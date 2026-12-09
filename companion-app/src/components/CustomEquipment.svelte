@@ -39,7 +39,7 @@
     page: string;
     summary: string;
     properties: string;
-    size: 'light' | 'medium' | 'heavy';
+    size: string;
     ranged: boolean;
     range: string;
     thrown: string;
@@ -69,7 +69,7 @@
   function blank(kind: Kind): Draft {
     return {
       isNew: true, kind, id: '', name: '', cost: '', encumbrance: '', page: '', summary: '', properties: '',
-      size: 'light', ranged: false, range: '', thrown: '', reach: '', shield: false, stack: '', slots: '',
+      size: rules.hands.sizes?.[0] ?? '', ranged: false, range: '', thrown: '', reach: '', shield: false, stack: '', slots: '',
       tags: '', circle: 1, cantrip: '', fast: false, rarity: 'common', origins: [], form: 'wondrous', ingredients: ''
     };
   }
@@ -79,7 +79,7 @@
     const x = e as EquipmentItem & MagicEntry;
     Object.assign(d, {
       isNew: false, id: e.id, name: e.name, cost: text(x.cost), encumbrance: text(x.encumbrance), page: text(e.page),
-      summary: e.summary ?? '', properties: (x.properties ?? []).join(', '), size: x.size ?? 'light', ranged: !!x.ranged,
+      summary: e.summary ?? '', properties: (x.properties ?? []).join(', '), size: x.size ?? rules.hands.sizes?.[0] ?? '', ranged: !!x.ranged,
       range: text(x.range), thrown: text(x.thrown), reach: text(x.reach), shield: !!x.shield, stack: x.stack ?? '',
       slots: text(x.slots), tags: (x.tags ?? []).join(', '), circle: x.circle ?? 1, cantrip: x.cantrip ?? '', fast: !!x.fast,
       rarity: x.rarity ?? 'any', origins: [...(x.origins ?? [])], form: x.form ?? 'wondrous', ingredients: (x.ingredients ?? []).join(', ')
@@ -252,7 +252,7 @@
         <label>Encumbrance <input inputmode="decimal" bind:value={d.encumbrance} /></label>
         {#if d.kind === 'weapon'}
           <label>Size
-            <select bind:value={d.size}><option value="light">Light</option><option value="medium">Medium</option><option value="heavy">Heavy</option></select>
+            <select bind:value={d.size}>{#each rules.hands.sizes ?? [] as z}<option value={z}>{z}</option>{/each}</select>
           </label>
           <label>Range <input inputmode="numeric" bind:value={d.range} placeholder="—" /></label>
           <label>Thrown <input inputmode="numeric" bind:value={d.thrown} placeholder="—" /></label>
