@@ -584,6 +584,10 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     events: { ...base.events, ...add.events },
     bestiary: { ...base.bestiary, ...add.bestiary },
     hands: { ...base.hands, ...add.hands },
+    // Steps: one with a base step's name changes that step field by field (an option can change just its "when"),
+    // new ones follow.
+    creation: bySteps(base.creation, add.creation),
+    levelup: bySteps(base.levelup, add.levelup),
     load: add.load ?? base.load,
     damage: { ...base.damage, ...add.damage },
     attributes: extendAttributes(base.attributes, add.attributes),
@@ -592,6 +596,10 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     modifiers: { ...base.modifiers, ...add.modifiers },
     equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
   };
+}
+
+function bySteps<T extends { step: string }>(base: T[] = [], add: Partial<T>[] = []): T[] {
+  return [...base.map((x) => ({ ...x, ...add.find((y) => y.step === x.step) })), ...(add.filter((y) => !base.some((x) => x.step === y.step)) as T[])];
 }
 
 // Attributes: a group with a base one's id takes the fields it gives (an option can change just a formula), and its

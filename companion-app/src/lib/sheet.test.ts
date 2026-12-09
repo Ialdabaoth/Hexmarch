@@ -224,3 +224,15 @@ describe('level-up steps from the rules (rules.json "levelup")', () => {
     expect(e.feat).toBe('Cleave');
   });
 });
+
+describe('options change level-up steps by name', () => {
+  it('replaces a step field by field and adds new ones after', async () => {
+    const { extendRules } = await import('../rules/rules');
+    const base = rulesFor('e9').options;
+    const out = extendRules(base, { id: 'x', name: 'X', levelup: [{ step: 'feat', when: 'mod(me.level, 2) == 0' }, { step: 'extra', do: 'say', label: 'More.' }] } as any);
+    const feat = out.levelup!.find((s) => s.step === 'feat')!;
+    expect(feat).toMatchObject({ do: 'feat', unique: true, when: 'mod(me.level, 2) == 0' });
+    expect(out.levelup!.at(-1)!.step).toBe('extra');
+    expect(out.creation!.map((s) => s.step)).toEqual(base.creation!.map((s) => s.step));
+  });
+});
