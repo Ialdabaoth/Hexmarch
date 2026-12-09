@@ -17,6 +17,7 @@ import {
 } from './campaign';
 import { CORE_RULES } from '../rules/core-modules';
 import { settingsRules } from '../rules/rules';
+import { useRuleOptions } from '../rules/rule-options';
 import { addMail, answer, joinLine, joinRequest, loadMail, mailFileName, post, readMailFile, saveMail, sendBack, type MailItem } from './mail';
 import { downloadJson } from './storage';
 import { BOT_TOKENS, Gateway, botTokens, mailAttachments, webhookInfo, type DiscordPost, type GatewayStatus } from '../../../engine/gateway';
@@ -1134,6 +1135,10 @@ class AppState {
     const lock = this.campaign ? ((await this.campaignLock().catch(() => null)) as { modules?: { id?: unknown }[] } | null) : null;
     const ids = Array.isArray(lock?.modules) ? lock.modules.map((m) => m?.id).filter((x): x is string => typeof x === 'string') : [];
     this.campaignModuleIds = ids.length ? ids : null;
+    // Optional rules the campaign turns on (option modules in its lockfile) change the built-in rulesets.
+    const off = useRuleOptions(this.campaignModuleIds);
+    for (const x of off) this.notify(`Optional rule "${x.option.title}" is off: ${x.reason}.`);
+    this.sheets = [...this.sheets];
   }
 
   get diceColors() {

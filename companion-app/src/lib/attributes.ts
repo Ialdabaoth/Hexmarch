@@ -87,11 +87,7 @@ export function attributeGroups(c: Character): GroupView[] {
 export function checkRoll(def: CheckDef | undefined, label: string, value: unknown, difficulty: Difficulty = 'normal'): RollRequest | undefined {
   if (!def || typeof value !== 'number') return undefined;
   const name = def.label ? `${label} ${def.label}` : label;
-  if (def.against === 'target') {
-    const sides = Number(/d(\d+)/.exec(def.dice)?.[1]);
-    if (sides !== 6 && sides !== 20) return { kind: 'expr', label: name, expression: def.dice };
-    return { kind: 'check', label: name, sides, threshold: value, difficulty };
-  }
+  if (def.against === 'target') return { kind: 'check', label: name, dice: def, threshold: value, difficulty };
   const dice = difficulty === 'easy' ? def.easier ?? def.dice : difficulty === 'hard' ? def.harder ?? def.dice : def.dice;
   return { kind: 'expr', label: difficulty === 'normal' ? name : `${name} (${difficulty})`, expression: `${dice}${value ? signed(value) : ''}` };
 }

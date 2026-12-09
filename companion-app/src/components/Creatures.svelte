@@ -198,7 +198,7 @@
   const levelText = (l: number) => (l === 0.5 ? '½' : String(l));
 
   async function attack(c: Creature, a: Attack, d: Difficulty) {
-    await app.record(thresholdCheck({ who: c.name, label: `${a.name} attack`, sides: 20, threshold: attackAt(c), difficulty: d }));
+    await app.record(thresholdCheck({ who: c.name, label: `${a.name} attack`, dice: rules.throwDice('attack'), threshold: attackAt(c), difficulty: d }));
   }
 
   async function damage(c: Creature, a: Attack) {
@@ -210,7 +210,7 @@
   }
 
   async function saveRoll(c: Creature, kind: (typeof SAVE_KINDS)[number], d: Difficulty) {
-    await app.record(thresholdCheck({ who: c.name, label: `Save vs. ${kind[0].toUpperCase()}${kind.slice(1)}`, sides: 20, threshold: saveTarget(c.stats, kind, rules)!, difficulty: d }));
+    await app.record(thresholdCheck({ who: c.name, label: `Save vs. ${kind[0].toUpperCase()}${kind.slice(1)}`, dice: rules.throwDice('save'), threshold: saveTarget(c.stats, kind, rules)!, difficulty: d }));
   }
 
   async function talent(c: Creature, id: string, d: Difficulty) {
