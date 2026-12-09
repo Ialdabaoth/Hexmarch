@@ -505,7 +505,7 @@ function readEnchantment(rules: Ruleset, v: unknown): Enchantment | undefined {
   let entry: MagicEntry | undefined = ref ? resolveMagic(ref) : undefined;
   const written = text(o.name).trim();
   if (!ref && written) {
-    const match = rules.equipment.findMagic(written, 'dweomer');
+    const match = rules.equipment.findMagic(written, rules.enchantSystems);
     if (match) [entry, ref] = [match, match.ref];
   }
   // A built-in dweomer this ruleset replaces with its own (a later file's entry of the same name) moves to it.
@@ -573,7 +573,10 @@ function circle(v: unknown): number {
   return Number.isInteger(n) && n >= 1 && n <= 9 ? n : 1;
 }
 
-function blankFollowerFields(kind: Follower['kind']): Follower {
+// What a follower or beast starts with where its saved entry gives nothing (rules "retinue".start).
+function blankFollowerFields(rules: Ruleset, kind: Follower['kind']): Follower {
+  const start = rules.retinue.start?.[kind] ?? {};
+  const hp = start.hp ?? 1;
   return {
     id: newId(),
     name: kind === 'beast' ? 'Beast companion' : 'Follower',
@@ -581,11 +584,11 @@ function blankFollowerFields(kind: Follower['kind']): Follower {
     level: 1,
     abilities: zeroAbilities(),
     hitDice: 1,
-    hpMax: kind === 'beast' ? 4 : 6,
-    hp: kind === 'beast' ? 4 : 6,
-    attitude: 'Friendly',
+    hpMax: hp,
+    hp,
+    attitude: start.attitude ?? '',
     traits: [],
-    wage: kind === 'beast' ? '' : '1 silver dinar/day + half share',
+    wage: start.wage ?? '',
     notes: ''
   };
 }
@@ -600,7 +603,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
   // parts takes the rest from the character with the same id already on the device.
   const f = (isInParts(raw) ? joinParts(raw, existing) : raw) as Record<string, any>;
   const name = typeof f.name === 'string' ? f.name : '';
-  if (f.format !== FORMAT) fail(name, 'not a Materia Mundi character sheet');
+  if (f.format !== FORMAT) fail(name, 'not a Hexmarch character sheet');
   const rules = findRules(f.rules);
   if (!rules) fail(name, f.campaign ? `made for the campaign "${f.campaign}"; that campaign isn't on this device` : `unknown rules "${f.rules}"`);
   if (!rules.hasOrigin(f.origin)) fail(name, `${rules.name} has no origin "${f.origin}"`);
@@ -677,7 +680,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
       prepared: (Array.isArray(inv.prepared) ? inv.prepared : []).map((p: any) => ({ ...readMagic(rules, preparedOf(cls)?.list.holds?.system, p), spent: p?.spent === true }))
     },
     followers: (Array.isArray(f.followers) ? f.followers : []).map((x: any) => {
-      const base = blankFollowerFields(x?.kind === 'beast' ? 'beast' : 'follower');
+      const base = blankFollowerFields(rules, x?.kind === 'beast' ? 'beast' : 'follower');
       return { ...base, ...x, kind: base.kind, id: typeof x?.id === 'string' ? x.id : base.id, abilities: { ...base.abilities, ...x?.abilities } };
     }),
     knowledge: readKnowledge(f.knowledge),

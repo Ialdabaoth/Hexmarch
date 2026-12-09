@@ -81,7 +81,7 @@
     {"max": 18, "score": 3, "label": "Prodigy"}
   ],
   "attitudes": {"roll": "2d6", "table": [{"max": 3, "name": "Hostile"}, {"max": 5, "name": "Unfriendly"}, {"max": 8, "name": "Indifferent"}, {"max": 10, "name": "Friendly"}, {"max": 12, "name": "Helpful"}], "direct": {"Helpful": "easy", "Friendly": "normal"}, "disgruntled": ["Hostile", "Unfriendly"]},
-  "retinue": {"direct": "bearing", "morale": "fear", "beasts": "survival"},
+  "retinue": {"direct": "bearing", "morale": "fear", "beasts": "survival", "start": {"follower": {"hp": 6, "attitude": "Friendly", "wage": "1 silver dinar/day + half share"}, "beast": {"hp": 4, "attitude": "Friendly"}}},
   "npcTraits": [
     ["Forgiving", "Kind", "Honorable", "Cowardly", "Cruel", "Vindictive"],
     ["Naive", "Optimistic", "Hopeful", "Doubtful", "Pessimistic", "Cynical"],

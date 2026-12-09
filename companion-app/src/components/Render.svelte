@@ -16,6 +16,11 @@
   // own margins, so it prints edge to edge.
   // Sizes are the layout's own (layout.json sizes).
   let lay = $derived(view ? layoutFor(view.c.rules.id) : undefined);
+  // What the rules call one entry of each kind of magic ("spell, miracle or glamour").
+  let nouns = $derived.by(() => {
+    const n = (view?.c.rules.magic.systems ?? []).map((s) => (s.noun ?? s.name ?? s.id).toLowerCase());
+    return n.length > 1 ? `${n.slice(0, -1).join(', ')} or ${n.at(-1)}` : (n[0] ?? 'entry');
+  });
   let magicCard = $derived(lay?.cards.magic);
   let artPages = $derived(!!lay?.art['page-1']);
   let pageCss = $derived(
@@ -59,7 +64,7 @@
     <div class="modes" role="group" aria-label="Layout">
       <button class:on={mode === 'postcard'} onclick={() => setMode('postcard')}>Postcard {sizeLabel(lay, 'card-front')}</button>
       <button class:on={mode === 'page'} onclick={() => setMode('page')}>Page {sizeLabel(lay, 'page-1')}</button>
-      {#if magic.length && magicCard}<button class:on={mode === 'cards'} onclick={() => setMode('cards')} title="One {sizeLabel(lay, magicCard.front)} card for each spell, miracle, glamour or formula this character knows or has prepared">Magic cards</button>{/if}
+      {#if magic.length && magicCard}<button class:on={mode === 'cards'} onclick={() => setMode('cards')} title="One {sizeLabel(lay, magicCard.front)} card for each {nouns} this character knows or has prepared">Magic cards</button>{/if}
     </div>
     <p class="small muted">
       {mode === 'postcard' ? 'Front and back of an index card.' : mode === 'cards' ? `One ${sizeLabel(lay, magicCard?.front ?? '')} card per page.` : 'Letter paper; long inventories run onto more pages.'}

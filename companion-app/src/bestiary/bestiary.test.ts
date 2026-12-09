@@ -52,7 +52,7 @@ describe('bestiary', () => {
 
 describe('beast companions', () => {
   it('take their level and hit points from the book entry', () => {
-    const beast = beastFollower(BESTIARY.get('mm:dire-wolf')!, MAX);
+    const beast = beastFollower(rulesFor('mm'), BESTIARY.get('mm:dire-wolf')!, MAX);
     expect(beast).toMatchObject({ kind: 'beast', name: 'Dire Wolf', ref: 'mm:dire-wolf', hitDice: 3 });
     expect(beast.hpMax).toBe((3 * 6 + 6) * 2);
     expect(beast.hp).toBe(beast.hpMax);

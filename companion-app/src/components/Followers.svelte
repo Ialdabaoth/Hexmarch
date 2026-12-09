@@ -89,7 +89,7 @@
   // A beast from the bestiary; the picker goes back to its first line after each pick.
   function addBeast(picker: HTMLSelectElement) {
     const m = BESTIARY.get(picker.value);
-    if (m) add(beastFollower(m));
+    if (m) add(beastFollower(c.rules, m));
     picker.value = '';
   }
 
@@ -159,12 +159,12 @@
 
 <div class="row">
   <button onclick={() => add(quickFollower(c.rules))}>Roll a follower</button>
-  <button onclick={() => add(blankFollower('follower'))}>Add follower</button>
+  <button onclick={() => add(blankFollower(c.rules, 'follower'))}>Add follower</button>
   <select aria-label="Add a beast from the bestiary" onchange={(e) => addBeast(e.currentTarget)}>
     <option value="">Add a beast…</option>
     {#each companions as m (m.ref)}<option value={m.ref}>{m.name} · {levelOf(m)} HD · p. {m.page}</option>{/each}
   </select>
-  <button onclick={() => add(blankFollower('beast'))}>Blank beast</button>
+  <button onclick={() => add(blankFollower(c.rules, 'beast'))}>Blank beast</button>
 </div>
 <p class="small muted">Rolled followers use the one-roll NPC table (<PageRef page={258} href={wikiPage('Tables-NPCs')} />). Morale and directing get harder as loyalty drops.</p>
 

@@ -438,6 +438,10 @@ export interface MagicSystemDef {
   card?: string;
   // A Panoply list of the cantrips its entries carry, under this heading.
   cantrips?: string;
+  // Its entries are worked into items (Materia Mundi dweomers: rings, potions, enchanted weapons).
+  enchants?: boolean;
+  // Items its magic is worked into wear from good to fair to poor without upkeep (Compendium p. 64: arcane).
+  wears?: boolean;
   // The only tags that may give a printed card its symbol (arcane: the four schools, never an element).
   iconTags?: string[];
   // Book pages beside its lists.
@@ -707,6 +711,11 @@ export class Ruleset {
 
   get bestiary(): BestiaryRules {
     return this.options.bestiary ?? {};
+  }
+
+  // The systems whose entries are worked into items (rules "enchants").
+  get enchantSystems(): string[] {
+    return this.magic.systems.filter((s) => s.enchants).map((s) => s.id);
   }
 
   magicSystem(id: string): MagicSystemDef | undefined {
@@ -994,7 +1003,9 @@ export interface AttitudeRules { roll: string; table: { max: number; name: strin
 
 // Which attributes run a retinue (rules.json "retinue"): the skill that directs followers, the save a follower's
 // morale is, the skill beast companions are managed by.
-export interface RetinueRules { direct?: string; morale?: string; beasts?: string }
+export interface RetinueRules {
+  // What a saved follower or beast starts with where its entry gives nothing.
+  start?: Partial<Record<'follower' | 'beast', { hp?: number; attitude?: string; wage?: string }>>; direct?: string; morale?: string; beasts?: string }
 export const ATTITUDES: string[] = ROOT.attitudes!.table.map((r) => r.name);
 export type Attitude = string;
 

@@ -263,9 +263,9 @@ export function rollTraits(rng: Rng = Math.random, table: string[][] = NPC_TRAIT
 }
 
 // A beast companion from the bestiary: its book level, ability adjustments and a rolled hit point total.
-export function beastFollower(m: WithRef<Monster>, rng: Rng = Math.random): Follower {
+export function beastFollower(rules: Ruleset, m: WithRef<Monster>, rng: Rng = Math.random): Follower {
   const hp = rollHp(m.hp, rng);
-  return { ...blankFollower('beast'), name: m.name, ref: m.ref, abilities: { ...zeroAbilities(), ...m.adjustments }, hitDice: levelOf(m) ?? 1, hpMax: hp, hp };
+  return { ...blankFollower(rules, 'beast'), name: m.name, ref: m.ref, abilities: { ...zeroAbilities(), ...m.adjustments }, hitDice: levelOf(m) ?? 1, hpMax: hp, hp };
 }
 
 // One-roll minion (p. 258), from the ruleset's quick NPC table.
@@ -275,7 +275,7 @@ export function quickFollower(rules: Ruleset, rng: Rng = Math.random): Follower 
   for (const p of row.primes) abilities[p] = 1;
   const hp = rules.startingHp(rules.me(row.classId, abilities, 1));
   return {
-    ...blankFollower('follower'),
+    ...blankFollower(rules, 'follower'),
     name: `${rules.getOrigin(row.origin).name} ${rules.getClass(row.classId).name}`,
     classId: row.classId,
     origin: row.origin,

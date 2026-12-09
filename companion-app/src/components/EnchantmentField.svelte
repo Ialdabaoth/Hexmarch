@@ -12,7 +12,7 @@
   // item a magic item) or anything written in.
   let { rules, item, catalog, forms }: { rules: Ruleset; item: { enchantment?: Enchantment }; catalog: Catalog; forms: MagicEntry['form'][] } = $props();
 
-  let choices = $derived(catalog.magicOf('dweomer').filter((m) => forms.includes(m.form)).sort((a, b) => a.name.localeCompare(b.name)));
+  let choices = $derived(catalog.magicOf(rules.enchantSystems).filter((m) => forms.includes(m.form)).sort((a, b) => a.name.localeCompare(b.name)));
   let e = $derived(item.enchantment);
   let entry = $derived(resolveMagic(e?.ref));
   let rarities = $derived(entry ? entryRarities(entry) : []);
@@ -76,7 +76,7 @@
         </label>
       {/if}
       <label>Charges <input type="number" inputmode="numeric" min="0" bind:value={e.charges} onchange={save} placeholder="—" /></label>
-      {#if entry.origins?.includes('arcane')}
+      {#if entry.origins?.some((o) => rules.magicSystem(o)?.wears)}
         <label>Quality
           <select bind:value={e.quality} onchange={save}>
             <option value={undefined}>Good</option><option value="fair">Fair</option><option value="poor">Poor</option>

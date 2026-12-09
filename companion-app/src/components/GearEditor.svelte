@@ -24,7 +24,7 @@
   let addMagicRef = $state('');
   // Magic items worn or carried rather than wielded: rings, amulets, potions and the like.
   const CARRIED: string[] = ['amulet', 'belt', 'boots', 'crown', 'ring', 'wondrous', 'potion'];
-  let carriedMagic = $derived(file.magicOf('dweomer').filter((m) => CARRIED.includes(m.form ?? '')).sort((a, b) => a.name.localeCompare(b.name)));
+  let carriedMagic = $derived(file.magicOf(c.rules.enchantSystems).filter((m) => CARRIED.includes(m.form ?? '')).sort((a, b) => a.name.localeCompare(b.name)));
 
   function addMagicItem() {
     const m = carriedMagic.find((x) => x.ref === addMagicRef);

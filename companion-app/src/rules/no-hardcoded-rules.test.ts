@@ -6,20 +6,15 @@ import { describe, expect, it } from 'vitest';
 // comments and tests. KNOWN lists what is still left to move, file by file: a word may come off the list, never go on.
 // Some are the same word meaning something else (the dice "Hold" button, the "Lore" foldout).
 const KNOWN: Record<string, string[]> = {
-  'bestiary/bestiary.ts': ['Blast', 'Curse', 'Death', 'Fear', 'Hold', 'Trick'],
   'components/Creatures.svelte': ['Hold'],
   'components/DicePanel.svelte': ['Hold'],
-  'components/EnchantmentField.svelte': ['Arcane', 'Dweomer'],
   'components/Followers.svelte': ['Hold'],
-  'components/GearEditor.svelte': ['Dweomer'],
   'components/HoldMenu.svelte': ['Hold'],
   'components/Lore.svelte': ['Lore'],
-  'components/Render.svelte': ['Glamour', 'Miracle', 'Spell'],
   'components/Rules.svelte': ['Lore'],
   'components/layout/LayoutNodes.svelte': ['Hold'],
-  'equipment/equipment.ts': ['Arcane', 'Divine', 'Dweomer', 'Materia Mundi', 'Primal', 'physical'],
+  'equipment/equipment.ts': ['physical'],
   'lib/magic-effects.ts': ['physical'],
-  'lib/sheet.ts': ['Dweomer', 'Friendly', 'Materia Mundi'],
   'lib/wiki.ts': ['Arcane'],
   'rules/lore.ts': ['Lore'],
   'rules/rules.ts': ['Lore']
