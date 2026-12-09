@@ -44,7 +44,7 @@ const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.svelte', '!../*
 function rulesWords(): Set<string> {
   const w = new Set<string>(['Materia Mundi', 'fey beast', 'fair folk']);
   for (const r of Object.values(rules)) {
-    for (const g of r.attributes ?? []) for (const a of g.items) w.add(a.label);
+    for (const g of r.attributes ?? []) for (const a of g.items ?? []) w.add(a.label);
     for (const x of [...(r.classes ?? []), ...(r.origins ?? []), ...(r.attitudes?.table ?? [])]) w.add(x.name);
     for (const s of r.magic?.systems ?? []) for (const x of [s.name, s.noun, s.heading]) if (x) w.add(x);
     for (const t of r.damage?.types ?? []) w.add(t);
