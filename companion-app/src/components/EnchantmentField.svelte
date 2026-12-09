@@ -5,7 +5,7 @@
   import { app } from '../lib/app.svelte';
   import type { Enchantment } from '../lib/gear';
   import type { Catalog, MagicEntry, Rarity } from '../equipment/equipment';
-  import { RARITIES, entryRarities, magicLevel, resolveMagic } from '../equipment/equipment';
+  import { RARITIES, entryRarities, fixedRarity, resolveMagic } from '../equipment/equipment';
   import { elementsOf, describeEffect, enchantmentRarity } from '../lib/magic-effects';
 
   // The enchantment box on an item: a dweomer from the equipment file (which makes the
@@ -32,8 +32,7 @@
     else if (ref === 'custom') item.enchantment = { name: '' };
     else {
       const m = choices.find((x) => x.ref === ref)!;
-      const fixed = magicLevel(m);
-      item.enchantment = { ref, name: m.name, ...(fixed === undefined ? { rarity: entryRarities(m)[0] } : {}) };
+      item.enchantment = { ref, name: m.name, ...(!fixedRarity(m) ? { rarity: entryRarities(m)[0] } : {}) };
     }
     save();
   }

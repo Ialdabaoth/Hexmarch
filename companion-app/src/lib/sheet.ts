@@ -10,7 +10,7 @@ import {
   type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
   weaponStats, WORN_SLOTS, type ArmorItem, type CarriedItem, type Hands, type WeaponItem, type WornSlot
 } from './gear';
-import { DAMAGE_TYPES, isBuiltIn, RARITIES, entryRarities, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
+import { DAMAGE_TYPES, isBuiltIn, RARITIES, entryRarities, fixedRarity, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
 import {
   ABILITIES, DEFAULT_RULES, TALENTS, findRules, hasKind, normalizeRulesId, rulesFor, scheduledTraining,
   type AbilityId, type Attitude, type ClassId, type OriginId, type Ruleset, type TalentId
@@ -463,11 +463,11 @@ function readMagic(rules: Ruleset, system: MagicSystem | undefined, x: any): Boo
   return { ref, magic: named || text(x?.name) || found.name, circle: magicLevel(found, sys) ?? (levels.includes(stored) ? stored : levels[0] ?? stored) };
 }
 
-function compactMagic<T extends BookEntry>(b: T): object {
+function compactMagic<T extends BookEntry>(rules: Ruleset, b: T): object {
   const entry = resolveMagic(b.ref);
   if (!entry) return b;
   const { circle: level, ...rest } = b;
-  return magicLevel(entry) === undefined ? { ...rest, circle: level } : rest;
+  return magicLevel(entry, rules.magicSystem(entry.system)) === undefined ? { ...rest, circle: level } : rest;
 }
 
 // Carried gear: a plain name (older sheets) or { id, ref, name, qty, enchantment }.
@@ -504,7 +504,7 @@ function readEnchantment(rules: Ruleset, v: unknown): Enchantment | undefined {
   const e: Enchantment = { ...(ref ? { ref } : {}), name };
   const rarities = entry ? entryRarities(entry) : [];
   const rarity = RARITIES.includes(o.rarity) ? (o.rarity as Rarity) : undefined;
-  if (entry && magicLevel(entry) === undefined) e.rarity = rarity && rarities.includes(rarity) ? rarity : rarities[0];
+  if (entry && !fixedRarity(entry)) e.rarity = rarity && rarities.includes(rarity) ? rarity : rarities[0];
   else if (!entry && rarity) e.rarity = rarity;
   if (Number.isInteger(o.charges) && o.charges >= 0) e.charges = o.charges;
   if (['good', 'fair', 'poor'].includes(o.quality)) e.quality = o.quality;
@@ -679,6 +679,7 @@ export function importFile(data: unknown, existing?: (id: string) => SheetData |
 // unique to them.
 export function writeSheet(d: SheetData): object {
   const inv = d.inventory;
+  const rules = rulesFor(d.rules ?? DEFAULT_RULES);
   return {
     ...d,
     version: FORMAT_VERSION,
@@ -688,8 +689,8 @@ export function writeSheet(d: SheetData): object {
       weapons: inv.weapons.map(compactWeapon),
       items: inv.items.map(compactItem),
       ...(inv.equipped ? { equipped: inv.equipped } : {}),
-      book: inv.book.map(compactMagic),
-      prepared: inv.prepared.map(compactMagic)
+      book: inv.book.map((b) => compactMagic(rules, b)),
+      prepared: inv.prepared.map((b) => compactMagic(rules, b))
     }
   };
 }

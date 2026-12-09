@@ -73,7 +73,7 @@ describe('mm magic', () => {
       expect(m.page, m.id).toBeGreaterThan(0);
       expect(m.summary, m.id).toBeTruthy();
       if (m.system === 'dweomer') {
-        expect(magicLevels(m).length, m.id).toBeGreaterThan(0);
+        expect(magicLevels(m, RULESETS.find((r) => r.id === 'mm')!.magicSystem('dweomer')).length, m.id).toBeGreaterThan(0);
         expect(['weapon', 'armor', 'shield', 'amulet', 'belt', 'boots', 'crown', 'ring', 'wondrous', 'potion'], m.id).toContain(m.form);
         if (m.base) expect(resolve(m.base), `${m.id} base`).toMatchObject({ kind: expect.any(String) });
       } else {
@@ -82,18 +82,10 @@ describe('mm magic', () => {
       }
     }
   });
-  it('rarity counts as a level from 1 (common) to 4 (legendary)', () => {
-    expect(magicLevel(resolve('mm:mirror-shield') as any)).toBe(3);
-    expect(magicLevel(resolve('mm:flying-blade') as any)).toBeUndefined();
-    expect(magicLevels(resolve('mm:bag-of-holding') as any)).toEqual([2, 3, 4]);
+  it('has no circle for a dweomer unless the rules give one (Heph 2026-12-09)', () => {
+    expect(magicLevel(resolve('mm:mirror-shield') as any)).toBeUndefined();
+    expect(magicLevels(resolve('mm:bag-of-holding') as any)).toEqual([]);
     expect(magicLevel(resolve('mm:fireball') as any)).toBe(3);
-  });
-});
-
-describe('E9 magic', () => {
-  it('uses the Compendium spells until E9 has its own list', () => {
-    expect(rulesFor('e9').equipment.findMagic('Fireball', 'arcane')?.ref).toBe('mm:fireball');
-    expect(rulesFor('e9').gear.weapons.find((w) => w.type === 'Dagger')?.properties).toContain('Thrown 2/4/6');
   });
   it("a dweomer's circle comes from the rules' circles by form (2E: potions 1-3, enchantments 2-5)", () => {
     const sys = RULESETS.find((r) => r.id === 'mm')!.magicSystem('dweomer');

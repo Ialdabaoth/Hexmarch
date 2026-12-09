@@ -6,7 +6,7 @@
 
 import e9Rules from '../../../modules/e9-core/rules.json';
 import type { ArmorType, Ruleset, WeaponSize } from '../rules/rules';
-import { magicLevel, resolveItem, resolveMagic, type DamageType, type EquipmentItem, type Rarity } from '../equipment/equipment';
+import { fixedRarity, resolveItem, resolveMagic, type DamageType, type EquipmentItem, type Rarity } from '../equipment/equipment';
 
 // A dweomer worked into an item, which makes it a magic item. `ref` points at the
 // dweomer in the equipment file; without one, `name` is whatever was written in.
@@ -147,7 +147,7 @@ export function matchesRef(w: WeaponItem): boolean {
 export function compactEnchantment(e: Enchantment | undefined): object | undefined {
   if (!e) return undefined;
   const entry = resolveMagic(e.ref);
-  const fixed = entry && magicLevel(entry) !== undefined;
+  const fixed = entry && fixedRarity(entry);
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(e)) if (v != null && v !== '' && v !== false && !(k === 'rarity' && fixed)) out[k] = v;
   return out;

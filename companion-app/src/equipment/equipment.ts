@@ -126,26 +126,28 @@ function circleTable(e: MagicEntry, sys: MagicSystemDef | undefined): Record<str
   return t as Record<string, number> | undefined;
 }
 
-// The preparation circle of a dweomer at a rarity: from the system's circles, else common 1 to legendary 4.
-export function rarityCircle(e: MagicEntry, r: Rarity, sys?: MagicSystemDef): number {
+// The preparation circle of a dweomer at a rarity, from its system's circles (rules.json); undefined when the
+// rules give none (Heph 2026-12-09: the app has no notion of circles or rarities beyond what the rules give it).
+export function rarityCircle(e: MagicEntry, r: Rarity, sys?: MagicSystemDef): number | undefined {
   const n = circleTable(e, sys)?.[r];
-  return typeof n === 'number' ? n : RARITIES.indexOf(r) + 1;
+  return typeof n === 'number' ? n : undefined;
 }
 
-// Circles 1-5; a dweomer's comes from its rarity (rarityCircle), which is how preparation slots count them.
-// Undefined when a dweomer can be made at several rarities. sys = the entry's magic system from the rules.
+// Whether a dweomer comes at one rarity only (its sheet entry need not save one).
+export function fixedRarity(e: MagicEntry): boolean {
+  return entryRarities(e).length === 1;
+}
+
+// Its preparation circle, when it has exactly one. sys = the entry's magic system from the rules.
 export function magicLevel(e: MagicEntry, sys?: MagicSystemDef): number | undefined {
   if (e.system !== 'dweomer') return e.circle;
   return e.rarity ? rarityCircle(e, e.rarity, sys) : undefined;
 }
 
-// Every circle the entry can be prepared at. A rarity the system gives no circle for its form (a legendary
-// potion) can't be prepared.
+// Every circle the entry can be prepared at: none for a rarity the rules give no circle for its form.
 export function magicLevels(e: MagicEntry, sys?: MagicSystemDef): number[] {
   if (e.system !== 'dweomer') return e.circle ? [e.circle] : [];
-  const t = circleTable(e, sys);
-  const rs = entryRarities(e).filter((r) => !t || typeof t[r] === 'number');
-  return rs.map((r) => rarityCircle(e, r, sys));
+  return entryRarities(e).flatMap((r) => rarityCircle(e, r, sys) ?? []);
 }
 
 export interface EquipmentFileData {
