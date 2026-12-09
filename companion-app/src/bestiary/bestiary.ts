@@ -9,7 +9,8 @@ import type { Ruleset } from '../rules/rules';
 const FILES = import.meta.glob<BestiaryFile>('../../../modules/*/bestiary.json', { eager: true, import: 'default' });
 
 export type SaveKind = 'death' | 'hold' | 'blast' | 'trick' | 'curse' | 'fear';
-export type AbilityKey = 'con' | 'str' | 'dex' | 'int' | 'wis' | 'cha';
+// The rules' ability ids.
+export type AbilityKey = string;
 // A creature's kind, as its bestiary file names it ("animal", "fey beast"): the files say which kinds there are.
 export type MonsterKind = string;
 
@@ -29,7 +30,7 @@ export interface Monster {
   // Saving throw targets ("Death 15+" is 15); missing where the book gives none.
   saves?: Partial<Record<SaveKind, number>>;
   // Ability adjustments for animals and fey beasts, as the stat block prints them.
-  adjustments?: Partial<Record<AbilityKey, number>>;
+  adjustments?: Record<AbilityKey, number>;
   // The book's behaviour line for animals and fey beasts ("1 wary, 2-5 indifferent, 6 aggressive").
   behavior?: string;
   // Ability adjustments as text, for the undead and mortal races.

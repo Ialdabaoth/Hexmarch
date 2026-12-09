@@ -6,7 +6,7 @@
 import { roll, rollDie, describe as describeRoll, type Rng } from '../lib/dice';
 import type { LogEntry } from '../lib/checks';
 import { BESTIARY, levelOf, rollHp, type AbilityKey, type Monster, type SaveKind, type WithRef } from './bestiary';
-import { ABILITIES, primesOf, type Ruleset } from '../rules/rules';
+import { ABILITIES, ATTITUDES, primesOf, type Ruleset } from '../rules/rules';
 import { FORMAT, readSheet, type Follower, type SheetData } from '../lib/sheet';
 import { saveThreshold, type Character } from '../lib/character';
 
@@ -265,7 +265,7 @@ export function newCreature(template: CreatureTemplate, count = 1, sources: Temp
   const n = Math.max(1, Math.min(99, Math.floor(count)));
   const hpMax = Array.from({ length: n }, () => rollMemberHp(stats, rng));
   const kind: CreatureKind = stats.kind === 'mortal' ? 'npc' : stats.kind === 'animal' || stats.kind === 'fey beast' ? 'beast' : 'monster';
-  return { id: crypto.randomUUID(), name: stats.name, kind, owner: 'referee', template: structuredClone(template), stats, hp: [...hpMax], hpMax, attitude: 'Indifferent', notes: '' };
+  return { id: crypto.randomUUID(), name: stats.name, kind, owner: 'referee', template: structuredClone(template), stats, hp: [...hpMax], hpMax, attitude: ATTITUDES[Math.floor((ATTITUDES.length - 1) / 2)], notes: '' };
 }
 
 // Rolls one damage expression; "÷2" halves the total, rounding down, at least 1.
@@ -393,8 +393,9 @@ export function rollNpcSheet(rules: Ruleset, campaign: string, rng: Rng = Math.r
   });
 }
 
-// One member of a creature, as a follower or beast companion in a character's retinue.
-export function creatureFollower(c: Creature, member = 0): Follower {
+// One member of a creature, as a follower or beast companion in a character's retinue. An attitude the rules'
+// table doesn't name becomes its middle row (E9 Indifferent).
+export function creatureFollower(c: Creature, member = 0, attitudes: string[] = ATTITUDES): Follower {
   const s = c.stats;
   const lvl = Math.max(0, Math.floor(s.level));
   return {
@@ -409,7 +410,7 @@ export function creatureFollower(c: Creature, member = 0): Follower {
     hitDice: Math.max(1, lvl),
     hpMax: c.hpMax[member],
     hp: c.hp[member],
-    attitude: (['Hostile', 'Unfriendly', 'Indifferent', 'Friendly', 'Helpful'].includes(c.attitude) ? c.attitude : 'Indifferent') as Follower['attitude'],
+    attitude: (attitudes.includes(c.attitude) ? c.attitude : attitudes[Math.floor((attitudes.length - 1) / 2)]) as Follower['attitude'],
     traits: [],
     wage: '',
     notes: c.notes

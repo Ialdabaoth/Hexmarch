@@ -243,7 +243,7 @@
         {/each}
       </select>
       <p class="small muted">
-        Hit die {rules.hitDieLabel(classId, abilities.con)}, starting HP {rules.startingHp(classId, abilities.con)}.
+        Hit die {rules.hitDieLabel(rules.me(classId, abilities, 1))}, starting HP {rules.startingHp(rules.me(classId, abilities, 1))}.
         {cls.martial ? `${cls.martial}.` : ''} See {cls.book ?? rules.name} <PageRef page={cls.page} href={wikiForClass(rules.id, classId.split('+')[0])} />.
       </p>
       {#if hasKind(cls, 'expert')}

@@ -115,14 +115,8 @@ export interface SheetData {
     xp: number;
     levelups: LevelupEntry[];
   };
-  abilities: {
-    con: number;
-    str: number;
-    dex: AbilityEntry;
-    int: AbilityEntry;
-    wis: AbilityEntry;
-    cha: AbilityEntry;
-  };
+  // By the rules' ability ids: a bare score, or a score with the skill steps trained under it.
+  abilities: Record<AbilityId, number | AbilityEntry>;
   inventory: {
     armor: ArmorItem[];
     weapons: WeaponItem[];
@@ -186,17 +180,17 @@ export function newId(): string {
 }
 
 export function zeroAbilities(): Abilities {
-  return { con: 0, str: 0, dex: 0, int: 0, wis: 0, cha: 0 };
+  return Object.fromEntries(ABILITIES.map((a) => [a.id, 0]));
 }
 
 export function abilityScore(data: SheetData, a: AbilityId): number {
   const v = data.abilities[a];
-  return typeof v === 'number' ? v : v.score;
+  return typeof v === 'number' ? v : v?.score ?? 0;
 }
 
 // Talent tallies in an ability or level-up entry.
-export function tallies(entry: object): [TalentId, number][] {
-  return Object.entries(entry).filter(([k, v]) => talentIds.has(k) && typeof v === 'number') as [TalentId, number][];
+export function tallies(entry: object | number | undefined): [TalentId, number][] {
+  return Object.entries(typeof entry === 'object' ? entry : {}).filter(([k, v]) => talentIds.has(k) && typeof v === 'number') as [TalentId, number][];
 }
 
 export interface LevelRecord {
@@ -305,7 +299,7 @@ export function createSheet(d: DraftCharacter): SheetData {
     )
   });
   // Experts train a talent at level one too (p. 11).
-  const first: LevelupEntry = { level: 1, hp: rules.startingHp(d.classId, d.abilities.con) };
+  const first: LevelupEntry = { level: 1, hp: rules.startingHp(rules.me(d.classId, d.abilities, 1)) };
   if (hasKind(cls, 'expert') && d.firstTraining) first[d.firstTraining] = 1;
   const kit = parseKit(rules, cls.gear);
   return {
@@ -620,7 +614,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
     const r = (rawEntry ?? {}) as Record<string, unknown>;
     const level = i + 1;
     if (r.level !== undefined && r.level !== level) fail(name, `levelups are out of order at level ${level}`);
-    const hp = r.hp === undefined && level === 1 ? rules.startingHp(cls.id, scores.con) : parseHp(r.hp);
+    const hp = r.hp === undefined && level === 1 ? rules.startingHp(rules.me(cls.id, scores, 1)) : parseHp(r.hp);
     if (hp === null) fail(name, `level ${level} needs "hp" as a whole number, like 3`);
     const entry: LevelupEntry = { level, hp };
     for (const [key, t] of Object.entries(r)) {

@@ -162,7 +162,7 @@
     const ch = app.characters.find((x) => x.id === target);
     if (!ch) return;
     const many = c.hp.length > 1;
-    ch.data.followers.push(creatureFollower(c, 0));
+    ch.data.followers.push(creatureFollower(c, 0, ch.rules.attitudeNames));
     if (many) {
       c.hp.splice(0, 1);
       c.hpMax.splice(0, 1);
@@ -193,7 +193,7 @@
   }
 
   const lvl = (c: Creature) => Math.floor(c.stats.level);
-  const attackAt = (c: Creature) => rules.throw(c.stats.abilities.str + lvl(c));
+  const attackAt = (c: Creature) => rules.named('npcattack', rules.me(undefined, c.stats.abilities, lvl(c)));
   const talentAt = (c: Creature) => c.stats.talentThreshold ?? rules.npcTalentThreshold(lvl(c));
   const talentName = (id: string) => rules.skills.find((t) => t.id === id)?.name ?? id;
   const levelText = (l: number) => (l === 0.5 ? '½' : String(l));

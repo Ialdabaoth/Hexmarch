@@ -9,7 +9,8 @@
 //   if(c, a, b)  min(..)  max(..)  floor(x)  ceil(x)  round(x)  abs(x)  clamp(x, lo, hi)
 //   lookup(table, key, ...)  each key in turn: a range table [{max|min, ...}] finds its row, a keyed object its entry
 //   (OSE, Heph 2026-12-09: lookup(saves, me.class, me.level, 'death')). Function names ignore case.
-//   sum(list)  count(list)  try(expr, fallback)
+//   sum(list)  count(list)  has(list, x)  try(expr, fallback)
+//   the rules' named formulas, called by name with x: throw(me.str + me.level)
 //
 // An unknown name or a failed lookup is an error (FormulaError), never a silent zero; try() turns one into a fallback.
 
@@ -215,7 +216,11 @@ function evaluate(n: Node, scope: Record<string, unknown>): unknown {
         case 'lookup': return lookup(args[0], args.slice(1));
         case 'sum': return (Array.isArray(args[0]) ? args[0] : Object.values(args[0] ?? {})).reduce((s: number, x) => s + num(x, 'a summed value'), 0);
         case 'count': return Array.isArray(args[0]) ? args[0].length : Object.keys(args[0] ?? {}).length;
+        case 'has': return Array.isArray(args[0]) ? args[0].includes(args[1]) : !!args[0] && typeof args[0] === 'object' && Object.prototype.hasOwnProperty.call(args[0], String(args[1]));
       }
+      // A named formula of the rules, handed in by namedScope.
+      const fn = scope[f];
+      if (typeof fn === 'function') return fn(...args);
       throw new FormulaError(`unknown function "${n.f}"`);
     }
   }
@@ -233,4 +238,18 @@ export function formula(src: string, scope: Record<string, unknown>): unknown {
 // The same, for a formula that must give a number.
 export function formulaNumber(src: string, scope: Record<string, unknown>): number {
   return num(formula(src, scope), `"${src}"`);
+}
+
+// The scope for the rules' named formulas (rules.json "formulas"): me, mechanics, and each named formula as a
+// function of x, so one can call another (E9 melee: throw(me.str + ...)). A formula that calls itself in a circle
+// fails rather than running forever.
+export function namedScope(formulas: Record<string, string>, me: Record<string, unknown>, mechanics: unknown, depth = 0): Record<string, unknown> {
+  const fns: Record<string, (x?: unknown) => unknown> = {};
+  for (const [name, src] of Object.entries(formulas)) {
+    fns[name.toLowerCase()] = (x?: unknown) => {
+      if (depth > 20) throw new FormulaError(`"${name}" calls itself in a circle`);
+      return formula(src, { ...namedScope(formulas, me, mechanics, depth + 1), x: x ?? 0 });
+    };
+  }
+  return { me, mechanics, ...fns };
 }

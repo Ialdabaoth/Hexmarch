@@ -10,16 +10,12 @@ import e9Options from '../../../modules/e9-core/rules.json';
 import { CORE_RULES } from './core-modules';
 import { hasProcedure, proceduresFor, runProcedure, type ProcedureLib } from './procedures';
 import { catalogFor, type Catalog, type MagicSystem } from '../equipment/equipment';
-import { formulaNumber } from './formula';
+import { formulaNumber, namedScope } from './formula';
 import { validateRules } from './validate';
 
-export type AbilityId = 'con' | 'str' | 'dex' | 'int' | 'wis' | 'cha';
-
-export type TalentId =
-  | 'agility' | 'finesse' | 'stealth'
-  | 'lore' | 'medicine' | 'craft'
-  | 'alertness' | 'intuition' | 'survival'
-  | 'bearing' | 'charm' | 'wit';
+// Ability and skill ids are the rules' own (rules.json "attributes"); the app knows none of them.
+export type AbilityId = string;
+export type TalentId = string;
 
 // Ids come from the ruleset's JSON, e.g. "human" or "warrior".
 export type OriginId = string;
@@ -338,7 +334,9 @@ export interface Mechanics {
   // Dash speed in paces a round, and while encumbered (E9 2E p. 26).
   dash?: { paces: number; encumbered: number };
   // Carrying capacity as "<base>+str"; past half of it you're encumbered (E9 2E p. 32).
-  encumbrance?: { capacity: string; encumberedAt: 'half' };
+  encumbrance?: { encumberedAt: 'half' };
+  // The hit die every class rolls (E9 d6); a class's hitDieBonus and the rules' "hitbonus" formula add to it.
+  hitDie?: string;
 }
 
 export type ArmorType = 'light' | 'medium' | 'heavy';
@@ -435,6 +433,7 @@ export interface RulesetOptions {
   formulas?: Record<string, string>;
   scores?: ScoreRow[];
   attitudes?: AttitudeRules;
+  retinue?: RetinueRules;
   npcTraits?: string[][];
   wornSlots?: { id: string; label: string; form: string }[];
   // Damage types and the elements an elemental item can take (layered key by key).
@@ -556,8 +555,17 @@ export class Ruleset {
     if (!g || !item || !src) throw new Error(`${this.name} has no formula for ${group} "${id}"`);
     return formulaNumber(src, { me, this: item, mechanics: this.mechanics });
   }
+  // A derived attribute by id alone, from whichever group holds it.
+  derivedById(id: string, me: Record<string, unknown>): number {
+    const g = this.attributes.find((x) => x.items.some((it) => it.id === id));
+    if (!g) throw new Error(`${this.name} has no attribute "${id}"`);
+    return this.derived(g.group, id, me);
+  }
   get attitudes(): AttitudeRules { return this.options.attitudes ?? ROOT.attitudes!; }
   get attitudeNames(): string[] { return this.attitudes.table.map((r) => r.name); }
+  get retinue(): RetinueRules { return this.options.retinue ?? {}; }
+  // An attribute's label by id, from the rules' attribute groups.
+  attributeLabel(id: string): string { return this.attributes.flatMap((g) => g.items).find((x) => x.id === id)?.label ?? id; }
   scoreLabel(score: number): string { return (this.options.scores ?? ROOT.scores!).find((r) => r.score === score)?.label ?? ''; }
   get npcTraits(): string[][] { return this.options.npcTraits ?? NPC_TRAITS; }
   get brand(): string { return this.options.brand ?? this.name; }
@@ -646,30 +654,47 @@ export class Ruleset {
   // A throw target a bestiary entry lists: as written, or read through the rules' "statThrow" formula (x = the
   // listed target) when an option changes the throw dice.
   statThrow(listed: number): number {
-    const src = this.options.formulas?.statThrow;
-    return src ? formulaNumber(src, { x: listed, mechanics: this.mechanics }) : listed;
+    return this.formulas.statthrow ? this.named('statThrow', {}, listed) : listed;
+  }
+
+  // The rules' named formulas (rules.json "formulas"), names case-insensitive.
+  get formulas(): Record<string, string> {
+    return Object.fromEntries(Object.entries(this.options.formulas ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+  }
+
+  hasFormula(name: string): boolean {
+    return name.toLowerCase() in this.formulas;
+  }
+
+  // A named formula worked out for me (see me()) and x: E9 "melee" for a character, "throw" for x = ability + level.
+  named(name: string, me: Record<string, unknown>, x = 0): number {
+    const src = this.formulas[name.toLowerCase()];
+    if (!src) throw new Error(`${this.name} has no "${name}" formula`);
+    return formulaNumber(src, { ...namedScope(this.formulas, me, this.mechanics), x });
+  }
+
+  // What a character is to the rules' formulas: its scores by id, its level, its class id, that class's kinds and
+  // hit die bonus. Anything else the formulas name comes from the rules' own attributes.
+  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number): Record<string, unknown> {
+    const cls = classId && this.hasClass(classId) ? this.getClass(classId) : undefined;
+    return { ...scores, level, class: classId ?? '', kinds: cls ? (cls.parts ?? [cls]).map((p) => p.kind) : [], hitdiebonus: cls?.hitDieBonus ?? 0 };
   }
 
   // A save or attack target from x = ability + level: the rules' "throw" formula (E9 p. 11).
   throw(abilityPlusLevel: number): number {
-    const src = this.options.formulas?.throw ?? ROOT.formulas?.throw;
-    if (!src) throw new Error(`${this.name} has no "throw" formula`);
-    return formulaNumber(src, { x: abilityPlusLevel, mechanics: this.mechanics });
+    return this.named('throw', {}, abilityPlusLevel);
   }
 
-  attack(classId: ClassId, ability: number, level: number): number {
-    const improves = this.mechanics.attackProgression === 'all' || hasKind(this.getClass(classId), 'fighter');
-    return this.throw(ability + (improves ? level : 1));
+  // Starting hit points ("startinghp"; E9: the hit die's top roll + Con + class bonus).
+  startingHp(me: Record<string, unknown>): number {
+    return this.named('startinghp', me);
   }
 
-  // Starting hit points: the maximum roll of the hit die, d6 + Con + class bonus.
-  startingHp(classId: ClassId, con: number): number {
-    return Math.max(1, 6 + con + this.getClass(classId).hitDieBonus);
-  }
-
-  hitDieLabel(classId: ClassId, con: number): string {
-    const bonus = this.getClass(classId).hitDieBonus + con;
-    return bonus === 0 ? 'd6' : `d6${bonus > 0 ? '+' : ''}${bonus}`;
+  // "d6+2": the rules' hit die and what each roll adds ("hitbonus").
+  hitDieLabel(me: Record<string, unknown>): string {
+    const bonus = this.named('hitbonus', me);
+    const die = this.mechanics.hitDie ?? '';
+    return bonus === 0 ? die : `${die}${bonus > 0 ? '+' : ''}${bonus}`;
   }
 
   trainableAt(cls: CharacterClass, level: number): TalentId[] {
@@ -825,7 +850,12 @@ export function maxFollowers(bearingThreshold: number): number {
   return Math.max(0, 7 - bearingThreshold);
 }
 
-export interface AttitudeRules { roll: string; table: { max: number; name: string }[]; direct?: Record<string, string> }
+// disgruntled: the attitudes that make managing the rest of a retinue harder.
+export interface AttitudeRules { roll: string; table: { max: number; name: string }[]; direct?: Record<string, string>; disgruntled?: string[] }
+
+// Which attributes run a retinue (rules.json "retinue"): the skill that directs followers, the save a follower's
+// morale is, the skill beast companions are managed by.
+export interface RetinueRules { direct?: string; morale?: string; beasts?: string }
 export const ATTITUDES: string[] = ROOT.attitudes!.table.map((r) => r.name);
 export type Attitude = string;
 

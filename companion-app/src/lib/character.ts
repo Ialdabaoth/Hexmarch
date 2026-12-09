@@ -75,13 +75,6 @@ export class Character {
     this.hp = this.hpMax - state.damage + bonus('hp');
   }
 
-  get con() { return this.abilities.con; }
-  get str() { return this.abilities.str; }
-  get dex() { return this.abilities.dex; }
-  get int() { return this.abilities.int; }
-  get wis() { return this.abilities.wis; }
-  get cha() { return this.abilities.cha; }
-
   get data(): SheetData {
     return this.sheet.data;
   }
@@ -136,8 +129,8 @@ export function talentSpreadValid(abilities: Abilities, base: Record<TalentId, n
 
 type Rated = Pick<Character, 'rules' | 'classId' | 'abilities' | 'level'>;
 
-export function hitDieLabel(c: Pick<Character, 'rules' | 'classId' | 'abilities'>): string {
-  return c.rules.hitDieLabel(c.classId, c.abilities.con);
+export function hitDieLabel(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'level'>): string {
+  return c.rules.hitDieLabel(meOf(c));
 }
 
 // The save that goes with an ability, worked out by the rules' saves formula (rules.json "attributes").
@@ -149,13 +142,16 @@ export function saveThreshold(c: Pick<Character, 'rules' | 'abilities' | 'level'
   return Math.max(c.rules.mechanics.throwMin, target - magic);
 }
 
-// Melee uses Str, ranged uses Dex. In E9 only fighters add their level. Nothing adds
-// to attack throws: masterwork and magic go to damage instead (Heph, 2026-10-28).
+// What a character is to the rules' formulas (Ruleset.me): its abilities and skill thresholds by id, level and class.
+export function meOf(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'level'> & { talents?: Record<string, number> }): Record<string, unknown> {
+  return c.rules.me(c.classId, { ...c.abilities, ...c.talents }, c.level);
+}
+
+// The rules' "melee" and "ranged" formulas (E9: Str and Dex, and only fighters add their level). Nothing adds to
+// attack throws: masterwork and magic go to damage instead (Heph, 2026-10-28).
 export function attackThresholds(c: Rated) {
-  return {
-    melee: c.rules.attack(c.classId, c.abilities.str, c.level),
-    ranged: Math.max(c.rules.mechanics.throwMin, c.rules.attack(c.classId, c.abilities.dex, c.level))
-  };
+  const me = meOf(c);
+  return { melee: c.rules.named('melee', me), ranged: c.rules.named('ranged', me) };
 }
 
 export function talentThreshold(c: Pick<Character, 'talents'>, talent: TalentId): number {
@@ -177,8 +173,7 @@ export function hasExpertise(c: Pick<Character, 'rules' | 'classId'>, talent: Ta
 // ruleset too, 20 paces or 10 while encumbered unless it says otherwise.
 export function carrying(c: Pick<Character, 'abilities' | 'data' | 'rules'>) {
   const m = c.rules.mechanics;
-  const base = Number(/^(\d+)\+str$/.exec(m.encumbrance?.capacity ?? '')?.[1] ?? 6);
-  const capacity = base + c.abilities.str;
+  const capacity = c.rules.named('capacity', c.rules.me(undefined, c.abilities, 0));
   const threshold = Math.floor(capacity / 2);
   const load = gearLoad(c.data.inventory.armor, c.data.inventory.weapons);
   const encumbered = load > threshold;
@@ -204,7 +199,7 @@ export function equipment(c: Character) {
   // Bonus dice from magic, rolled apart from the weapon's own (a keen blade's too).
   const dice = extra.filter((x) => x.dice !== 'equal');
   const bonus = c.magic.amount('damage', attack);
-  const base = damage(main, bothHands ? undefined : off, bothHands, c.abilities.str) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
+  const base = damage(main, bothHands ? undefined : off, bothHands, c.rules.named('damagebonus', meOf(c))) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
   const set = c.magic.setDefense()?.amount ?? 0;
   return {
     worn,
@@ -255,7 +250,7 @@ export function quickFollower(rules: Ruleset, rng: Rng = Math.random): Follower 
   const row = rules.rollQuickNpc((sides) => rollDie(sides, rng));
   const abilities = zeroAbilities();
   for (const p of row.primes) abilities[p] = 1;
-  const hp = rules.startingHp(row.classId, abilities.con);
+  const hp = rules.startingHp(rules.me(row.classId, abilities, 1));
   return {
     ...blankFollower('follower'),
     name: `${rules.getOrigin(row.origin).name} ${rules.getClass(row.classId).name}`,

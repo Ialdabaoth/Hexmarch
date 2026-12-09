@@ -73,9 +73,9 @@ describe('rules', () => {
   });
 
   it('gives fighters their hit die bonus', () => {
-    expect(mm.startingHp('fighter', 0)).toBe(8);
-    expect(mm.startingHp('expert', -1)).toBe(5);
-    expect(mm.startingHp('wizard', -3)).toBe(3);
+    expect(mm.startingHp(mm.me('fighter', { con: 0 }, 1))).toBe(8);
+    expect(mm.startingHp(mm.me('expert', { con: -1 }, 1))).toBe(5);
+    expect(mm.startingHp(mm.me('wizard', { con: -3 }, 1))).toBe(3);
   });
 
   it('drops the lowest die for enhanced abilities', () => {
@@ -131,7 +131,7 @@ describe('rules', () => {
         { label: 'Aid', target: 'hp', amount: 3 }
       ]
     });
-    expect(c.str).toBe(1);
+    expect(c.abilities.str).toBe(1);
     expect(c.sheet.str()).toBe(0);
     expect(attackThresholds(c).melee).toBe(13);
     expect(c.sheet.save('str')).toBe(14);
@@ -180,8 +180,8 @@ describe('E9 rules', () => {
   });
 
   it('gives fighters 8 + Con and others 6 + Con (p. 5)', () => {
-    expect(e9.startingHp('fighter', 1)).toBe(9);
-    expect(e9.startingHp('priest', -1)).toBe(5);
+    expect(e9.startingHp(e9.me('fighter', { con: 1 }, 1))).toBe(9);
+    expect(e9.startingHp(e9.me('priest', { con: -1 }, 1))).toBe(5);
   });
 
   it('lets experts train any talent at any level (p. 15)', () => {

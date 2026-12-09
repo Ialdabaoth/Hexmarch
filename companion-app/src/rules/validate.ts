@@ -11,7 +11,7 @@
 //      top of its range, which finds what types can't (a lookup table with a missing row).
 //
 // Errors mean the module can't be used; warnings are shown and the module still loads.
-import { FormulaError, formula, parseFormula, type Node } from './formula';
+import { FormulaError, formula, namedScope, parseFormula, type Node } from './formula';
 import type { AttributeGroup, RulesetOptions } from './rules';
 
 export interface Issue {
@@ -26,10 +26,11 @@ export interface Validation {
 
 type T = 'number' | 'string' | 'bool' | 'any';
 
-const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string' };
+// What the app puts in me for every character: its level, class id, the class's kinds (fighter, expert...) and hit die bonus.
+const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number' };
 const ARITY: Record<string, [number, number]> = {
   if: [3, 3], min: [1, 99], max: [1, 99], floor: [1, 1], ceil: [1, 1], round: [1, 1], abs: [1, 1],
-  clamp: [3, 3], lookup: [2, 99], sum: [1, 1], count: [1, 1], try: [2, 2]
+  clamp: [3, 3], lookup: [2, 99], sum: [1, 1], count: [1, 1], has: [2, 2], try: [2, 2]
 };
 const NUMBER_TYPES = new Set(['score', 'target', 'track', 'rung']);
 const typeOfGroup = (g: AttributeGroup): T => (NUMBER_TYPES.has(g.type) ? 'number' : g.type === 'flag' ? 'bool' : g.type === 'text' || g.type === 'choice' ? 'string' : 'any');
@@ -55,6 +56,8 @@ interface Env {
   mechanics: Record<string, unknown>;
   extra?: Record<string, T>;
   groups: AttributeGroup[];
+  // The rules' named formulas, callable by name with one value (x).
+  named?: string[];
 }
 
 interface Found {
@@ -126,12 +129,13 @@ function check(n: Node, env: Env, problems: string[]): Found {
       case 'call': {
         const f = x.f.toLowerCase();
         const args = x.args.map(go);
-        const ar = ARITY[f];
-        if (!ar) { problems.push(`unknown function "${x.f}"${didYouMean(f, Object.keys(ARITY))}`); return 'any'; }
+        const ar = ARITY[f] ?? (env.named?.includes(f) ? ([0, 1] as [number, number]) : undefined);
+        if (!ar) { problems.push(`unknown function "${x.f}"${didYouMean(f, [...Object.keys(ARITY), ...(env.named ?? [])])}`); return 'any'; }
         if (args.length < ar[0] || args.length > ar[1]) problems.push(`${f}() takes ${ar[0] === ar[1] ? ar[0] : `${ar[0]} or more`} values, not ${args.length}`);
         if (f === 'if') return args[1] === args[2] ? args[1] : 'any';
         if (f === 'try') return args[0] === args[1] ? args[0] : 'any';
         if (f === 'lookup') return 'any';
+        if (f === 'has') return 'bool';
         return 'number';
       }
     }
@@ -174,6 +178,7 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
   }
 
   // 2. Formulas, statically.
+  const named = Object.keys(o.formulas ?? {}).map((k) => k.toLowerCase());
   const me: Record<string, T> = { ...BUILT_IN_ME };
   for (const g of groups) for (const it of g.items) me[it.id] = typeOfGroup(g);
   const deps = new Map<string, string[]>();
@@ -199,7 +204,7 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
       let n: Node;
       try { n = parseFormula(src); } catch (e) { errors.push({ where, message: (e as Error).message }); continue; }
       const problems: string[] = [];
-      const { type, reads } = check(n, { me, self, mechanics, groups }, problems);
+      const { type, reads } = check(n, { me, self, mechanics, groups, named }, problems);
       for (const p of problems) errors.push({ where, message: p });
       const want = typeOfGroup(g);
       if (want !== 'any' && type !== 'any' && type !== want) errors.push({ where, message: `gives ${type === 'bool' ? 'true/false' : type === 'string' ? 'text' : 'a number'}, but ${g.group} are ${g.type}` });
@@ -228,7 +233,7 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
     let n: Node;
     try { n = parseFormula(src); } catch (e) { errors.push({ where, message: (e as Error).message }); continue; }
     const problems: string[] = [];
-    check(n, { me, mechanics, groups, extra: { x: 'number' } }, problems);
+    check(n, { me, mechanics, groups, named, extra: { x: 'number' } }, problems);
     for (const p of problems) errors.push({ where, message: p });
   }
   if (errors.length) return { errors, warnings };
@@ -237,14 +242,14 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
   const recorded = groups.filter((g) => !g.derived);
   for (const end of [0, 1] as const) {
     for (let level = 1; level <= 20; level++) {
-      const meValues: Record<string, unknown> = { level, class: '' };
+      const meValues: Record<string, unknown> = { level, class: '', kinds: [], hitdiebonus: 0 };
       for (const g of recorded) for (const it of g.items) meValues[it.id] = g.range ? g.range[end] : NUMBER_TYPES.has(g.type) ? 0 : '';
       for (const g of groups.filter((x) => x.derived)) {
         for (const it of g.items) {
           const src = formulaOf(g, it)!;
           const where = `attributes › ${g.group} › ${it.id}`;
           try {
-            const v = formula(src, { me: meValues, this: it, mechanics });
+            const v = formula(src, { ...namedScope(o.formulas ?? {}, meValues, mechanics), this: it });
             if (g.range && typeof v === 'number' && (v < g.range[0] || v > g.range[1]))
               warnings.push({ where, message: `is ${v} at level ${level}, outside ${g.range[0]} to ${g.range[1]}` });
             meValues[it.id] = v;
@@ -253,6 +258,16 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
             errors.push({ where, message: `fails at level ${level} with every score at its ${end ? 'top' : 'bottom'}: ${e.message}` });
             return { errors, warnings };
           }
+        }
+      }
+      // Named formulas too, with x at the same end (a throw of x = 0 or x = 20).
+      for (const name of Object.keys(o.formulas ?? {})) {
+        try {
+          formula(`${name}(${end ? 20 : 0})`, namedScope(o.formulas ?? {}, meValues, mechanics));
+        } catch (e) {
+          if (!(e instanceof FormulaError)) throw e;
+          errors.push({ where: `formulas › ${name}`, message: `fails at level ${level} with every score at its ${end ? 'top' : 'bottom'}: ${e.message}` });
+          return { errors, warnings };
         }
       }
     }

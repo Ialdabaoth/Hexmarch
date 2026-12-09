@@ -62,4 +62,11 @@ describe('rules validator (Heph 2026-12-09)', () => {
     expect(all).toContain('one lowercase word');
     expect(all).toContain('"death" is also in');
   });
+
+  it("knows the rules' named formulas as functions, and catches a misspelt one", () => {
+    const ok = validateRules({ mechanics, attributes: [abilities()], formulas: { throw: '15 - x', melee: 'throw(me.dex + me.level)' } } as any);
+    expect(messages(ok)).toEqual([]);
+    const bad = validateRules({ mechanics, attributes: [abilities()], formulas: { throw: '15 - x', melee: 'thorw(me.dex)' } } as any);
+    expect(messages(bad).join('\n')).toContain('unknown function "thorw"; did you mean "throw"?');
+  });
 });
