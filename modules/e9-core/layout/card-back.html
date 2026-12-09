@@ -27,7 +27,7 @@
                 <li class="tagged"><span class="tag circle"><hexmarch-value key="p.tag"></hexmarch-value></span><hexmarch-action do="prep" key="p.i" off="p.off" class="prep" hexmarch-class="spent:p.spent"><hexmarch-if key="p.spent"><span class="act">Prepare</span></hexmarch-if><span class="what"><hexmarch-value key="p.magic"></hexmarch-value></span></hexmarch-action></li>
               </hexmarch-if>
               <hexmarch-if key="p.filled" not>
-                <li class="tagged"><span class="tag circle"><hexmarch-value key="p.tag"></hexmarch-value></span><hexmarch-action do="prepslot" key="p.circle" off="p.off" class="prep empty"><span class="act">Prepare</span><span class="what">________</span></hexmarch-action></li>
+                <li class="tagged"><span class="tag circle"><hexmarch-value key="p.tag"></hexmarch-value></span><hexmarch-go to="magic" quick="prep" key="p.circle" off="p.off" class="prep empty"><span class="act">Prepare</span><span class="what">________</span></hexmarch-go></li>
               </hexmarch-if>
             </hexmarch-if>
             <hexmarch-if key="frame.edit" not>
@@ -50,7 +50,7 @@
       <ul class="list">
         <hexmarch-each list="d.equipped" as="s">
           <hexmarch-if key="frame.edit">
-            <li class="tagged"><span class="tag slot"><hexmarch-value key="s.label"></hexmarch-value></span><hexmarch-action do="equip" key="s.id" class="prep"><span class="what"><hexmarch-value key="s.name" empty="—"></hexmarch-value></span></hexmarch-action></li>
+            <li class="tagged"><span class="tag slot"><hexmarch-value key="s.label"></hexmarch-value></span><hexmarch-go to="inventory" quick="worn" key="s.id" class="prep"><span class="what"><hexmarch-value key="s.name" empty="—"></hexmarch-value></span></hexmarch-go></li>
           </hexmarch-if>
           <hexmarch-if key="frame.edit" not>
             <li><hexmarch-value key="s.label"></hexmarch-value> <hexmarch-value key="s.name"></hexmarch-value></li>

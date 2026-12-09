@@ -5,7 +5,7 @@
 
   // Choose which carried magic item is worn in a slot. Only items of the matching form
   // are offered; an item worn in another slot moves here.
-  let { character: c, slot, onclose }: { character: Character; slot: WornSlot; onclose: () => void } = $props();
+  let { character: c, slot, onclose, inline = false }: { character: Character; slot: WornSlot; onclose: () => void; inline?: boolean } = $props();
 
   let inv = $derived(c.data.inventory);
   let info = $derived(WORN_SLOTS.find((s) => s.id === slot)!);
@@ -29,8 +29,9 @@
   }
 </script>
 
-<div class="scrim no-print" role="presentation" onclick={onclose}>
-  <div class="box card" role="dialog" aria-modal="true" aria-label={info.label} tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
+<!-- inline: inside a module's quick popup (layout/quick-*.html), which brings its own frame. -->
+<div class="scrim no-print" class:inline role="presentation" onclick={() => !inline && onclose()}>
+  <div class="box" class:card={!inline} class:inline role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true} aria-label={info.label} tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
     <div class="small muted">{c.name} · {info.label.toLowerCase()}</div>
     <div class="list">
       {#each candidates as item (item.id)}
@@ -53,6 +54,8 @@
 <style>
   .scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.35); display: grid; place-items: center; padding: 16px; }
   .box { width: min(420px, 100%); max-height: 80vh; overflow: auto; }
+  .scrim.inline { position: static; inset: auto; background: none; padding: 0; display: block; z-index: auto; }
+  .box.inline { width: auto; max-height: none; }
   .list { display: grid; gap: 0.4rem; margin: 0.5rem 0; }
   .choice { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; text-align: left; min-height: 48px; }
   .choice.on { border-color: var(--accent); }

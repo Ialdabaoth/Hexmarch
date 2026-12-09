@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayoutError, keysIn, parseLayout } from './parse';
+import { LayoutError, keysIn, linksIn, parseLayout } from './parse';
 import { scopeCss } from './css';
 import { has, lookup, show, truthy } from './values';
 import { LAYOUTS, buildLayout, entrySurfaces, layer, layoutFor, pagesOf, sizeStyle } from './layouts';
@@ -14,7 +14,7 @@ describe('layout markup', () => {
       <div class="row" data-print="never"><hexmarch-portrait class="p"></hexmarch-portrait>
         <h2>Hi <hexmarch-value key="flavor.name"></hexmarch-value></h2>
         <hexmarch-each list="d.saves" as="s" max="6"><hexmarch-roll check="save" key="s.id" hexmarch-class="hot:s.low"><hexmarch-value key="s.target" format="signed"></hexmarch-value>+</hexmarch-roll></hexmarch-each>
-        <hexmarch-action do="hp" off="d.dead">HP</hexmarch-action>
+        <hexmarch-action do="prep" off="d.dead">HP</hexmarch-action>
         <hexmarch-if key="d.magic" not>No magic&nbsp;here</hexmarch-if>
       </div>`);
     expect(nodes).toHaveLength(1);
@@ -35,6 +35,16 @@ describe('layout markup', () => {
     expect(panel.children[2]).toMatchObject({ t: 'widget', name: 'status' });
     expect(keysIn(nodes).map((k) => k.key)).toEqual(['a.save', 'a.hint']);
     for (const b of ['<hexmarch-widget name="console"></hexmarch-widget>', '<hexmarch-panel>x</hexmarch-panel>', '<div hexmarch-title="a b">x</div>']) expect(() => parseLayout(b), b).toThrow(LayoutError);
+  });
+
+  it('reads deep links and the spots they land on, and checks that each lands somewhere (Heph 2026-12-09)', () => {
+    const nodes = parseLayout(`<hexmarch-go to="inventory.hands" quick="main" key="s.id" off="d.x">Main</hexmarch-go><hexmarch-panel name="inventory"><h2>Gear</h2><hexmarch-anchor name="hands"></hexmarch-anchor></hexmarch-panel>`);
+    expect(nodes[0]).toMatchObject({ t: 'go', to: 'inventory.hands', quick: 'main', key: 's.id', off: 'd.x' });
+    expect(linksIn(nodes)).toEqual({ links: [{ to: 'inventory.hands', quick: 'main' }], targets: ['inventory', 'inventory.hands'] });
+    expect(keysIn(nodes).map((k) => k.key)).toEqual(['s.id', 'd.x']);
+    const lay = buildLayout('x', { 'screen.html': '<hexmarch-panel name="status"><h2>S</h2></hexmarch-panel>', 'card-front.html': '<hexmarch-go to="statsu" quick="hp">HP</hexmarch-go>' });
+    expect(lay.problems).toEqual(['card-front.html: to="statsu" isn\'t a panel or spot of screen.html', 'card-front.html: quick="hp" needs layout/quick-hp.html']);
+    for (const b of ['<hexmarch-go to="a.b.c">x</hexmarch-go>', '<hexmarch-go to="inventory" quick="Hand_Picker">x</hexmarch-go>', '<hexmarch-anchor></hexmarch-anchor>']) expect(() => parseLayout(b), b).toThrow(LayoutError);
   });
 
   it('refuses anything that could run or reach out', () => {
@@ -102,7 +112,8 @@ describe('the E9 layout', () => {
   it('loads cleanly, with every surface but the magic card and its back (each game draws its own: mm-core has them)', () => {
     const e9 = LAYOUTS['e9-core'];
     expect(e9.problems).toEqual([]);
-    expect(Object.keys(e9.surfaces).sort()).toEqual(['card-back', 'card-front', 'creature-back', 'page-1', 'page-2', 'page-3', 'screen']);
+    expect(layoutFor('mm')?.problems).toEqual([]);
+    expect(Object.keys(e9.surfaces).sort()).toEqual(['card-back', 'card-front', 'creature-back', 'page-1', 'page-2', 'page-3', 'quick-armor', 'quick-hp', 'quick-main', 'quick-off', 'quick-prep', 'quick-worn', 'quick-xp', 'screen']);
     expect(pagesOf(e9)).toEqual(['page-1', 'page-2', 'page-3']);
     expect(e9.sizes['card-front']).toEqual({ width: 5, height: 3 });
     expect(e9.cards).toEqual({});

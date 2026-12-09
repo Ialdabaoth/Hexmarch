@@ -4,7 +4,7 @@
   import { armorEffect, byCircle, checkPreparations } from '../lib/magic';
 
   // Fill an empty preparation slot from the book: anything of the slot's circle or lower.
-  let { character: c, circle, onclose }: { character: Character; circle: number; onclose: () => void } = $props();
+  let { character: c, circle, onclose, inline = false }: { character: Character; circle: number; onclose: () => void; inline?: boolean } = $props();
 
   let magic = $derived(c.rules.getClass(c.classId).magic!);
   let gear = $derived(equipment(c));
@@ -29,8 +29,9 @@
   }
 </script>
 
-<div class="scrim no-print" role="presentation" onclick={onclose}>
-  <div class="box card" role="dialog" aria-modal="true" aria-label="Prepare" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
+<!-- inline: inside a module's quick popup (layout/quick-*.html), which brings its own frame. -->
+<div class="scrim no-print" class:inline role="presentation" onclick={() => !inline && onclose()}>
+  <div class="box" class:card={!inline} class:inline role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true} aria-label="Prepare" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
     <div class="small muted">{c.name} · {label} {magic.prepared.toLowerCase()}</div>
     <div class="list">
       {#each choices as b (b.i)}
@@ -50,6 +51,8 @@
 <style>
   .scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.35); display: grid; place-items: center; padding: 16px; }
   .box { width: min(360px, 100%); max-height: 85vh; overflow: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+  .scrim.inline { position: static; inset: auto; background: none; padding: 0; display: block; z-index: auto; }
+  .box.inline { width: auto; max-height: none; }
   .list { display: flex; flex-direction: column; gap: 0.4rem; }
   .choice { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; text-align: left; min-height: 48px; }
   .choice small { color: var(--muted); }

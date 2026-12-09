@@ -6,7 +6,7 @@
   // Choose what to wear, or what goes in each hand, from what the character carries.
   // With a medium weapon in the main hand, leaving the off hand empty means holding the
   // weapon two-handed, so the off hand offers that instead of "Empty hand".
-  let { character: c, slot, onclose }: { character: Character; slot: 'armor' | 'main' | 'off'; onclose: () => void } = $props();
+  let { character: c, slot, onclose, inline = false }: { character: Character; slot: 'armor' | 'main' | 'off'; onclose: () => void; inline?: boolean } = $props();
 
   type Choice = { id: string; name: string; detail: string; ok: boolean; on: boolean };
 
@@ -63,8 +63,9 @@
   }
 </script>
 
-<div class="scrim no-print" role="presentation" onclick={onclose}>
-  <div class="box card" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
+<!-- inline: inside a module's quick popup (layout/quick-*.html), which brings its own frame. -->
+<div class="scrim no-print" class:inline role="presentation" onclick={() => !inline && onclose()}>
+  <div class="box" class:card={!inline} class:inline role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true} aria-label={title} tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
     <div class="small muted">{c.name} · {title.toLowerCase()}</div>
     <div class="list">
       {#each choices as g}
@@ -87,6 +88,8 @@
 <style>
   .scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.35); display: grid; place-items: center; padding: 16px; }
   .box { width: min(360px, 100%); max-height: 85vh; overflow: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+  .scrim.inline { position: static; inset: auto; background: none; padding: 0; display: block; z-index: auto; }
+  .box.inline { width: auto; max-height: none; }
   .list { display: flex; flex-direction: column; gap: 0.4rem; }
   .choice { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; text-align: left; min-height: 48px; }
   .choice small { color: var(--muted); }
