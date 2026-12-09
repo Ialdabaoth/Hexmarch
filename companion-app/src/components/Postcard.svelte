@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { checkRoll } from '../lib/attributes';
+  import { layoutRoll } from '../lib/layout/roll';
   import type { WornSlot } from '../lib/gear';
   import type { RollRequest, SheetView } from '../lib/render';
   import { app } from '../lib/app.svelte';
@@ -64,20 +64,8 @@
 
   // A roll button on the layout names a check and a value; the card turns it into a roll.
   function roll(check: Check, value: unknown, o: { label?: string; min?: number; difficulty?: Difficulty }) {
-    if (!onroll) return;
-    const difficulty = o.difficulty;
-    if (check === 'attack') {
-      if (typeof value === 'number') onroll({ kind: 'check', label: o.label ?? 'Attack', dice: v.c.rules.throwDice('attack'), threshold: value, attack: true, difficulty });
-    } else if (check === 'damage') {
-      onroll({ kind: 'damage', label: `${v.gear.main?.name ?? 'Unarmed'} damage`, parts: v.gear.damageParts });
-    } else if (check === 'dice') {
-      onroll({ kind: 'expr', label: o.label ?? String(value), expression: String(value), ...(o.min !== undefined ? { min: o.min } : {}) });
-    } else {
-      // A check the rules name, on the attribute whose id the key gives.
-      const a = v.groups.flatMap((g) => g.items).find((x) => x.id === value);
-      const r = a && checkRoll(v.c.rules.checks[check], o.label ?? a.label, a.value, difficulty);
-      if (r) onroll(r.kind === 'expr' && o.label ? { ...r, label: o.label } : r);
-    }
+    const r = onroll && layoutRoll(v, check, value, o);
+    if (r) onroll!(r);
   }
 
   let frame: LayoutFrame = $derived({

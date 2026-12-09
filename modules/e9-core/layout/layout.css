@@ -189,3 +189,17 @@
 .form .x-book { left: 4.12%; top: 32.12%; width: 29.29%; }
 .form .x-pack { left: 39.06%; top: 32.12%; width: 27.24%; }
 .form .x-pack2 { left: 68.29%; top: 32.12%; width: 27.24%; }
+
+/* ---- Screen sheet (screen.html) ---- */
+/* The app's own buttons and panels supply the rest; these lay out the rules' values. */
+.scr .stat { display: flex; justify-content: space-between; align-items: center; text-align: left; gap: 0.4rem; }
+.scr .stat strong { font-size: 1.25rem; font-family: Georgia, serif; }
+.scr .checks { gap: 0.3rem; }
+.scr .mini { min-height: 36px; padding: 0.2rem 0.55rem; }
+.scr .talents { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; }
+.scr .tcol { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+.scr .thead { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); text-align: center; }
+/* Name above threshold so four columns fit a phone. */
+.scr .talent { flex-direction: column; align-items: flex-start; gap: 0; padding: 0.35rem 0.5rem; font-size: 0.85rem; min-width: 0; }
+.scr .talent span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr .talent strong { font-size: 1.1rem; }

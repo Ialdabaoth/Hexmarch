@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
-  import { damageRoll, expressionRoll, thresholdCheck } from '../lib/checks';
+  import { rollEntry } from '../lib/layout/roll';
   import { sheetView, type RollRequest } from '../lib/render';
   import { exportSheets } from '../lib/campaign';
   import { downloadJson } from '../lib/storage';
@@ -81,19 +81,7 @@
   async function roll(r: RollRequest) {
     if (!active) return;
     try {
-      const entry =
-        r.kind === 'check'
-          ? thresholdCheck({
-              who: active.name,
-              label: r.label,
-              dice: r.dice,
-              threshold: r.threshold,
-              difficulty: r.difficulty ?? 'normal',
-              improvedCritical: r.attack && active.rules.getClass(active.classId).improvedCritical
-            })
-          : r.kind === 'damage'
-            ? damageRoll({ who: active.name, label: r.label, parts: r.parts })
-            : expressionRoll({ who: active.name, label: r.label, expression: r.expression, min: r.min });
+      const entry = rollEntry(active, r);
       await app.record(entry);
     } catch (e) {
       app.notify((e as Error).message);
