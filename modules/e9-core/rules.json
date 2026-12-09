@@ -37,11 +37,12 @@
     ]}
   ],
   "checks": {
-    "ability": {"label": "check", "dice": "d6", "add": "value", "easier": "2d6kh1", "harder": "2d6kl1"},
-    "save": {"label": "save", "dice": "d20", "against": "target", "pass": "atleast", "easier": "2d20kh1", "harder": "2d20kl1"},
-    "skill": {"label": "check", "dice": "d6", "against": "target", "pass": "atleast", "easier": "2d6kh1", "harder": "2d6kl1"},
-    "attack": {"label": "attack", "dice": "d20", "against": "target", "pass": "atleast", "easier": "2d20kh1", "harder": "2d20kl1", "critical": {"roll": 20, "improved": {"target": 9, "by": 10}}}
+    "ability": {"label": "check", "dice": "d6", "add": "value", "spectrum": {"easy": "2d6kh1", "hard": "2d6kl1"}},
+    "save": {"label": "save", "dice": "d20", "against": "target", "pass": "atleast", "spectrum": {"easy": "2d20kh1", "hard": "2d20kl1"}},
+    "skill": {"label": "check", "dice": "d6", "against": "target", "pass": "atleast", "spectrum": {"easy": "2d6kh1", "hard": "2d6kl1"}},
+    "attack": {"label": "attack", "dice": "d20", "against": "target", "pass": "atleast", "spectrum": {"easy": "2d20kh1", "hard": "2d20kl1"}, "critical": {"roll": 20, "improved": {"target": 9, "by": 10}}}
   },
+  "modifiers": {"hold": "slide", "spectrum": [{"id": "hard", "label": "Hard"}, {"id": "normal", "label": "Normal"}, {"id": "easy", "label": "Easy"}]},
   "formulas": {"throw": "clamp(15 - x, mechanics.throwMin, 20)"},
   "scores": [
     {"max": 3, "score": -3, "label": "Disabled"},

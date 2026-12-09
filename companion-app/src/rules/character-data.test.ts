@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import e9 from '../../../modules/e9-core/rules.json';
-import { ABILITIES, ATTITUDES, NPC_TRAITS, Ruleset, TALENTS, abilityFromRoll, attitudeFromRoll, loyaltyDifficulty, rulesFor } from './rules';
+import { ABILITIES, ATTITUDES, NPC_TRAITS, Ruleset, TALENTS, abilityFromRoll, attitudeFromRoll, loyaltyStep, rulesFor } from './rules';
 import { WORN_SLOTS } from '../lib/gear';
 import { DAMAGE_TYPES } from '../equipment/equipment';
 
@@ -17,7 +17,7 @@ describe('character data from rules.json', () => {
     expect(WORN_SLOTS.map((s) => s.id)).toEqual(['crown', 'amulet', 'ringL', 'ringR', 'belt', 'boots']);
     expect([3, 8, 12, 18].map((t) => abilityFromRoll(t))).toEqual([-3, -1, 0, 3]);
     expect([2, 7, 12].map((t) => attitudeFromRoll(t))).toEqual(['Hostile', 'Indifferent', 'Helpful']);
-    expect(['Helpful', 'Friendly', 'Hostile'].map((a) => loyaltyDifficulty(a))).toEqual(['easy', 'normal', 'hard']);
+    expect(['Helpful', 'Friendly', 'Hostile'].map((a) => loyaltyStep(a))).toEqual(['easy', 'normal', undefined]);
   });
 
   it("uses a ruleset's own when it has them", () => {
@@ -36,7 +36,8 @@ describe('character data from rules.json', () => {
     expect(other.derived('saves', 'poison', { level: 4 })).toBe(16);
     expect(other.attitudeNames).toEqual(['Cold', 'Warm']);
     expect(attitudeFromRoll(9, other.attitudes)).toBe('Warm');
-    expect(loyaltyDifficulty('Warm', other.attitudes)).toBe('easy');
+    expect(loyaltyStep('Warm', other.attitudes)).toBe('easy');
+    expect(loyaltyStep('Cold', other.attitudes)).toBeUndefined();
     expect(other.brand).toBe('Other Game');
   });
 

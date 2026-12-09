@@ -4,7 +4,7 @@ import {
   talentSpreadValid, talentThreshold, xpToNext, zeroAbilities
 } from './character';
 import { createSheet, levelUp, readSheet, writeSheet } from './sheet';
-import { thresholdCheck } from './checks';
+import { rollName, thresholdCheck } from './checks';
 import { abilityFromRoll, maxFollowers, originLabel, rulesFor } from '../rules/rules';
 
 const mm = rulesFor('mm');
@@ -255,28 +255,39 @@ describe('combined classes (Materia Mundi origins)', () => {
 
 describe('checks', () => {
   it('uses the better die when easy and the worse when hard', () => {
-    const easy = thresholdCheck({ who: 'x', label: 'y', sides: 20, threshold: 14, difficulty: 'easy' }, seq([5, 15], 20));
+    const d20 = rulesFor('e9').throwDice('save');
+    const easy = thresholdCheck({ who: 'x', label: 'y', dice: d20, threshold: 14, mod: { step: 'easy', names: ['Easy'] } }, seq([5, 15], 20));
     expect(easy.total).toBe(15);
     expect(easy.outcome).toBe('success');
-    const hard = thresholdCheck({ who: 'x', label: 'y', sides: 20, threshold: 14, difficulty: 'hard' }, seq([5, 15], 20));
+    expect(easy.mods).toBe('Easy');
+    const hard = thresholdCheck({ who: 'x', label: 'y', dice: d20, threshold: 14, mod: { step: 'hard' } }, seq([5, 15], 20));
     expect(hard.outcome).toBe('failure');
+  });
+
+  it('adds what the modifiers add', () => {
+    const d20 = rulesFor('e9').throwDice('save');
+    const r = thresholdCheck({ who: 'x', label: 'Save', dice: d20, threshold: 14, mod: { add: 1, names: ['Cover', 'Light'] } }, seq([13], 20));
+    expect(r.total).toBe(14);
+    expect(r.outcome).toBe('success');
+    expect(r.detail).toBe('D20 vs. 14+: 13 + 1 → 14');
+    expect(rollName(r)).toBe('x - Save (Cover, Light)');
   });
 
   it('scores improved critical hits', () => {
     const dice = rulesFor('e9').throwDice('attack');
-    const r = thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, difficulty: 'normal', improvedCritical: true }, seq([19], 20));
+    const r = thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, improvedCritical: true }, seq([19], 20));
     expect(r.outcome).toBe('critical');
     // Without the class feature only a natural 20 is a critical hit.
-    expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, difficulty: 'normal' }, seq([19], 20)).outcome).toBe('success');
-    expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, difficulty: 'normal' }, seq([20], 20)).outcome).toBe('critical');
+    expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9 }, seq([19], 20)).outcome).toBe('success');
+    expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9 }, seq([20], 20)).outcome).toBe('critical');
   });
 
   it("rolls the rules' own throw dice (2d6, easy 3d6 keep the best two)", () => {
-    const dice = { dice: '2d6', easier: '3d6kh2', harder: '3d6kl2', critical: { roll: 12, improved: { target: 6, by: 5 } } };
-    const easy = thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, difficulty: 'easy' }, seq([1, 4, 5], 6));
+    const dice = { dice: '2d6', spectrum: { easy: '3d6kh2', hard: '3d6kl2' }, critical: { roll: 12, improved: { target: 6, by: 5 } } };
+    const easy = thresholdCheck({ who: 'x', label: 'y', dice, threshold: 9, mod: { step: 'easy' } }, seq([1, 4, 5], 6));
     expect(easy.total).toBe(9);
     expect(easy.outcome).toBe('success');
     expect(easy.detail).toBe('2D6 vs. 9+: [~~1~~, 4, 5] → 9');
-    expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 6, difficulty: 'normal', improvedCritical: true }, seq([5, 6], 6)).outcome).toBe('critical');
+    expect(thresholdCheck({ who: 'x', label: 'y', dice, threshold: 6, improvedCritical: true }, seq([5, 6], 6)).outcome).toBe('critical');
   });
 });

@@ -1,5 +1,6 @@
 import { roll, describe, type Rng } from './dice';
-import type { CheckDice, Difficulty } from '../rules/rules';
+import type { CheckDice } from '../rules/rules';
+import { diceAt, modName, PLAIN, type RollMod } from './roll-mods';
 
 export interface LogEntry {
   id: string;
@@ -10,8 +11,8 @@ export interface LogEntry {
   detail: string;
   total: number;
   outcome?: 'success' | 'failure' | 'critical';
-  // Easy or hard checks; older entries don't have it.
-  difficulty?: Difficulty;
+  // The roll modifiers chosen by holding the button ("Easy", "Cover, Light"); plain rolls don't have it.
+  mods?: string;
   // Each die rolled, for the 3D dice; older entries don't have it.
   // `tint` marks bonus damage dice by damage type, so they show apart from the base dice.
   dice?: { sides: number; value: number; kept: boolean; tint?: string }[];
@@ -40,9 +41,14 @@ export function headline(e: LogEntry): string {
 }
 
 // "Sapphire - Easy Save vs. Curse", for the roll log, which styles the result itself.
+// One modifier goes before the label (a spectrum step reads "Easy Save"); several follow it in brackets.
 export function rollName(e: LogEntry): string {
-  const diff = e.difficulty && e.difficulty !== 'normal' ? `${e.difficulty[0].toUpperCase()}${e.difficulty.slice(1)} ` : '';
-  return `${e.who} - ${diff}${e.label}`;
+  return `${e.who} - ${modLabel(e)}`;
+}
+
+export function modLabel(e: Pick<LogEntry, 'mods' | 'label'>): string {
+  if (!e.mods) return e.label;
+  return e.mods.includes(', ') ? `${e.label} (${e.mods})` : `${e.mods} ${e.label}`;
 }
 
 // "(Rolled D20 vs. 11+: [15, 11] → 15)"
@@ -50,16 +56,17 @@ export function rolledLine(e: LogEntry): string {
   return `(Rolled ${e.detail.replace(/~~(\d+)~~/g, '($1)')})`;
 }
 
-// Easy rolls two dice and keeps the better, hard keeps the worse (p. 10). `dice` gives the rules' own dice for the
-// throw (rules.json checks, e.g. 2d6 with 3d6kh2 / 3d6kl2 under an option); without it, one die of `sides`.
+// A roll against a threshold with the rules' own dice (rules.json checks): a spectrum step rolls the check's dice
+// for it (E9 easy 2d20kh1), and a modifier's add counts toward the total.
 export function thresholdCheck(
-  opts: { who: string; label: string; sides?: 6 | 20; dice?: CheckDice; threshold: number; difficulty: Difficulty; improvedCritical?: boolean },
+  opts: { who: string; label: string; dice: CheckDice; threshold: number; mod?: RollMod; improvedCritical?: boolean },
   rng: Rng = Math.random
 ): LogEntry {
-  const d: CheckDice = opts.dice ?? { dice: `d${opts.sides ?? 20}`, easier: `2d${opts.sides ?? 20}kh1`, harder: `2d${opts.sides ?? 20}kl1` };
-  const expression = (opts.difficulty === 'easy' ? d.easier : opts.difficulty === 'hard' ? d.harder : undefined) ?? d.dice;
-  const r = roll(expression, rng);
-  const kept = r.total;
+  const d = opts.dice;
+  const mod = opts.mod ?? PLAIN;
+  const r = roll(diceAt(d, mod), rng);
+  const add = mod.add ?? 0;
+  const kept = r.total + add;
   let outcome: LogEntry['outcome'] = kept >= opts.threshold ? 'success' : 'failure';
   // A natural top roll (E9: a 20 on an attack throw), and Improved Critical Hit (p. 13): beat a good enough target by enough.
   const natural = r.groups.flatMap((g) => g.rolls.filter((_, i) => g.kept[i]));
@@ -67,7 +74,8 @@ export function thresholdCheck(
   const imp = d.critical?.improved;
   if (opts.improvedCritical && imp && opts.threshold <= imp.target && kept - opts.threshold >= imp.by) outcome = 'critical';
   const dice = r.groups.flatMap((g) => g.rolls.map((value, i) => ({ sides: g.sides, value, kept: g.kept[i] })));
-  const shown = dice.length > 1 ? `[${dice.map((x) => (x.kept ? String(x.value) : `~~${x.value}~~`)).join(', ')}] → ${kept}` : String(kept);
+  const plus = add ? ` ${add > 0 ? '+' : '-'} ${Math.abs(add)}` : '';
+  const shown = dice.length > 1 || add ? `${dice.length > 1 ? `[${dice.map((x) => (x.kept ? String(x.value) : `~~${x.value}~~`)).join(', ')}]` : String(r.total)}${plus} → ${kept}` : String(kept);
   return {
     id: crypto.randomUUID(),
     at: new Date().toISOString(),
@@ -76,7 +84,7 @@ export function thresholdCheck(
     detail: `${d.dice.toUpperCase()} vs. ${opts.threshold}+: ${shown}`,
     total: kept,
     outcome,
-    difficulty: opts.difficulty,
+    ...(modName(mod) ? { mods: modName(mod) } : {}),
     dice
   };
 }

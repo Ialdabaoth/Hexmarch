@@ -65,16 +65,41 @@ export interface CheckDef {
   against?: 'target' | 'value';
   add?: 'value';
   pass?: 'atleast' | 'atmost';
-  // Dice for an easier or harder roll that adds the value (E9: 2d6kh1, 2d6kl1).
-  easier?: string;
-  harder?: string;
+  // The dice this check rolls at a step of the rules' spectrum, by step id (E9 {"easy": "2d20kh1", "hard": "2d20kl1"});
+  // a step it doesn't name rolls `dice`.
+  spectrum?: Record<string, string>;
+  // What holding this check's roll offers, over the ruleset's own "modifiers" (field by field).
+  modifiers?: RollModifiers;
   // Attack throws (E9 p. 13): a kept roll of `roll` is a critical hit; a class with improvedCritical also scores
   // one when its target is `improved.target` or better and the roll beats it by `improved.by` or more.
   critical?: { roll?: number; improved?: { target: number; by: number } };
 }
 
-// The dice a threshold roll uses: a check's dice, easier and harder rolls, and critical hits.
-export type CheckDice = Pick<CheckDef, 'dice' | 'easier' | 'harder' | 'critical'>;
+// The dice a threshold roll uses: a check's dice, its dice along the spectrum, and critical hits.
+export type CheckDice = Pick<CheckDef, 'dice' | 'spectrum' | 'critical'>;
+
+// What holding a roll button offers (rules.json "modifiers", CHARACTER_MODEL.md section 2.1). "slide" offers one
+// step of the spectrum, an ordered scale from worst to best with the plain roll in the middle (E9 hard, normal,
+// easy); "pick" offers checkboxes ticked together, each adding a number or moving along the spectrum. A step or a
+// pick may add a number; a step may also change the dice through the check's own "spectrum".
+export interface RollModifiers {
+  hold?: 'slide' | 'pick';
+  spectrum?: RollStep[];
+  picks?: RollPick[];
+}
+export interface RollStep {
+  id: string;
+  label: string;
+  add?: number;
+}
+export interface RollPick {
+  id: string;
+  label: string;
+  add?: number;
+  // Steps along the spectrum, + toward its best end (E9 easy: 1, hard: -1); opposite picks cancel.
+  step?: number;
+  about?: string;
+}
 
 // The E9 engine (this file, character.ts, sheet.ts) still reads three groups by these ids; the rest of the app
 // takes everything from the rules. Moving that engine into rules formulas and procedures is CHARACTER_MODEL.md's
@@ -105,6 +130,9 @@ export interface Talent {
 }
 
 export const TALENTS: Talent[] = skillsOf(ROOT.attributes ?? []);
+// The ends of the root's roll spectrum (worst first, E9 Hard and Easy), for the magic effects that make a roll one
+// step better or worse ("easier"/"harder" in equipment effects) until effects name a step themselves.
+export const SPECTRUM_ENDS = [ROOT.modifiers?.spectrum?.at(0)?.label ?? '', ROOT.modifiers?.spectrum?.at(-1)?.label ?? ''] as const;
 
 // A 3d6 total to an ability score, by the ruleset's score table (rules.json "scores").
 export function abilityFromRoll(total: number, scores: ScoreRow[] = ROOT.scores!): number {
@@ -401,6 +429,8 @@ export interface RulesetOptions {
   bestiary?: BestiaryRules;
   attributes?: AttributeGroup[];
   checks?: Record<string, CheckDef>;
+  // What holding a roll offers, for every check that doesn't say otherwise.
+  modifiers?: RollModifiers;
   // Named formulas the others use (E9 "throw": a save or attack target from x).
   formulas?: Record<string, string>;
   scores?: ScoreRow[];
@@ -445,6 +475,7 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     attributes: extendAttributes(base.attributes, add.attributes),
     checks: Object.fromEntries([...new Set([...Object.keys(base.checks ?? {}), ...Object.keys(add.checks ?? {})])].map((k) => [k, { ...base.checks?.[k], ...add.checks?.[k] } as CheckDef])),
     formulas: { ...base.formulas, ...add.formulas },
+    modifiers: { ...base.modifiers, ...add.modifiers },
     equipment: [...new Set([...ids(add.equipment ?? add.id), ...ids(base.equipment)])]
   };
 }
@@ -600,8 +631,13 @@ export class Ruleset {
     return t;
   }
 
+  // What holding a roll of this check offers: the ruleset's "modifiers" with the check's own over them.
+  modifiers(check?: string): RollModifiers {
+    return { ...this.options.modifiers, ...(check ? this.checks[check]?.modifiers : undefined) };
+  }
+
   // The dice of the rules' attack or saving throws (rules.json checks.attack / checks.save).
-  throwDice(kind: 'attack' | 'save'): CheckDice {
+  throwDice(kind: string): CheckDice {
     const d = this.checks[kind];
     if (!d) throw new Error(`${this.name} has no "${kind}" check`);
     return d;
@@ -789,7 +825,7 @@ export function maxFollowers(bearingThreshold: number): number {
   return Math.max(0, 7 - bearingThreshold);
 }
 
-export interface AttitudeRules { roll: string; table: { max: number; name: string }[]; direct?: Record<string, Difficulty> }
+export interface AttitudeRules { roll: string; table: { max: number; name: string }[]; direct?: Record<string, string> }
 export const ATTITUDES: string[] = ROOT.attitudes!.table.map((r) => r.name);
 export type Attitude = string;
 
@@ -798,13 +834,11 @@ export function attitudeFromRoll(total: number, a: AttitudeRules = ROOT.attitude
   return (a.table.find((r) => total <= r.max) ?? a.table[a.table.length - 1]).name;
 }
 
-// How hard a follower of an attitude is to direct (rules.json attitudes.direct); morale uses the same scale.
-// An attitude the table doesn't name is hard.
-export function loyaltyDifficulty(attitude: Attitude, a: AttitudeRules = ROOT.attitudes!): Difficulty {
-  return a.direct?.[attitude] ?? 'hard';
+// The spectrum step (rules.json "modifiers") at which a follower of an attitude is directed (rules.json
+// attitudes.direct); morale uses the same step. An attitude the table doesn't name is at the spectrum's worst step.
+export function loyaltyStep(attitude: Attitude, a: AttitudeRules = ROOT.attitudes!): string | undefined {
+  return a.direct?.[attitude];
 }
-
-export type Difficulty = 'easy' | 'normal' | 'hard';
 
 // Personality traits: roll a d6 for the column, then a d6 for the trait (rules.json "npcTraits").
 export const NPC_TRAITS: string[][] = ROOT.npcTraits!;

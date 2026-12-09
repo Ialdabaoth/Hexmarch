@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
-  import { damageLine, rolledLine } from '../lib/checks';
+  import { damageLine, modLabel, rolledLine } from '../lib/checks';
   import { releaseDice } from '../lib/dice3d';
 
   let entry = $derived(app.lastRoll);
@@ -31,7 +31,7 @@
   <div class="result card no-print" role="status" aria-live="polite" bind:this={box}>
     <div class="row">
       <div class="grow">
-        <div class="small muted">{entry.who} · {entry.difficulty && entry.difficulty !== 'normal' ? `${entry.difficulty[0].toUpperCase()}${entry.difficulty.slice(1)} ` : ''}{entry.label}</div>
+        <div class="small muted">{entry.who} · {modLabel(entry)}</div>
         <div class="big">
           {entry.total}
           {#if entry.outcome}

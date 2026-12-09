@@ -2,12 +2,15 @@
   import type { Snippet } from 'svelte';
   import type { Action, Check, LNode, Widget } from '../../lib/layout/parse';
   import type { Scope } from '../../lib/layout/values';
-  import type { Difficulty } from '../../rules/rules';
+  import type { RollMod } from '../../lib/roll-mods';
+  import type { RollModifiers } from '../../rules/rules';
 
   // What the surface around a layout wires in: rolls, the Companion's own editors, the portrait.
   export interface LayoutFrame {
     // Undefined on a printout: roll buttons are then plain text.
-    roll?: (check: Check, value: unknown, opts: { label?: string; min?: number; difficulty?: Difficulty }) => void;
+    roll?: (check: Check, value: unknown, opts: { label?: string; min?: number; mod?: RollMod }) => void;
+    // What holding a roll button offers, by its check (the rules' "modifiers"); left out, holding is a plain roll.
+    modifiers?: (check: Check) => RollModifiers;
     actions: Partial<Record<Action, (value: unknown) => void>>;
     portrait?: Snippet<[string]>;
     // The Companion's own editors a screen layout places (hexmarch-widget); left out, they show nothing.
@@ -28,9 +31,6 @@
   import { lookup, show, truthy } from '../../lib/layout/values';
 
   let { nodes, scope, frame }: { nodes: LNode[]; scope: Scope; frame: LayoutFrame } = $props();
-
-  // Every roll can be made easier or harder except fixed dice and damage.
-  const NO_HOLD: Check[] = ['damage', 'dice'];
 
   function classes(n: Exclude<LNode, { t: 'text' }>, extra = ''): string {
     const on = n.when.filter((w) => truthy(lookup(scope, w.key))).map((w) => w.cls);
@@ -62,11 +62,7 @@
     {#if n.cls || n.when.length || n.print || n.title}<span class={classes(n)} title={tip(n)}>{text || n.fallback || ''}</span>{:else}{text || n.fallback || ''}{/if}
   {:else if n.t === 'roll'}
     {@const value = lookup(scope, n.key)}
-    {#if !NO_HOLD.includes(n.check)}
-      <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.roll} use:holdRoll={(difficulty) => frame.roll?.(n.check, value, { label: n.label, min: n.min, difficulty })}><Self nodes={n.children} {scope} {frame} /></button>
-    {:else}
-      <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.roll} onclick={() => frame.roll?.(n.check, value, { label: n.label, min: n.min })}><Self nodes={n.children} {scope} {frame} /></button>
-    {/if}
+    <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.roll} use:holdRoll={{ mods: frame.modifiers?.(n.check) ?? {}, onroll: (mod) => frame.roll?.(n.check, value, { label: n.label, min: n.min, mod }) }}><Self nodes={n.children} {scope} {frame} /></button>
   {:else if n.t === 'action'}
     {@const handler = frame.actions[n.do]}
     {@const value = n.key ? lookup(scope, n.key) : undefined}

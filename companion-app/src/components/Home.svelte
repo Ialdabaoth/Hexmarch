@@ -201,7 +201,7 @@
   </div>
   {#if tab === 'log'}
     {#if active}
-      <p class="small muted hint">Tap a number to roll it, or hold and slide up for Easy, down for Hard. Tap HP, XP, armor, a hand or the portrait to change them. Swipe to turn the card over.</p>
+      <p class="small muted hint">Tap a number to roll it, or hold it for the rules' choices. Tap HP, XP, armor, a hand or the portrait to change them. Swipe to turn the card over.</p>
     {/if}
     <RollLog />
   {:else}

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { expressionRoll, thresholdCheck } from '../lib/checks';
-  import type { Difficulty } from '../rules/rules';
+  import { findRules, rulesFor } from '../rules/rules';
   import { holdRoll } from '../lib/hold.svelte';
+  import type { RollMod } from '../lib/roll-mods';
   import RollLog from './RollLog.svelte';
 
   // The dice tray behind the floating dice button: quick rolls, threshold checks and
@@ -25,10 +26,17 @@
     }
   }
 
-  async function vs(sides: 6 | 20, difficulty: Difficulty) {
-    await app.record(
-      thresholdCheck({ who: who.trim() || 'Dice', label: label.trim() || `d${sides} check`, sides, threshold: target, difficulty })
-    );
+  // One "need" button for each kind of dice the rules' checks roll against a target, with that check's modifiers.
+  let rules = $derived(findRules(app.stateRules().ruleset) ?? rulesFor(app.stateRules().ruleset));
+  let targets = $derived(
+    Object.entries(rules.checks)
+      .filter(([, d]) => d.against === 'target')
+      .filter(([, d], i, all) => all.findIndex(([, x]) => x.dice === d.dice) === i)
+  );
+
+  async function vs(check: string, mod: RollMod) {
+    const dice = rules.checks[check];
+    await app.record(thresholdCheck({ who: who.trim() || 'Dice', label: label.trim() || `${dice.dice} check`, dice, threshold: target, mod }));
   }
 </script>
 
@@ -52,10 +60,10 @@
     <div class="row vs">
       <label for="target" style="margin:0">Need</label>
       <input id="target" type="number" min="1" max="20" bind:value={target} style="width:4.5rem" />
-      <button use:holdRoll={(d) => vs(20, d)}>d20</button>
-      <button use:holdRoll={(d) => vs(6, d)}>d6</button>
+      {#each targets as [check, d] (check)}
+        <button title="Tap to roll {d.dice} against the number. Hold for the rules' modifiers." use:holdRoll={{ mods: rules.modifiers(check), onroll: (m) => vs(check, m) }}>{d.dice}</button>
+      {/each}
     </div>
-    <p class="small muted" style="margin:0.25rem 0 0">Hold a die and slide up for Easy or down for Hard.</p>
 
     <details style="margin-top:0.5rem">
       <summary class="small muted">Label rolls (for Discord)</summary>

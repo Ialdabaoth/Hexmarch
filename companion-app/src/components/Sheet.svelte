@@ -11,14 +11,15 @@
   import { sheetView } from '../lib/render';
   import { layoutFor } from '../lib/layout/layouts';
   import { sheetScope } from '../lib/layout/sheet-scope';
-  import { layoutRoll, rollEntry } from '../lib/layout/roll';
+  import { layoutMods, layoutRoll, rollEntry } from '../lib/layout/roll';
   import type { Check } from '../lib/layout/parse';
   import LayoutNodes from './layout/LayoutNodes.svelte';
   import { downloadJson, slug } from '../lib/storage';
   import { exportSheet } from '../lib/campaign';
   import { PARTS, partsIn, type Part } from '../lib/sheet';
   import { isWebImageUrl } from '../lib/portraits';
-  import { originLabel, type Difficulty } from '../rules/rules';
+  import { originLabel } from '../rules/rules';
+  import type { RollMod } from '../lib/roll-mods';
   import Followers from './Followers.svelte';
   import Magic from './Magic.svelte';
   import Effects from './Effects.svelte';
@@ -94,7 +95,7 @@
   let scope = $derived(view ? sheetScope(view, { live: true, edit: false }) : undefined);
 
   // The screen sheet is the module's layout (screen.html, Heph 2026-12-09); its roll buttons roll here.
-  async function roll(check: Check, value: unknown, o: { label?: string; min?: number; difficulty?: Difficulty }) {
+  async function roll(check: Check, value: unknown, o: { label?: string; min?: number; mod?: RollMod }) {
     if (!c || !view) return;
     try {
       const r = layoutRoll(view, check, value, o);
@@ -262,7 +263,7 @@
   <!-- The panels and their order are the module's (layout/screen.html); the widgets are the app's own editors. -->
   {#if lay?.surfaces.screen && scope}
     <div class={lay.scope}>
-      <LayoutNodes nodes={lay.surfaces.screen} {scope} frame={{ roll, actions: {}, go: (to) => openAt(to), widgets: { status, hands, magic, features, gear: gearPanel, retinue }, panels: { open: (n) => opened.includes(n), toggle: fold } }} />
+      <LayoutNodes nodes={lay.surfaces.screen} {scope} frame={{ roll, modifiers: (check) => layoutMods(c!.rules, check), actions: {}, go: (to) => openAt(to), widgets: { status, hands, magic, features, gear: gearPanel, retinue }, panels: { open: (n) => opened.includes(n), toggle: fold } }} />
     </div>
   {:else}
     <p class="missing">This ruleset's module has no screen layout (layout/screen.html).</p>

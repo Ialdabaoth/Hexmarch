@@ -3,9 +3,10 @@
   import { campaignRulesId } from '../lib/campaign';
   import { loadCreatures, saveCreatures } from '../lib/storage';
   import { thresholdCheck } from '../lib/checks';
-  import { combine, holdRoll } from '../lib/hold.svelte';
+  import { holdRoll } from '../lib/hold.svelte';
+  import type { RollMod } from '../lib/roll-mods';
   import { wikiForMonster } from '../lib/wiki';
-  import { findRules, rulesFor, settingsRules, type Difficulty } from '../rules/rules';
+  import { findRules, rulesFor, settingsRules } from '../rules/rules';
   import { BESTIARY } from '../bestiary/bestiary';
   import {
     SAVE_KINDS, TemplateError, creatureFollower, damageRollEntry, newCreature, reactionEntry, rollNpcSheet, saveTarget, sheetStats,
@@ -197,8 +198,8 @@
   const talentName = (id: string) => rules.skills.find((t) => t.id === id)?.name ?? id;
   const levelText = (l: number) => (l === 0.5 ? '½' : String(l));
 
-  async function attack(c: Creature, a: Attack, d: Difficulty) {
-    await app.record(thresholdCheck({ who: c.name, label: `${a.name} attack`, dice: rules.throwDice('attack'), threshold: attackAt(c), difficulty: d }));
+  async function attack(c: Creature, a: Attack, mod: RollMod) {
+    await app.record(thresholdCheck({ who: c.name, label: `${a.name} attack`, dice: rules.throwDice('attack'), threshold: attackAt(c), mod }));
   }
 
   async function damage(c: Creature, a: Attack) {
@@ -209,12 +210,12 @@
     }
   }
 
-  async function saveRoll(c: Creature, kind: (typeof SAVE_KINDS)[number], d: Difficulty) {
-    await app.record(thresholdCheck({ who: c.name, label: `Save vs. ${kind[0].toUpperCase()}${kind.slice(1)}`, dice: rules.throwDice('save'), threshold: saveTarget(c.stats, kind, rules)!, difficulty: d }));
+  async function saveRoll(c: Creature, kind: (typeof SAVE_KINDS)[number], mod: RollMod) {
+    await app.record(thresholdCheck({ who: c.name, label: `Save vs. ${kind[0].toUpperCase()}${kind.slice(1)}`, dice: rules.throwDice('save'), threshold: saveTarget(c.stats, kind, rules)!, mod }));
   }
 
-  async function talent(c: Creature, id: string, d: Difficulty) {
-    await app.record(thresholdCheck({ who: c.name, label: talentName(id), sides: 6, threshold: talentAt(c), difficulty: combine('normal', d) }));
+  async function talent(c: Creature, id: string, mod: RollMod) {
+    await app.record(thresholdCheck({ who: c.name, label: talentName(id), dice: rules.throwDice('skill'), threshold: talentAt(c), mod }));
   }
 
   async function reaction(c: Creature) {
@@ -333,7 +334,7 @@
 
     <div class="row actions">
       {#each c.stats.attacks as a}
-        <button use:holdRoll={(d) => attack(c, a, d)}>{a.name} {attackAt(c)}+</button>
+        <button use:holdRoll={{ mods: rules.modifiers('attack'), onroll: (m) => attack(c, a, m) }}>{a.name} {attackAt(c)}+</button>
         {#if a.damage}<button class="ghost" onclick={() => damage(c, a)} title={a.note} aria-label="{a.name} damage {a.damage}">dmg {a.damage}</button>{/if}
       {/each}
       {#if c.stats.behavior}<button class="ghost" onclick={() => reaction(c)}>Reaction</button>{/if}
@@ -342,13 +343,13 @@
       <div class="row actions">
         {#each SAVE_KINDS as k}
           {@const t = saveTarget(c.stats, k, rules)}
-          {#if t !== undefined}<button class="save" use:holdRoll={(d) => saveRoll(c, k, d)}>{k[0].toUpperCase()}{k.slice(1)} {t}+</button>{/if}
+          {#if t !== undefined}<button class="save" use:holdRoll={{ mods: rules.modifiers('save'), onroll: (m) => saveRoll(c, k, m) }}>{k[0].toUpperCase()}{k.slice(1)} {t}+</button>{/if}
         {/each}
       </div>
     {/if}
     {#if c.stats.talents.length}
       <div class="row actions">
-        {#each c.stats.talents as t}<button use:holdRoll={(d) => talent(c, t, d)}>{talentName(t)} {talentAt(c)}+</button>{/each}
+        {#each c.stats.talents as t}<button use:holdRoll={{ mods: rules.modifiers('skill'), onroll: (m) => talent(c, t, m) }}>{talentName(t)} {talentAt(c)}+</button>{/each}
       </div>
     {/if}
 

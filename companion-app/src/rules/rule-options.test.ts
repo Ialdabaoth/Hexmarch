@@ -5,8 +5,8 @@ import { Ruleset, rulesFor, type RulesetOptions } from './rules';
 // The 2d6 throws option as the MM thread might write it (Compendium 2E p. 11-12).
 const twoD6: Partial<RulesetOptions> = {
   checks: {
-    save: { dice: '2d6', easier: '3d6kh2', harder: '3d6kl2' },
-    attack: { dice: '2d6', easier: '3d6kh2', harder: '3d6kl2', critical: { roll: 12, improved: { target: 6, by: 5 } } }
+    save: { dice: '2d6', spectrum: { easy: '3d6kh2', hard: '3d6kl2' } },
+    attack: { dice: '2d6', spectrum: { easy: '3d6kh2', hard: '3d6kl2' }, critical: { roll: 12, improved: { target: 6, by: 5 } } }
   },
   formulas: { throw: 'clamp(10 - floor((x + 2) / 2), 4, 10)', statThrow: 'clamp(10 - floor((17 - x) / 2), 4, 10)' },
   attributes: [{ group: 'saves', formula: 'clamp(10 - floor((me.level + me[this.ability] + 2) / 2), 4, 10)' } as never]
