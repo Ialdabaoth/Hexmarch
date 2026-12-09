@@ -557,6 +557,8 @@ export interface RulesetOptions {
 export interface BestiaryRules {
   huge?: { kinds?: string[]; sizes?: string[] };
   companions?: { kinds?: string[] };
+  // Kinds whose creatures are people, run as NPCs; the first is the kind the app gives the NPCs it makes.
+  people?: { kinds?: string[] };
   ranged?: string[];
 }
 

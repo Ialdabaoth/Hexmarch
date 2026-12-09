@@ -6,12 +6,18 @@
 import { roll, rollDie, describe as describeRoll, type Rng } from '../lib/dice';
 import type { LogEntry } from '../lib/checks';
 import { BESTIARY, levelOf, rollHp, type AbilityKey, type Monster, type SaveKind, type WithRef } from './bestiary';
-import { ABILITIES, ATTITUDES, primesOf, type Ruleset } from '../rules/rules';
+import { ABILITIES, ATTITUDES, DEFAULT_RULES, primesOf, rulesFor, type Ruleset } from '../rules/rules';
 import { FORMAT, readSheet, type Follower, type SheetData } from '../lib/sheet';
 import { saveThreshold, type Character } from '../lib/character';
 
-// The ruleset's saves, one per ability (rules.ts ABILITIES).
-export const SAVE_KINDS: SaveKind[] = ABILITIES.map((a) => a.save.toLowerCase() as SaveKind);
+// The rules' saves, one per ability (rules.json abilities' "save"), by lower-case name ("death").
+export function saveKinds(rules: Ruleset): SaveKind[] {
+  return rules.abilities.map((a) => a.save.toLowerCase() as SaveKind);
+}
+// The ability each save is made with, for characters and classed NPCs (E9 p. 10).
+export function saveAbility(rules: Ruleset, kind: SaveKind): AbilityKey | undefined {
+  return rules.abilities.find((a) => a.save.toLowerCase() === kind)?.id;
+}
 export const ABILITY_KEYS: AbilityKey[] = ['con', 'str', 'dex', 'int', 'wis', 'cha'];
 // Calls and nested templates share the procedures' depth limit (EVENTS_FORMAT.md section 3).
 export const MAX_DEPTH = 6;
@@ -248,12 +254,14 @@ export interface Creature {
   notes: string;
 }
 
-// Hit points for one member: the printed formula, or level d6 where the book says "per hd".
-export function rollMemberHp(stats: CreatureStats, rng: Rng = Math.random): number {
+// Hit points for one member: the printed formula, or "per level": a hit die per level (the rules' die and their
+// "hitbonus" formula, E9 d6 + Con + class bonus) for classed people.
+export function rollMemberHp(stats: CreatureStats, rules: Ruleset, rng: Rng = Math.random): number {
   const f = stats.hp.trim();
   if (f === 'per level') {
     const lvl = Math.max(1, Math.floor(stats.level));
-    return Math.max(1, roll(`${lvl}d6`, rng).total + lvl * (stats.abilities.con + (stats.hitDieBonus ?? 0)));
+    const per = rules.named('hitbonus', { ...stats.abilities, level: lvl, hitdiebonus: stats.hitDieBonus ?? 0 });
+    return Math.max(1, roll(`${lvl}${rules.mechanics.hitDie ?? 'd6'}`, rng).total + lvl * per);
   }
   if (/^\d+$/.test(f)) return Math.max(1, Number(f));
   if (/\dd\d|^d\d/i.test(f)) return rollHp(f, rng);
@@ -263,8 +271,12 @@ export function rollMemberHp(stats: CreatureStats, rng: Rng = Math.random): numb
 export function newCreature(template: CreatureTemplate, count = 1, sources: TemplateSources = DEFAULT_SOURCES, rng: Rng = Math.random): Creature {
   const stats = resolveTemplate(template, sources);
   const n = Math.max(1, Math.min(99, Math.floor(count)));
-  const hpMax = Array.from({ length: n }, () => rollMemberHp(stats, rng));
-  const kind: CreatureKind = stats.kind === 'mortal' ? 'npc' : stats.kind === 'animal' || stats.kind === 'fey beast' ? 'beast' : 'monster';
+  // The campaign's rules, or the app's default ones when the caller gives none.
+  const rules = sources.rules ?? rulesFor(DEFAULT_RULES);
+  const hpMax = Array.from({ length: n }, () => rollMemberHp(stats, rules, rng));
+  // The rules say which bestiary kinds are people (NPCs) and which can be beast companions.
+  const of = (kinds: string[] | undefined) => (kinds ?? []).includes(stats.kind);
+  const kind: CreatureKind = of(rules.bestiary.people?.kinds) ? 'npc' : of(rules.bestiary.companions?.kinds) ? 'beast' : 'monster';
   return { id: crypto.randomUUID(), name: stats.name, kind, owner: 'referee', template: structuredClone(template), stats, hp: [...hpMax], hpMax, attitude: ATTITUDES[Math.floor((ATTITUDES.length - 1) / 2)], notes: '' };
 }
 
@@ -306,17 +318,13 @@ export function reactionEntry(who: string, behavior: string, rng: Rng = Math.ran
 
 // ---- NPCs ----
 
-// The ability each save is made with, for characters and classed NPCs (p. 10).
-export const SAVE_ABILITY: Record<SaveKind, AbilityKey> = Object.fromEntries(
-  ABILITIES.map((a) => [a.save.toLowerCase(), a.id])
-) as Record<SaveKind, AbilityKey>;
-
 // A save's target: the book's number, or ability + level for classed NPCs.
 export function saveTarget(stats: CreatureStats, kind: SaveKind, rules: Ruleset): number | undefined {
   const given = stats.saves[kind];
   if (given !== undefined) return rules.statThrow(given);
   if (stats.saveFrom !== 'abilities') return undefined;
-  return rules.throw(stats.abilities[SAVE_ABILITY[kind]] + Math.floor(stats.level));
+  const a = saveAbility(rules, kind);
+  return a ? rules.throw((stats.abilities[a] ?? 0) + Math.floor(stats.level)) : undefined;
 }
 
 // "npc:<class>" or "npc" (rolled on the ruleset's quick NPC table): a level 1 classed
@@ -339,7 +347,8 @@ export function npcStats(rules: Ruleset, classId?: string, rng: Rng = Math.rando
   return {
     ...blankStats(),
     name: originName ? `${originName} ${cls.name}` : cls.name,
-    kind: 'mortal',
+    // What the rules' bestiary calls people (E9 "mortal").
+    kind: rules.bestiary.people?.kinds?.[0] ?? '',
     level: 1,
     hp: 'per level',
     hitDieBonus: cls.hitDieBonus,
@@ -355,14 +364,14 @@ export function npcStats(rules: Ruleset, classId?: string, rng: Rng = Math.rando
 // A full-sheet NPC's stats, for the list and for moving it about.
 export function sheetStats(c: Character): CreatureStats {
   const saves = Object.fromEntries(
-    (Object.entries(SAVE_ABILITY) as [SaveKind, AbilityKey][]).map(([k, a]) => [k, saveThreshold(c, a)])
+    saveKinds(c.rules).map((k) => [k, saveThreshold(c, saveAbility(c.rules, k)!)])
   ) as Record<SaveKind, number>;
   let className: string = c.classId;
   try { className = c.rules.getClass(c.classId).name; } catch { /* unknown class */ }
   return {
     ...blankStats(),
     name: c.name,
-    kind: 'mortal',
+    kind: c.rules.bestiary.people?.kinds?.[0] ?? '',
     level: c.level,
     hp: String(c.hpMax),
     saves,

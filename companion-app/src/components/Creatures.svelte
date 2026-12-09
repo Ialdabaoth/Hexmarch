@@ -9,7 +9,7 @@
   import { findRules, rulesFor, settingsRules } from '../rules/rules';
   import { BESTIARY } from '../bestiary/bestiary';
   import {
-    SAVE_KINDS, TemplateError, creatureFollower, damageRollEntry, newCreature, reactionEntry, rollNpcSheet, saveTarget, sheetStats,
+    saveKinds, TemplateError, creatureFollower, damageRollEntry, newCreature, reactionEntry, rollNpcSheet, saveTarget, sheetStats,
     type Attack, type Creature, type CreatureKind, type TemplateSources
   } from '../bestiary/creature';
   import PageRef from './PageRef.svelte';
@@ -210,7 +210,7 @@
     }
   }
 
-  async function saveRoll(c: Creature, kind: (typeof SAVE_KINDS)[number], mod: RollMod) {
+  async function saveRoll(c: Creature, kind: string, mod: RollMod) {
     await app.record(thresholdCheck({ who: c.name, label: `Save vs. ${kind[0].toUpperCase()}${kind.slice(1)}`, dice: rules.throwDice('save'), threshold: saveTarget(c.stats, kind, rules)!, mod }));
   }
 
@@ -339,9 +339,9 @@
       {/each}
       {#if c.stats.behavior}<button class="ghost" onclick={() => reaction(c)}>Reaction</button>{/if}
     </div>
-    {#if SAVE_KINDS.some((k) => saveTarget(c.stats, k, rules) !== undefined)}
+    {#if saveKinds(rules).some((k) => saveTarget(c.stats, k, rules) !== undefined)}
       <div class="row actions">
-        {#each SAVE_KINDS as k}
+        {#each saveKinds(rules) as k}
           {@const t = saveTarget(c.stats, k, rules)}
           {#if t !== undefined}<button class="save" use:holdRoll={{ mods: rules.modifiers('save'), onroll: (m) => saveRoll(c, k, m) }}>{k[0].toUpperCase()}{k.slice(1)} {t}+</button>{/if}
         {/each}

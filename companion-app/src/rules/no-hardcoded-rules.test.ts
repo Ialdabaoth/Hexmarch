@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 // Some are the same word meaning something else (the dice "Hold" button, the "Lore" foldout).
 const KNOWN: Record<string, string[]> = {
   'bestiary/bestiary.ts': ['Blast', 'Curse', 'Death', 'Fear', 'Hold', 'Trick'],
-  'bestiary/creature.ts': ['fey beast'],
   'components/Creatures.svelte': ['Hold'],
   'components/DicePanel.svelte': ['Hold'],
   'components/EnchantmentField.svelte': ['Arcane', 'Dweomer'],

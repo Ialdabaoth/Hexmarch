@@ -97,9 +97,9 @@
     "elements": ["cold", "acid", "lightning", "thunder", "radiant", "fire", "poison", "psychic"]
   },
   "bestiary": {
-    "_about": "How the apps treat bestiary creatures (Heph 2026-12-08: nothing hard-coded). huge = what prints as a whole page instead of a card: creatures of these kinds or whose size starts with one of these words. companions = kinds a character can keep as a beast companion (with a fixed level). ranged = words in a creature's attack line that make an attack ranged (each matches at the start of a word).",
+    "_about": "How the apps treat bestiary creatures (Heph 2026-12-08: nothing hard-coded). huge = what prints as a whole page instead of a card: creatures of these kinds or whose size starts with one of these words. companions = kinds a character can keep as a beast companion (with a fixed level). people = kinds that are people, run as NPCs; the first is the kind the app gives the NPCs it makes. ranged = words in a creature's attack line that make an attack ranged (each matches at the start of a word).",
     "huge": {"kinds": [], "sizes": ["Huge"]},
-    "companions": {"kinds": ["animal"]},
+    "companions": {"kinds": ["animal"]}, "people": {"kinds": ["mortal"]},
     "ranged": ["range", "thrown", "spit", "breath", "shot", "bow", "sling"]
   },
   "magic": {
