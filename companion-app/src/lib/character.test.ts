@@ -132,7 +132,7 @@ describe('rules', () => {
       ]
     });
     expect(c.abilities.str).toBe(1);
-    expect(c.sheet.str()).toBe(0);
+    expect(c.sheet.ability('str')).toBe(0);
     expect(attackThresholds(c).melee).toBe(13);
     expect(c.sheet.save('str')).toBe(14);
     expect(talentThreshold(c, 'stealth')).toBe(5);

@@ -21,7 +21,7 @@
       {"id": "curse", "label": "Curse", "hint": "a magic spell", "ability": "wis"},
       {"id": "fear", "label": "Fear", "hint": "morale checks", "ability": "cha"}
     ]},
-    {"group": "skills", "label": "Skills", "type": "target", "check": "skill", "fields": {"ability": "abilities"}, "items": [
+    {"group": "skills", "label": "Skills", "type": "target", "range": [2, 6], "check": "skill", "fields": {"ability": "abilities"}, "items": [
       {"id": "agility", "label": "Agility", "ability": "dex", "hint": "Climb, balance, precise athletics"},
       {"id": "finesse", "label": "Finesse", "ability": "dex", "hint": "Pick locks, disarm traps, craft or repair"},
       {"id": "stealth", "label": "Stealth", "ability": "dex", "hint": "Move silently, hide, ambush, pick pockets"},
@@ -126,6 +126,7 @@
     "dash": { "paces": 20, "encumbered": 10, "page": 26 },
     "move": { "paces": 5, "slowed": 3, "page": 26 },
     "hitDie": "d6",
+    "abilityMax": 6,
     "encumbrance": { "encumberedAt": "half", "roundDown": true, "page": 32, "note": "Past half your capacity (round down) you are encumbered: dash 10, no evade. Past your capacity you are burdened: 3 paces a round, slow actions, no dash or evade." }
   },
   "time": { "round": 0.1, "turn": 10, "hour": 60, "watch": 240 },

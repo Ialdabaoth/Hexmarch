@@ -357,6 +357,8 @@ export interface Mechanics {
   dash?: { paces: number; encumbered: number };
   // Carrying capacity as "<base>+str"; past half of it you're encumbered (E9 2E p. 32).
   encumbrance?: { encumberedAt: 'half' };
+  // How high magic can lift an ability past its group's range (E9 +6).
+  abilityMax?: number;
   // The hit die every class rolls (E9 d6); a class's hitDieBonus and the rules' "hitbonus" formula add to it.
   hitDie?: string;
 }

@@ -170,10 +170,23 @@ export function mergeKnowledge(list: KnowledgeEntry[], add: KnowledgeEntry[], re
   return out;
 }
 
-export const TALENT_ABILITIES = ['dex', 'int', 'wis', 'cha'] as const;
-type TalentAbility = (typeof TALENT_ABILITIES)[number];
-
-const talentIds = new Set<string>(TALENTS.map((t) => t.id));
+// How the sheet records the rules' skills (their creation "spread" step, E9 p. 9): each skill starts at `base`, and
+// its tallies sit under the ability it belongs to (`by`) and in level-up entries. An ability with no skills is a bare
+// score. `range` holds a threshold in (E9 2+ to 6+).
+export function skillSpec(rules: Ruleset) {
+  const step = rules.creation.find((x) => x.do === 'spread');
+  const group = step?.group ? rules.attributeGroup(step.group) : undefined;
+  const by = step?.spread?.by ?? '';
+  const items = group?.items ?? [];
+  return {
+    base: step?.spread?.base ?? 0,
+    by,
+    items,
+    ids: new Set(items.map((t) => t.id)),
+    owners: new Set(items.map((t) => String(t[by]))),
+    range: group?.range ?? [-Infinity, Infinity]
+  };
+}
 
 export function newId(): string {
   return crypto.randomUUID();
@@ -189,8 +202,8 @@ export function abilityScore(data: SheetData, a: AbilityId): number {
 }
 
 // Talent tallies in an ability or level-up entry.
-export function tallies(entry: object | number | undefined): [TalentId, number][] {
-  return Object.entries(typeof entry === 'object' ? entry : {}).filter(([k, v]) => talentIds.has(k) && typeof v === 'number') as [TalentId, number][];
+export function tallies(entry: object | number | undefined, ids: Set<string> = skillSpec(rulesFor(DEFAULT_RULES)).ids): [TalentId, number][] {
+  return Object.entries(typeof entry === 'object' ? entry : {}).filter(([k, v]) => ids.has(k) && typeof v === 'number') as [TalentId, number][];
 }
 
 export interface LevelRecord {
@@ -227,33 +240,28 @@ export class CharacterSheet {
   ability(a: AbilityId): number {
     return abilityScore(this.data, a);
   }
-  con() { return this.ability('con'); }
-  str() { return this.ability('str'); }
-  dex() { return this.ability('dex'); }
-  int() { return this.ability('int'); }
-  wis() { return this.ability('wis'); }
-  cha() { return this.ability('cha'); }
-
   abilities(): Abilities {
-    return Object.fromEntries(ABILITIES.map((a) => [a.id, this.ability(a.id)])) as Abilities;
+    return Object.fromEntries(this.rules().abilities.map((a) => [a.id, this.ability(a.id)])) as Abilities;
   }
 
-  // Threshold from creation adjustments only.
+  // Threshold from creation adjustments only: the rules' base minus the tallies under its ability.
   talentStart(t: TalentId): number {
-    let v = 5;
-    for (const a of TALENT_ABILITIES) for (const [id, n] of tallies(this.data.abilities[a])) if (id === t) v -= n;
+    const spec = skillSpec(this.rules());
+    let v = spec.base;
+    for (const a of spec.owners) for (const [id, n] of tallies(this.data.abilities[a], spec.ids)) if (id === t) v -= n;
     return v;
   }
 
-  // Threshold after training: 5 minus every tally for this talent.
+  // Threshold after training: minus every tally for this skill, held in the skills' range.
   talent(t: TalentId): number {
+    const spec = skillSpec(this.rules());
     let v = this.talentStart(t);
-    for (const l of this.data.class.levelups) for (const [id, n] of tallies(l)) if (id === t) v -= n;
-    return Math.min(6, Math.max(2, v));
+    for (const l of this.data.class.levelups) for (const [id, n] of tallies(l, spec.ids)) if (id === t) v -= n;
+    return Math.min(spec.range[1], Math.max(spec.range[0], v));
   }
 
   talents(): Record<TalentId, number> {
-    return Object.fromEntries(TALENTS.map((t) => [t.id, this.talent(t.id)])) as Record<TalentId, number>;
+    return Object.fromEntries(skillSpec(this.rules()).items.map((t) => [t.id, this.talent(t.id)])) as Record<TalentId, number>;
   }
 
   save(a: AbilityId): number {
@@ -264,7 +272,7 @@ export class CharacterSheet {
     return this.data.class.levelups.map((l) => ({
       level: l.level,
       hp: l.hp,
-      training: tallies(l).flatMap(([t, n]) => Array<TalentId>(Math.max(0, n)).fill(t)),
+      training: tallies(l, skillSpec(this.rules()).ids).flatMap(([t, n]) => Array<TalentId>(Math.max(0, n)).fill(t)),
       feat: l.feat
     }));
   }
@@ -292,12 +300,17 @@ export interface DraftCharacter {
 export function createSheet(d: DraftCharacter): SheetData {
   const rules = rulesFor(d.rules ?? DEFAULT_RULES);
   const cls = rules.getClass(d.classId);
-  const withTalents = (a: TalentAbility): AbilityEntry => ({
-    score: d.abilities[a],
-    ...Object.fromEntries(
-      TALENTS.filter((t) => t.ability === a && d.talentBase[t.id] !== 5).map((t) => [t.id, d.talentBase[t.id] < 5 ? 1 : -1])
-    )
-  });
+  const spec = skillSpec(rules);
+  // An ability with skills records them as tallies from the base; one without is a bare score.
+  const entry = (a: AbilityId): number | AbilityEntry =>
+    spec.owners.has(a)
+      ? {
+          score: d.abilities[a] ?? 0,
+          ...Object.fromEntries(
+            spec.items.filter((t) => t[spec.by] === a && d.talentBase[t.id] !== spec.base).map((t) => [t.id, spec.base - d.talentBase[t.id]])
+          )
+        }
+      : d.abilities[a] ?? 0;
   // Experts train a talent at level one too (p. 11).
   const first: LevelupEntry = { level: 1, hp: rules.startingHp(rules.me(d.classId, d.abilities, 1)) };
   if (hasKind(cls, 'expert') && d.firstTraining) first[d.firstTraining] = 1;
@@ -314,14 +327,7 @@ export function createSheet(d: DraftCharacter): SheetData {
     ...(d.subtype?.trim() ? { subtype: d.subtype.trim() } : {}),
     ...(d.form?.trim() ? { form: d.form.trim() } : {}),
     class: { name: d.classId, xp: 0, levelups: [first] },
-    abilities: {
-      con: d.abilities.con,
-      str: d.abilities.str,
-      dex: withTalents('dex'),
-      int: withTalents('int'),
-      wis: withTalents('wis'),
-      cha: withTalents('cha')
-    },
+    abilities: Object.fromEntries(rules.abilities.map((a) => [a.id, entry(a.id)])),
     inventory: {
       ...kit,
       ...defaultLoadout(kit.armor, kit.weapons),
@@ -586,14 +592,17 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
   if (!rules.hasClass(f.class?.name)) fail(name, `${rules.name} has no class "${f.class?.name}"`);
   const cls = rules.getClass(f.class.name);
 
-  const scores = zeroAbilities();
+  const scores: Abilities = {};
   const abilities = {} as SheetData['abilities'];
-  for (const a of ABILITIES) {
+  const spec = skillSpec(rules);
+  const [lo, hi] = rules.attributeGroup(rules.creation.find((x) => x.do === 'roll')?.group ?? '')?.range ?? [-Infinity, Infinity];
+  const talentIds = spec.ids;
+  for (const a of rules.abilities) {
     const v = f.abilities?.[a.id];
     const n = typeof v === 'object' && v !== null ? v.score : v;
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < -3 || n > 3) fail(name, `${a.name} must be a whole number from -3 to +3`);
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < lo || n > hi) fail(name, `${a.name} must be a whole number from ${lo} to ${hi}`);
     scores[a.id] = n;
-    if (a.id === 'con' || a.id === 'str') {
+    if (!spec.owners.has(a.id)) {
       abilities[a.id] = n;
       continue;
     }
@@ -604,7 +613,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
       if (!talentIds.has(key) || step === null) fail(name, `can't read "${key}": ${JSON.stringify(t)} under ${a.name}; use a talent name with 1 or -1`);
       entry[key as TalentId] = step;
     }
-    abilities[a.id as TalentAbility] = entry;
+    abilities[a.id] = entry;
   }
 
   const given: unknown[] = Array.isArray(f.class.levelups) ? f.class.levelups : [];

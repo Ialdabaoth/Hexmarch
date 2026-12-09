@@ -11,7 +11,7 @@ import {
 } from '../rules/rules';
 import { damage, defense, gearLoad, usesBothHands } from './gear';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
-import { CharacterSheet, blankFollower, newId, zeroAbilities, type Abilities, type Follower, type SheetData } from './sheet';
+import { CharacterSheet, blankFollower, newId, skillSpec, zeroAbilities, type Abilities, type Follower, type SheetData } from './sheet';
 import { levelOf, rollHp, type Monster, type WithRef } from '../bestiary/bestiary';
 
 export { newId, zeroAbilities, blankFollower, type Abilities, type Follower };
@@ -64,12 +64,17 @@ export class Character {
     this.xp = data.class.xp;
     const bonus = (t: EffectTarget) => state.effects.filter((e) => e.target === t).reduce((s, e) => s + e.amount, 0);
     const magic = (this.magic = Magic.of(data.inventory));
-    // Magic can lift an ability past +3.
+    // Scores and skills stay in their groups' ranges; magic can lift an ability past its top, up to the rules'
+    // mechanics.abilityMax (E9: past +3, to +6).
+    const rules = this.rules;
+    const [lo, hi] = rules.attributeGroup(rules.creation.find((x) => x.do === 'roll')?.group ?? '')?.range ?? [-Infinity, Infinity];
+    const top = rules.mechanics.abilityMax ?? Infinity;
     this.abilities = Object.fromEntries(
-      ABILITIES.map((a) => [a.id, Math.min(6, Math.max(-3, Math.min(3, sheet.ability(a.id) + bonus(a.id))) + magic.amount(`ability:${a.id}`))])
+      rules.abilities.map((a) => [a.id, Math.min(top, Math.max(lo, Math.min(hi, sheet.ability(a.id) + bonus(a.id))) + magic.amount(`ability:${a.id}`))])
     ) as Abilities;
+    const spec = skillSpec(rules);
     this.talents = Object.fromEntries(
-      TALENTS.map((t) => [t.id, Math.min(6, Math.max(2, sheet.talent(t.id) - bonus(t.id) - magic.amount(`talent:${t.id}`)))])
+      spec.items.map((t) => [t.id, Math.min(spec.range[1], Math.max(spec.range[0], sheet.talent(t.id) - bonus(t.id) - magic.amount(`talent:${t.id}`)))])
     ) as Record<TalentId, number>;
     this.hpMax = sheet.hp() + magic.amount('hp');
     this.hp = this.hpMax - state.damage + bonus('hp');
