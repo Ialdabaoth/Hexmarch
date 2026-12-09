@@ -6,7 +6,7 @@
 // character.ts adds current HP and temporary boosts or debuffs on top.
 
 import { roll, rollDie, type Rng } from './dice';
-import { preparedOf } from './resources';
+import { ensureHoldings, holdersOf, resourcesOf, type Holding, type Holdings } from './resources';
 import { kindLevels, nextTrack, tracks } from './dualclass';
 import {
   type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, eitherGrip, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
@@ -15,7 +15,7 @@ import {
 import { DAMAGE_TYPES, isBuiltIn, RARITIES, entryRarities, fixedRarity, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
 import {
   ABILITIES, DEFAULT_RULES, TALENTS, findRules, normalizeRulesId, rulesFor, scheduledTraining,
-  type AbilityId, type Attitude, type LevelStep, type ClassId, type OriginId, type Ruleset, type TalentId
+  type AbilityId, type Attitude, type CharacterClass, type LevelStep, type ClassId, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
 
 export const FORMAT = 'hexmarch-character';
@@ -23,7 +23,9 @@ export const FORMAT = 'hexmarch-character';
 // their numbers. Version 2 made armor and weapons items with their own properties;
 // version 1 had an armor rating and weapons as name, damage and melee/ranged. All load.
 // Version 4 adds knowledge and writes exported files in four parts (creature-parts.ts).
-export const FORMAT_VERSION = 4;
+// Version 5 keeps a class's lists and pools under "resources", by their rules ids, instead of
+// inventory.book and inventory.prepared.
+export const FORMAT_VERSION = 5;
 
 // Something one creature knows, dated by the session it was learned in (WORKFLOWS.md, "Knowledge
 // per creature"). It points into a module by id: a 100-ft hex, a place slug or a handout, or is a note.
@@ -70,9 +72,11 @@ export interface BookEntry {
   circle: number;
 }
 
-// A physical preparation: a prayer strip, talisman, dweomer or prepared spell.
+// A physical preparation: a prayer strip, talisman, dweomer or prepared spell. A pool that prepares by tag
+// (rules "prepares": "tag") keeps the tag instead of an entry, and `magic` shows it.
 export interface Preparation {
   ref?: string;
+  tag?: string;
   magic: string;
   circle: number;
   spent: boolean;
@@ -133,10 +137,10 @@ export interface SheetData {
     items: CarriedItem[];
     // Magic items worn, by slot: the id of the carried item. Missing when nothing is worn.
     equipped?: Partial<Record<WornSlot, string>>;
-    // Magic-users only. Preparations are physical objects, so they are inventory.
-    book: BookEntry[];
-    prepared: Preparation[];
   };
+  // What the character holds of each of its class's lists and pools (rules "resources"), by their ids: a
+  // spellbook's entries, prepared spells, a counter's uses (CHARACTER_MODEL 4.6). Exported with the gear.
+  resources: Holdings;
   followers: Follower[];
   // What this character knows, oldest first.
   knowledge: KnowledgeEntry[];
@@ -342,10 +346,9 @@ export function createSheet(d: DraftCharacter): SheetData {
     abilities: Object.fromEntries(rules.abilities.map((a) => [a.id, entry(a.id)])),
     inventory: {
       ...kit,
-      ...defaultLoadout(rules, kit.armor, kit.weapons),
-      book: [],
-      prepared: []
+      ...defaultLoadout(rules, kit.armor, kit.weapons)
     },
+    resources: ensureHoldings(cls, {}),
     followers: [],
     knowledge: [],
     notes: ''
@@ -427,6 +430,7 @@ export function startSecondClass(sheet: SheetData, second: ClassId): void {
   sheet.class.second = second;
   sheet.class.name = `${sheet.class.name}+${second}`;
   sheet.class.xp = 0;
+  ensureHoldings(rulesFor(sheet.rules ?? DEFAULT_RULES).getClass(sheet.class.name), sheet.resources);
 }
 export function takeSecondClass(sheet: SheetData, second: ClassId, choice: Omit<LevelUpChoice, 'track'> = {}, rng: Rng = Math.random): LevelupEntry {
   startSecondClass(sheet, second);
@@ -465,6 +469,11 @@ function portrait(v: unknown): string {
   return /^cache:[\w-]+$/.test(p) || /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(p) || /^https:\/\/\S+$/.test(p) ? p : '';
 }
 
+const withoutKey = (o: any, key: string) => {
+  if (!o || typeof o !== 'object') return o;
+  const { [key]: _, ...rest } = o;
+  return rest;
+};
 const count = (v: unknown, fallback = 0) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : fallback);
 const text = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback);
 
@@ -525,6 +534,69 @@ function readMagic(rules: Ruleset, system: MagicSystem | undefined, x: any): Boo
   return { ref, magic: named || text(x?.name) || found.name, circle: magicLevel(found, sys) ?? (levels.includes(stored) ? stored : levels[0] ?? stored) };
 }
 
+// What the sheet holds of each list and pool, by id. A list entry or preparation is read like any magic (matched
+// against the list's catalog system); a counter keeps its uses. Keys the class doesn't have are kept too.
+function readHoldings(rules: Ruleset, cls: CharacterClass, raw: unknown): Holdings {
+  const res = resourcesOf(cls)?.res;
+  const systemOf = (id: string) => {
+    const pool = res?.pools?.find((p) => p.id === id);
+    return res?.lists?.find((l) => l.id === (pool?.from ?? id))?.holds?.system;
+  };
+  const out: Holdings = {};
+  for (const [id, h] of Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {})) {
+    let v: Holding | undefined;
+    // A list known whole keeps nothing on the sheet (entries learned before the rules said so are dropped).
+    if (res?.lists?.some((l) => l.id === id && l.all)) continue;
+    if (Array.isArray(h)) {
+      const slots = res?.pools?.some((p) => p.id === id && p.kind === 'slots') || h.some((x: any) => typeof x?.spent === 'boolean');
+      const byTag = res?.pools?.some((p) => p.id === id && p.prepares === 'tag');
+      v = h.map((x: any) =>
+        byTag ? { tag: text(x?.tag), magic: text(x?.tag), circle: circle(x?.circle), spent: x?.spent === true }
+        : slots ? { ...readMagic(rules, systemOf(id), x), spent: x?.spent === true } : readMagic(rules, systemOf(id), x)
+      );
+    } else if (h && typeof h === 'object') v = { used: count((h as { used?: unknown }).used, 0) };
+    if (v) out[id] = v;
+  }
+  return ensureHoldings(cls, out);
+}
+
+// The catalog system a list holds, found on any class of the rules that has it.
+function listSystem(rules: Ruleset, listId: string | undefined): MagicSystem | undefined {
+  if (!listId) return undefined;
+  for (const c of rules.classes) for (const l of resourcesOf(c)?.res.lists ?? []) if (l.id === listId) return l.holds?.system;
+  return undefined;
+}
+
+// A list kept in items (rules "in": "item") has its entries written in a carried book. Entries held for it under
+// resources (older sheets, and the converter below) go into the first such book, which is added if there is none.
+function intoBooks(rules: Ruleset, cls: CharacterClass, sheet: SheetData): SheetData {
+  for (const list of resourcesOf(cls)?.res.lists ?? []) {
+    if (list.in !== 'item') continue;
+    const loose = sheet.resources[list.id];
+    delete sheet.resources[list.id];
+    if (!Array.isArray(loose) || !loose.length) continue;
+    let book = holdersOf(list, sheet.inventory.items)[0];
+    if (!book) {
+      const ref = rules.equipment.items.find((x) => x.holds === list.id);
+      if (!ref) continue;
+      book = { ...newItem(rules, ref.name), entries: [] };
+      sheet.inventory.items.push(book);
+    }
+    book.entries = [...(book.entries ?? []), ...loose.map(({ ref, magic, circle }) => ({ ...(ref ? { ref } : {}), magic, circle }))];
+  }
+  return sheet;
+}
+
+// CONVERTER, remove at 0.8 (Heph 2026-12-09): sheets saved before resources were kept by id held a magic-user's
+// list as inventory.book and its preparations as inventory.prepared. They move once to the class's list and slots
+// pool ids the first time the sheet is read.
+function oldMagic(cls: CharacterClass, inv: any): Record<string, unknown> | undefined {
+  const res = resourcesOf(cls)?.res;
+  const pool = res?.pools?.find((p) => p.kind === 'slots' && p.from);
+  if (!pool?.from) return undefined;
+  return { [pool.from]: Array.isArray(inv?.book) ? inv.book : [], [pool.id]: Array.isArray(inv?.prepared) ? inv.prepared : [] };
+}
+
 function compactMagic<T extends BookEntry>(rules: Ruleset, b: T): object {
   const entry = resolveMagic(b.ref);
   if (!entry) return b;
@@ -542,7 +614,10 @@ function readItem(rules: Ruleset, x: any): CarriedItem[] {
   if (!name) return [];
   const qty = Math.max(1, count(x.qty, 1));
   const item: CarriedItem = ref ? { id: text(x.id) || itemId(), ref, name, qty } : { ...newItem(rules, name, qty), id: text(x.id) || itemId() };
-  return [enchantment ? { ...item, enchantment } : item];
+  // A book's entries are read like any list's (matched against the catalog).
+  const holds = resolveItem(ref)?.holds;
+  const entries = Array.isArray(x.entries) || holds ? (Array.isArray(x.entries) ? x.entries : []).map((b: any) => readMagic(rules, listSystem(rules, holds), b)) : undefined;
+  return [{ ...item, ...(enchantment ? { enchantment } : {}), ...(entries ? { entries } : {}) }];
 }
 
 // A dweomer: { ref, rarity, charges, quality, cursed }, a bare ref ("mm:earthbreaker"),
@@ -718,7 +793,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
   });
 
   const inv = f.inventory ?? {};
-  return {
+  const sheet: SheetData = {
     format: FORMAT,
     version: FORMAT_VERSION,
     rules: normalizeRulesId(f.rules),
@@ -735,10 +810,9 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
     inventory: {
       ...readGear(rules, inv),
       items: (Array.isArray(inv.items) ? inv.items : []).flatMap((x: unknown) => readItem(rules, x)),
-      equipped: readEquipped(inv.equipped),
-      book: (Array.isArray(inv.book) ? inv.book : []).map((b: any) => readMagic(rules, preparedOf(cls)?.list.holds?.system, b)),
-      prepared: (Array.isArray(inv.prepared) ? inv.prepared : []).map((p: any) => ({ ...readMagic(rules, preparedOf(cls)?.list.holds?.system, p), spent: p?.spent === true }))
+      equipped: readEquipped(inv.equipped)
     },
+    resources: readHoldings(rules, cls, f.resources ?? oldMagic(cls, inv)),
     followers: (Array.isArray(f.followers) ? f.followers : []).map((x: any) => {
       const base = blankFollowerFields(rules, x?.kind === 'beast' ? 'beast' : 'follower');
       return { ...base, ...x, kind: base.kind, id: typeof x?.id === 'string' ? x.id : base.id, abilities: { ...base.abilities, ...x?.abilities } };
@@ -746,6 +820,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
     knowledge: readKnowledge(f.knowledge),
     notes: String(f.notes ?? '')
   };
+  return intoBooks(rules, cls, sheet);
 }
 
 // Accepts one sheet, a bundle from "Export all", or a plain array of sheets. `existing` finds the
@@ -768,11 +843,10 @@ export function writeSheet(d: SheetData): object {
       ...inv,
       armor: inv.armor.map(compactArmor),
       weapons: inv.weapons.map(compactWeapon),
-      items: inv.items.map(compactItem),
-      ...(inv.equipped ? { equipped: inv.equipped } : {}),
-      book: inv.book.map((b) => compactMagic(rules, b)),
-      prepared: inv.prepared.map((b) => compactMagic(rules, b))
-    }
+      items: inv.items.map((i) => ({ ...compactItem(i), ...(i.entries ? { entries: i.entries.map((b) => compactMagic(rules, b)) } : {}) })),
+      ...(inv.equipped ? { equipped: inv.equipped } : {})
+    },
+    resources: Object.fromEntries(Object.entries(d.resources).map(([id, h]) => [id, Array.isArray(h) ? h.map((b) => ('tag' in b && b.tag ? { tag: b.tag, circle: b.circle, spent: (b as Preparation).spent } : compactMagic(rules, b))) : h]))
   };
 }
 
@@ -828,7 +902,9 @@ function joinParts(raw: object, existing?: (id: string) => SheetData | undefined
     class: have.includes('stats') ? stats.class : base.class,
     abilities: have.includes('stats') ? stats.abilities : base.abilities,
     followers: have.includes('stats') ? stats.followers : base.followers,
-    inventory: have.includes('gear') ? f.gear : base.inventory,
+    // The gear part carries resources beside the inventory (preparations are things you carry).
+    inventory: have.includes('gear') ? withoutKey(f.gear, 'resources') : base.inventory,
+    resources: have.includes('gear') ? f.gear?.resources : base.resources,
     knowledge: have.includes('knowledge') ? f.knowledge : base.knowledge
   };
 }
@@ -846,7 +922,7 @@ export function writeParts(d: SheetData, parts: readonly Part[] = PARTS): Record
   };
   if (parts.includes('flavor')) out.flavor = { name: w.name, portrait: w.portrait, notes: w.notes };
   if (parts.includes('stats')) out.stats = { origin: w.origin, ...(w.subtype ? { subtype: w.subtype } : {}), ...(w.form ? { form: w.form } : {}), class: w.class, abilities: w.abilities, followers: w.followers };
-  if (parts.includes('gear')) out.gear = w.inventory;
+  if (parts.includes('gear')) out.gear = { ...w.inventory, resources: w.resources };
   if (parts.includes('knowledge')) out.knowledge = w.knowledge;
   return out;
 }

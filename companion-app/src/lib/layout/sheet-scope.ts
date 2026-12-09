@@ -3,9 +3,9 @@
 // under d.*. E9 and Materia Mundi keep their own rules engine (rules.ts), so d.* is that engine's
 // results as plain data; a root with only derive.json fills d.* from its tables instead.
 import { WORN_SLOTS, damage as dice, grips, itemLabel, twoHandsOnly, type WeaponItem } from '../gear';
-import { byCircle } from '../resources';
+import { byCircle, entriesOf, listEntries, resourcesOf } from '../resources';
 import type { SheetView } from '../render';
-import { writeParts } from '../sheet';
+import { writeParts, type Preparation } from '../sheet';
 import { meOf } from '../character';
 import { originLabel } from '../../rules/rules';
 import type { Scope } from './values';
@@ -22,10 +22,14 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const inv = data.inventory;
   const g = v.gear;
   const parts = JSON.parse(JSON.stringify(writeParts(data))) as Record<string, unknown>;
+  // The class's list and slots pool, held under their ids (empty for a class without prepared magic).
+  const prepared = v.prep ? entriesOf<Preparation>(data.resources, v.prep.pool.id) : [];
+  // A list known whole prints nothing; one kept in books prints what they hold.
+  const book = v.prep && !v.prep.list.all ? listEntries(v.c.rules, v.prep.list, data) : [];
 
   // Preparations and empty slots together, by circle; filled slots come before empty ones of the same circle.
   const prepLines = [
-    ...byCircle(inv.prepared).map(({ entry, i }) => ({ filled: true, i, circle: entry.circle, magic: entry.magic, spent: entry.spent })),
+    ...byCircle(prepared).map(({ entry, i }) => ({ filled: true, i, circle: entry.circle, magic: entry.magic, spent: entry.spent })),
     ...v.emptySlots.map((circle) => ({ filled: false, i: -1, circle, magic: '', spent: false }))
   ].sort((a, b) => a.circle - b.circle || Number(!a.filled) - Number(!b.filled));
   const prepRows = frame.edit ? 5 : 6;
@@ -93,6 +97,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     cls: { name: v.cls.name, book: v.cls.book ?? rules.name, page: v.cls.page, martial: v.cls.martial ?? '' },
     // Empty for a class without prepared magic.
     magic: { prepared: v.prep ? `${v.prep.pool.label}s` : '', book: v.prep?.list.label ?? '' },
+    // "yes" when the class keeps any lists or pools (rules "resources"), for a layout's hexmarch-if.
+    resources: { any: resourcesOf(v.cls) ? 'yes' : '' },
     magicBlocked: blocked,
     prepLines: prepLines.slice(0, prepShown).map((l) => ({
       ...l,
@@ -117,8 +123,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     })),
     magicItems: v.magic.map((m) => ({ source: m.source, text: m.text })),
     items: inv.items.map((i) => ({ label: itemLabel(i) })),
-    prepared: byCircle(inv.prepared).map(({ entry: p }) => ({ box: p.spent ? '☒' : '☐', circle: v.circle(p.circle), magic: p.magic })),
-    book: byCircle(inv.book).map(({ entry: b }) => ({ circle: v.circle(b.circle), magic: b.magic })),
+    prepared: byCircle(prepared).map(({ entry: p }) => ({ box: p.spent ? '☒' : '☐', circle: v.circle(p.circle), magic: p.magic })),
+    book: byCircle(book).map(({ entry: b }) => ({ circle: v.circle(b.circle), magic: b.magic })),
     followers: data.followers.map((f) => ({
       name: f.name,
       kind: f.kind === 'beast' ? `${f.hitDice} HD beast` : f.classId && rules.hasClass(f.classId) ? `L${f.level} ${f.origin && rules.hasOrigin(f.origin) ? rules.getOrigin(f.origin).name + ' ' : ''}${rules.getClass(f.classId).name}` : `L${f.level}`,

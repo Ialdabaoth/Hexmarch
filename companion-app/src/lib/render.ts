@@ -6,7 +6,7 @@ import type { SheetData } from './sheet';
 import type { DamagePart } from './checks';
 import type { RollMod } from './roll-mods';
 import { originLabel, type CheckDice } from '../rules/rules';
-import { checkPreparations, emptySlots, poolEffect, preparedOf, rankShort } from './resources';
+import { checkPreparations, emptySlots, entriesOf, poolEffect, preparedOf, rankShort } from './resources';
 import { attributeGroups } from './attributes';
 
 export function sheetView(data: SheetData, live?: LiveState) {
@@ -32,7 +32,7 @@ export function sheetView(data: SheetData, live?: LiveState) {
     // What stops prepared magic being cast, e.g. a wizard's chain mail: the item's name.
     magicBlockedBy: effect.blockedBy,
     // The circle of each slot this level hasn't filled yet (spent preparations still fill theirs).
-    emptySlots: prep ? emptySlots(checkPreparations(prep.pool.table ?? [], classLevel(c, prep.owner), data.inventory.prepared, effect.penalty, prep.pool.holds)) : [],
+    emptySlots: prep ? emptySlots(checkPreparations(prep.pool.table ?? [], classLevel(c, prep.owner), entriesOf(data.resources, prep.pool.id), effect.penalty, prep.pool.holds)) : [],
     // Every attribute group the rules give, with values (rules.json "attributes").
     groups: attributeGroups(c),
     abilities: c.rules.abilities.map((a) => ({ ...a, score: signed(c.abilities[a.id]), threshold: saveThreshold(c, a.id) })),

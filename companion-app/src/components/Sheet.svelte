@@ -23,6 +23,8 @@
   import type { RollMod } from '../lib/roll-mods';
   import Followers from './Followers.svelte';
   import Magic from './Magic.svelte';
+  import Pools from './Pools.svelte';
+  import { preparedOf } from '../lib/resources';
   import Effects from './Effects.svelte';
   import MagicItems from './MagicItems.svelte';
   import XpPanel from './XpPanel.svelte';
@@ -250,7 +252,7 @@
   {/if}
   {/snippet}
 
-  {#snippet magic(_value?: unknown)}<Magic character={c!} />{/snippet}
+  {#snippet magic(_value?: unknown)}{#if preparedOf(c!.rules.getClass(c!.classId))}<Magic character={c!} />{/if}<Pools character={c!} />{/snippet}
 
   {#snippet retinue(_value?: unknown)}<Followers character={c!} />{/snippet}
 

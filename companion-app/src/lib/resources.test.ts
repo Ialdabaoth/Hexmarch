@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { byCircle, checkPreparations, emptySlots, listLimit, poolEffect } from './resources';
-import type { ClassResources } from '../rules/rules';
+import { byCircle, castableWith, checkPreparations, costOf, listEntries, prepTags, counterMax, emptySlots, ensureHoldings, listLimit, poolEffect, refreshPools, usedOf, type Holdings } from './resources';
+import { RULESETS, type CharacterClass, type ClassResources, type ResourcePool } from '../rules/rules';
 
 const STD = [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]];
 const c = (...circles: number[]) => circles.map((circle) => ({ circle }));
@@ -81,5 +81,50 @@ describe('byCircle', () => {
   it('orders by circle, keeping sheet indexes and the added order within a circle', () => {
     const list = [{ circle: 2, magic: 'a' }, { circle: 1, magic: 'b' }, { circle: 2, magic: 'c' }, { circle: 1, magic: 'd' }];
     expect(byCircle(list).map(({ entry, i }) => `${entry.magic}${i}`)).toEqual(['b1', 'd3', 'a0', 'c2']);
+  });
+});
+
+describe('counter and free pools (CHARACTER_MODEL 4.3)', () => {
+  const points: ResourcePool = { id: 'points', label: 'Spell points', kind: 'counter', rank: 'circle', from: 'spellbook', max: [4, 6, 9], cost: { map: { '1': 1, '2': 2, '3': 3 } }, refresh: 'rest' };
+  const sage = {
+    id: 'sage', name: 'Sage', kind: 'magic-user', page: 1, hitDieBonus: 0, gear: '', features: [],
+    resources: { lists: [{ id: 'spellbook', label: 'Spellbook', rank: 'circle' }], pools: [points, { id: 'cantrips', label: 'Cantrip', kind: 'free', from: 'spellbook' }, { id: 'prepared', label: 'Prepared spell', kind: 'slots', from: 'spellbook', table: [[1]], refresh: 'rest' }] }
+  } as CharacterClass;
+  const e9 = RULESETS.find((r) => r.id === 'e9')!;
+
+  it('gives the sheet a place for each list and pool, keeping what it holds', () => {
+    expect(ensureHoldings(sage, { spellbook: [{ magic: 'Light', circle: 1 }] })).toEqual({ spellbook: [{ magic: 'Light', circle: 1 }], points: { used: 0 }, prepared: [] });
+  });
+  it('sizes a counter by level, less effects', () => {
+    expect(counterMax(points, 2)).toBe(6);
+    expect(counterMax(points, 9)).toBe(9);
+    expect(counterMax(points, 2, 2)).toBe(4);
+    expect(counterMax({ ...points, max: 3 }, 5)).toBe(3);
+  });
+  it('costs by rank, 1 when the rules give none', () => {
+    expect(costOf(e9, points, 3)).toBe(3);
+    expect(costOf(e9, { ...points, cost: undefined }, 3)).toBe(1);
+  });
+  it('refreshes every pool the event brings back', () => {
+    const held: Holdings = { spellbook: [], points: { used: 3 }, prepared: [{ magic: 'Light', circle: 1, spent: true }] };
+    expect(refreshPools(sage, held, 'rest')).toEqual(['Spell points', 'Prepared spell']);
+    expect(usedOf(held, 'points')).toBe(0);
+    expect(held.prepared).toEqual([{ magic: 'Light', circle: 1, spent: false }]);
+    expect(refreshPools(sage, held, 'day')).toEqual([]);
+  });
+});
+
+describe('lists known whole and pools prepared by tag (2E priests and druids)', () => {
+  const mm = RULESETS.find((r) => r.id === 'mm')!;
+  const glamours = { id: 'glamours', label: 'Glamours', holds: { system: 'primal' }, rank: 'circle', all: true };
+
+  it('a list known whole is every catalog entry it holds', () => {
+    const all = listEntries(mm, glamours, { resources: {}, inventory: { items: [] } });
+    expect(all.length).toBe(mm.equipment.magicOf('primal').length);
+    expect(all.map((e) => e.magic)).toContain('Earthquake');
+  });
+  it('offers each first tag, and casts any entry of the tag up to the slot circle', () => {
+    expect(prepTags(mm, glamours)).toEqual(['Air', 'Beast', 'Dream', 'Flame', 'Song', 'Stone', 'Water', 'Wood', 'Wyrd']);
+    expect(castableWith(mm, glamours, { tag: 'Stone', circle: 2 }).map((e) => e.magic)).toEqual(['Iron Ward', 'Tremorsense']);
   });
 });

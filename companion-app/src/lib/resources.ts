@@ -3,6 +3,17 @@
 // and refreshes. Heph 2026-12-09: nothing about circles, books or armor is the app's own.
 
 import type { CharacterClass, ClassResources, RankDef, ResourceList, ResourcePool, Ruleset } from '../rules/rules';
+import type { BookEntry, Preparation } from './sheet';
+import { magicLevels, resolveItem } from '../equipment/equipment';
+import type { CarriedItem } from './gear';
+
+// What a character holds of each list and pool, by its id (CHARACTER_MODEL 4.6): a list's entries, a slots pool's
+// preparations, a counter's uses. A free pool keeps nothing.
+export interface Counter {
+  used: number;
+}
+export type Holding = BookEntry[] | Preparation[] | Counter;
+export type Holdings = Record<string, Holding>;
 
 export interface SlotCheck {
   // Slots allowed of each rank at this level; index 0 is the lowest rank.
@@ -83,8 +94,108 @@ function matchArmor(types: string[], on: Wearing): string | undefined {
   return shield ? (shield.name ?? 'shield') : undefined;
 }
 
-// A class's prepared magic as the sheet keeps it today: its first list is the sheet's "book" and the first slots
-// pool filled from it is "prepared" (CHARACTER_MODEL 4.6 moves sheets to keys by id in a later slice).
+// A class's resources and the class part they belong to, whose level sizes them (dual-classing).
+export function resourcesOf(cls: CharacterClass): { res: ClassResources; owner: string } | undefined {
+  const owner = (cls.parts ?? [cls]).find((p) => p.resources) ?? cls;
+  return owner.resources ? { res: owner.resources, owner: owner.id } : undefined;
+}
+
+// Give the sheet a place for every list and pool the class has that it doesn't hold yet (a new character, or a
+// second class taken in play). What it already holds stays, even for a class it no longer has.
+export function ensureHoldings(cls: CharacterClass, held: Holdings): Holdings {
+  const res = resourcesOf(cls)?.res;
+  for (const l of res?.lists ?? []) if (!l.all && l.in !== 'item') held[l.id] ??= [];
+  for (const p of res?.pools ?? []) {
+    if (p.kind === 'slots') held[p.id] ??= [];
+    else if (p.kind === 'counter') held[p.id] ??= { used: 0 };
+  }
+  return held;
+}
+
+// A list's entries or a slots pool's preparations; empty when the sheet holds none.
+export function entriesOf<T extends BookEntry = BookEntry>(held: Holdings, id: string): T[] {
+  const h = held[id];
+  return Array.isArray(h) ? (h as T[]) : [];
+}
+
+// A list's entries: what the sheet holds, or for a list known whole ("all"), every catalog entry it holds, lowest
+// rank first, at its lowest rank.
+// A list kept in items is everything written in the books the character carries.
+export function listEntries(rules: Ruleset, list: ResourceList, data: { resources: Holdings; inventory: { items: CarriedItem[] } }): BookEntry[] {
+  if (list.in === 'item') return holdersOf(list, data.inventory.items).flatMap((i) => i.entries ?? []);
+  if (!list.all) return entriesOf(data.resources, list.id);
+  return catalogOf(rules, list).map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
+}
+
+// The carried items a list is kept in: those whose equipment entry "holds" its id (a wizard's spellbooks).
+export function holdersOf(list: ResourceList, items: CarriedItem[]): CarriedItem[] {
+  return list.in === 'item' ? items.filter((i) => resolveItem(i.ref)?.holds === list.id) : [];
+}
+
+// What the equipment files offer a list, with the ranks each entry can be had at, lowest first.
+export function catalogOf(rules: Ruleset, list: ResourceList) {
+  return rules.equipment
+    .magicOf(list.holds?.system)
+    .map((m) => ({ ...m, levels: magicLevels(m, rules.magicSystem(m.system)) }))
+    .filter((m) => m.levels.length)
+    .sort((a, b) => a.levels[0] - b.levels[0] || a.name.localeCompare(b.name));
+}
+
+// The tags a "prepares": "tag" pool can be prepared with: the first tag of each entry of its list, in book order.
+export function prepTags(rules: Ruleset, list: ResourceList): string[] {
+  return [...new Set(catalogOf(rules, list).map((m) => m.tags?.[0]).filter((t): t is string => !!t))].sort();
+}
+
+// What a slot prepared with a tag can cast: entries of the list whose first tag is the slot's, at its rank or lower.
+export function castableWith(rules: Ruleset, list: ResourceList, slot: { tag?: string; circle: number }): BookEntry[] {
+  return catalogOf(rules, list)
+    .filter((m) => m.tags?.[0] === slot.tag && m.levels[0] <= slot.circle)
+    .map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
+}
+
+// A counter pool's uses so far (read only; setUsed changes it).
+export function usedOf(held: Holdings, id: string): number {
+  const h = held[id];
+  return h && !Array.isArray(h) ? h.used : 0;
+}
+export function setUsed(held: Holdings, id: string, used: number) {
+  const h = held[id];
+  if (h && !Array.isArray(h)) h.used = Math.max(0, used);
+  else held[id] = { used: Math.max(0, used) };
+}
+
+// How many a counter holds at this level, less what effects take off.
+export function counterMax(pool: ResourcePool, level: number, less = 0): number {
+  const max = Array.isArray(pool.max) ? (atLevel(pool.max, level) ?? 0) : (pool.max ?? 0);
+  return Math.max(0, max - less);
+}
+
+// What spending an entry of this rank costs a counter: the rules' cost map, keyed by the rank's value; 1 by default.
+export function costOf(rules: Ruleset, pool: ResourcePool, rank: number): number {
+  if (!pool.cost) return 1;
+  const value = rankOf(rules, pool.cost.rank ?? pool.rank).values?.[rank - 1] ?? rank;
+  return pool.cost.map[String(value)] ?? 1;
+}
+
+// The pools a rules event brings back (E9's rest): spent slots are made again and counters filled. The labels of
+// those that changed.
+export function refreshPools(cls: CharacterClass, held: Holdings, event: string): string[] {
+  const done: string[] = [];
+  for (const p of resourcesOf(cls)?.res.pools ?? []) {
+    if (p.refresh !== event) continue;
+    if (p.kind === 'slots') {
+      const spent = entriesOf<Preparation>(held, p.id).filter((e) => e.spent);
+      for (const e of spent) e.spent = false;
+      if (spent.length) done.push(p.label);
+    } else if (p.kind === 'counter' && usedOf(held, p.id)) {
+      setUsed(held, p.id, 0);
+      done.push(p.label);
+    }
+  }
+  return done;
+}
+
+// A class's prepared magic: the first slots pool that is filled from a list, and that list.
 export interface Prepared {
   res: ClassResources;
   list: ResourceList;
@@ -93,11 +204,10 @@ export interface Prepared {
   owner: string;
 }
 export function preparedOf(cls: CharacterClass): Prepared | undefined {
-  const owner = (cls.parts ?? [cls]).find((p) => p.resources) ?? cls;
-  const res = owner.resources;
-  const pool = res?.pools?.find((p) => p.kind === 'slots' && p.from);
-  const list = pool && res?.lists?.find((l) => l.id === pool.from);
-  return res && pool && list ? { res, list, pool, owner: owner.id } : undefined;
+  const found = resourcesOf(cls);
+  const pool = found?.res.pools?.find((p) => p.kind === 'slots' && p.from);
+  const list = pool && found?.res.lists?.find((l) => l.id === pool.from);
+  return found && pool && list ? { res: found.res, list, pool, owner: found.owner } : undefined;
 }
 
 // A rank's values, names and short names (rules.json "ranks"); a rank the rules don't declare counts 1, 2, 3.

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { preparedOf } from '../lib/resources';
+  import { entriesOf, preparedOf } from '../lib/resources';
+  import type { Preparation } from '../lib/sheet';
   import { app } from '../lib/app.svelte';
   import { rollEntry } from '../lib/layout/roll';
   import { sheetView, type RollRequest } from '../lib/render';
@@ -25,8 +26,8 @@
 
   // Use a preparation, or prepare a spent one again (it keeps its slot).
   function togglePrep(i: number) {
-    const p = active?.data.inventory.prepared[i];
     const prep = active && preparedOf(active.rules.getClass(active.classId));
+    const p = prep ? entriesOf<Preparation>(active.data.resources, prep.pool.id)[i] : undefined;
     if (!p || !prep) return;
     p.spent = !p.spent;
     app.persist();

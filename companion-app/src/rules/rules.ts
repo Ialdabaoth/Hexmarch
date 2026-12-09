@@ -491,6 +491,12 @@ export interface ResourceList {
   rank?: string;
   // How many it may hold at each level from 1; null means any number.
   size?: (number | null)[];
+  // Known without learning: every catalog entry "holds" matches is in it, and the sheet keeps none (2E priests'
+  // miracles, druids' glamours).
+  all?: boolean;
+  // Kept in things you carry, not in your head: "item" = the list is what is written in the carried items whose
+  // equipment entry "holds" this list's id (a wizard's spellbooks). Lose the book, lose the spells.
+  in?: 'item';
 }
 export interface ResourcePool {
   id: string;
@@ -504,11 +510,18 @@ export interface ResourcePool {
   table?: number[][];
   // slots: "lower" = a slot holds its rank or any lower one, "same" = only its own.
   holds?: 'lower' | 'same';
+  // slots: what a slot is prepared with. "entry" (the default) = one entry of the list; "tag" = a tag and a rank,
+  // and using it casts any entry of the list whose first tag matches, at that rank or lower (2E druid talismans).
+  prepares?: 'entry' | 'tag';
   // The rules event that brings it back (rules.json "events").
   refresh?: string;
+  // counter: how many it holds, by level from 1 (or one number for every level).
+  max?: number | number[];
+  // counter: what spending an entry of the "from" list costs, by its rank value; 1 when left out.
+  cost?: { rank?: string; map: Record<string, number> };
 }
 export interface ResourceEffect {
-  // less: slots taken off each rank of this pool.
+  // less: slots taken off each rank of this pool (a counter: off its max, from the first number).
   pool?: string;
   less?: number[];
   // This pool can't be spent while the condition holds.

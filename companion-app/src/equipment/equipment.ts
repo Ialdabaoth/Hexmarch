@@ -33,6 +33,9 @@ export interface EquipmentItem {
   // Gear: what one counts as ("quiver of 20"), and pockets for containers.
   stack?: string;
   slots?: number;
+  // A book or other thing written in: the id of the rules list (class "resources") whose entries it carries,
+  // e.g. "spellbook". Lose the item and you lose what is in it.
+  holds?: string;
 }
 
 // A kind of magic: whatever ids the ruleset's rules.json "magic".systems name (arcane, divine, ...).
