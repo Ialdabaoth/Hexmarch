@@ -6,13 +6,22 @@ import { CORE_RULES } from '../../rules/core-modules';
 import { scopeCss } from './css';
 import { LayoutError, parseLayout, type LNode } from './parse';
 
-export const SURFACES = ['card-front', 'card-back', 'page-1', 'page-2', 'page-3', 'card-magic', 'card-magic-back', 'creature-back'] as const;
-// Index cards for one entry each (3 x 5 in, Heph 2026-12-08): card-magic is a spell, miracle, glamour or dweomer, and
-// card-magic-back, when the layout has one, its back.
-export const ENTRY_CARDS = ['card-magic', 'card-magic-back'] as const;
-// The letter pages, printed in order; a page after the first prints only when its layout shows something.
-export const PAGES = ['page-1', 'page-2', 'page-3'] as const;
-export type Surface = (typeof SURFACES)[number];
+// A surface is any layout file a module names (card-front.html, card-magic.html, page-2.html): the module says what
+// each is for in layout/layout.json (Heph 2026-12-08: the card layout is the module's). The Companion knows the roles:
+// card-front and card-back are a character's (and a creature's) card, creature-back a creature card's back, page-N the
+// letter pages in order, and layout.json "cards" names the surfaces that print one entry each (its "magic" card).
+export const SURFACE_NAME = /^[a-z][a-z0-9-]*$/;
+export type Surface = string;
+// The letter pages of a layout, in order; a page after the first prints only when its layout shows something.
+export const pagesOf = (lay: Layout | undefined): string[] =>
+  Object.keys(lay?.surfaces ?? {}).filter((s) => /^page-\d+$/.test(s)).sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
+
+// A printed surface's size in inches (layout.json "sizes").
+export interface Size { width: number; height: number }
+// An entry card: the surface its front is drawn on and, when it has one, its back.
+export interface EntryCard { front: string; back?: string }
+// layout/layout.json: the surfaces' printed sizes and the entry cards.
+export interface LayoutInfo { sizes?: Record<string, Size>; cards?: Record<string, EntryCard> }
 
 export interface Layout {
   module: string;
@@ -27,22 +36,44 @@ export interface Layout {
   art: Partial<Record<Surface, string>>;
   // An entry card's art as SVG source, drawn inline so layout.css can colour it (--card-ornament, --card-line).
   artSvg: Partial<Record<Surface, string>>;
+  sizes: Record<string, Size>;
+  cards: Record<string, EntryCard>;
   problems: string[];
+}
+
+// The surfaces that print one entry each, fronts and backs.
+export const entrySurfaces = (lay: Layout): string[] => Object.values(lay.cards).flatMap((c) => [c.front, ...(c.back ? [c.back] : [])]);
+
+// A surface's size as CSS: --sheet-w and --sheet-h in inches, --sheet-ar its aspect ratio; and the @page rule printing
+// it one per page. Undefined when the layout gives no size.
+export function sizeStyle(lay: Layout | undefined, surface: string): string | undefined {
+  const z = lay?.sizes[surface];
+  return z ? `--sheet-w:${z.width}in;--sheet-h:${z.height}in;--sheet-ar:${z.width} / ${z.height}` : undefined;
+}
+export function pageRule(lay: Layout | undefined, surface: string, margin = '0'): string {
+  const z = lay?.sizes[surface];
+  return z ? `@page { size: ${z.width}in ${z.height}in; margin: ${margin}; }` : '';
+}
+// "5×3": a surface's size for labels.
+export function sizeLabel(lay: Layout | undefined, surface: string): string {
+  const z = lay?.sizes[surface];
+  return z ? `${z.width}×${z.height}` : '';
 }
 
 const html = import.meta.glob<string>('../../../../modules/*/layout/*.html', { eager: true, query: '?raw', import: 'default' });
 const artFiles = import.meta.glob<string>(['../../../../modules/*/layout/page-*.svg', '../../../../modules/*/layout/card-*.svg'], { eager: true, query: '?url', import: 'default' });
 const cardSvgs = import.meta.glob<string>('../../../../modules/*/layout/card-*.svg', { eager: true, query: '?raw', import: 'default' });
 const styles = import.meta.glob<string>('../../../../modules/*/layout/layout.css', { eager: true, query: '?raw', import: 'default' });
+const infos = import.meta.glob<LayoutInfo>('../../../../modules/*/layout/layout.json', { eager: true, import: 'default' });
 
-export function buildLayout(module: string, files: Record<string, string>, css = '', art: Layout['art'] = {}, artSvg: Layout['artSvg'] = {}): Layout {
+export function buildLayout(module: string, files: Record<string, string>, css = '', art: Layout['art'] = {}, artSvg: Layout['artSvg'] = {}, info: LayoutInfo = {}): Layout {
   const scope = `lay-${module}`;
   const problems: string[] = [];
   const surfaces: Layout['surfaces'] = {};
   for (const [name, src] of Object.entries(files)) {
     const surface = name.replace(/\.html$/, '') as Surface;
-    if (!(SURFACES as readonly string[]).includes(surface)) {
-      problems.push(`${name}: not a surface (${SURFACES.join(', ')})`);
+    if (!SURFACE_NAME.test(surface)) {
+      problems.push(`${name}: a surface's name is lowercase letters, digits and hyphens`);
       continue;
     }
     try {
@@ -59,7 +90,17 @@ export function buildLayout(module: string, files: Record<string, string>, css =
     if (!(e instanceof LayoutError)) throw e;
     problems.push(e.message);
   }
-  return { module, modules: [module], scope, surfaces, css: scoped, art, artSvg, problems };
+  const sizes: Record<string, Size> = {};
+  for (const [k, z] of Object.entries(info.sizes ?? {})) {
+    if (z && typeof z.width === 'number' && typeof z.height === 'number' && z.width > 0 && z.height > 0) sizes[k] = { width: z.width, height: z.height };
+    else problems.push(`layout.json: the size of "${k}" needs a width and height in inches`);
+  }
+  const cards: Record<string, EntryCard> = {};
+  for (const [k, c] of Object.entries(info.cards ?? {})) {
+    if (c && typeof c.front === 'string') cards[k] = { front: c.front, ...(typeof c.back === 'string' ? { back: c.back } : {}) };
+    else problems.push(`layout.json: the "${k}" card needs a front`);
+  }
+  return { module, modules: [module], scope, surfaces, css: scoped, art, artSvg, sizes, cards, problems };
 }
 
 function fromFiles(): Record<string, Layout> {
@@ -69,7 +110,7 @@ function fromFiles(): Record<string, Layout> {
     if (m) (byModule[m[1]] ??= {})[m[2]] = src;
   }
   // A module may bring only a stylesheet or art (to colour or redraw e9-core's surfaces).
-  for (const path of [...Object.keys(styles), ...Object.keys(artFiles)]) {
+  for (const path of [...Object.keys(styles), ...Object.keys(artFiles), ...Object.keys(infos)]) {
     const m = /modules\/([^/]+)\/layout\//.exec(path);
     if (m) byModule[m[1]] ??= {};
   }
@@ -78,15 +119,16 @@ function fromFiles(): Record<string, Layout> {
     const css = Object.entries(styles).find(([p]) => p.includes(`/modules/${module}/layout/`))?.[1] ?? '';
     const art: Layout['art'] = {};
     for (const [p, url] of Object.entries(artFiles)) {
-      const m = new RegExp(`/modules/${module}/layout/(page-\\d|card-[a-z-]+)\\.svg$`).exec(p);
-      if (m && ([...PAGES, ...ENTRY_CARDS] as readonly string[]).includes(m[1])) art[m[1] as Surface] = url;
+      const m = new RegExp(`/modules/${module}/layout/(page-\\d+|card-[a-z0-9-]+)\\.svg$`).exec(p);
+      if (m) art[m[1]] = url;
     }
     const artSvg: Layout['artSvg'] = {};
     for (const [p, src] of Object.entries(cardSvgs)) {
-      const m = new RegExp(`/modules/${module}/layout/(card-[a-z-]+)\\.svg$`).exec(p);
-      if (m && (ENTRY_CARDS as readonly string[]).includes(m[1])) artSvg[m[1] as Surface] = src.replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<!--[^]*?-->/g, '').trim();
+      const m = new RegExp(`/modules/${module}/layout/(card-[a-z0-9-]+)\\.svg$`).exec(p);
+      if (m) artSvg[m[1]] = src.replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<!--[^]*?-->/g, '').trim();
     }
-    out[module] = buildLayout(module, files, css, art, artSvg);
+    const info = Object.entries(infos).find(([p]) => p.includes(`/modules/${module}/layout/`))?.[1] ?? {};
+    out[module] = buildLayout(module, files, css, art, artSvg, info);
     for (const p of out[module].problems) console.warn(`Layout ${module}: ${p}`);
   }
   return out;
@@ -104,6 +146,8 @@ export function layer(base: Layout, top: Layout): Layout {
     css: [base.css, top.css].filter(Boolean).join('\n'),
     art: { ...base.art, ...top.art },
     artSvg: { ...base.artSvg, ...top.artSvg },
+    sizes: { ...base.sizes, ...top.sizes },
+    cards: { ...base.cards, ...top.cards },
     problems: [...base.problems, ...top.problems]
   };
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LayoutError, keysIn, parseLayout } from './parse';
 import { scopeCss } from './css';
 import { has, lookup, show, truthy } from './values';
-import { ENTRY_CARDS, LAYOUTS, SURFACES, buildLayout, layer, layoutFor } from './layouts';
+import { LAYOUTS, buildLayout, entrySurfaces, layer, layoutFor, pagesOf, sizeStyle } from './layouts';
 import { sheetScope } from './sheet-scope';
 import { sheetView } from '../render';
 import { createSheet } from '../sheet';
@@ -91,7 +91,10 @@ describe('the E9 layout', () => {
   it('loads cleanly, with every surface but the magic card and its back (each game draws its own: mm-core has them)', () => {
     const e9 = LAYOUTS['e9-core'];
     expect(e9.problems).toEqual([]);
-    expect(Object.keys(e9.surfaces).sort()).toEqual(SURFACES.filter((s) => !s.startsWith('card-magic')).sort());
+    expect(Object.keys(e9.surfaces).sort()).toEqual(['card-back', 'card-front', 'creature-back', 'page-1', 'page-2', 'page-3']);
+    expect(pagesOf(e9)).toEqual(['page-1', 'page-2', 'page-3']);
+    expect(e9.sizes['card-front']).toEqual({ width: 5, height: 3 });
+    expect(e9.cards).toEqual({});
     expect(e9.css).toContain('.lay-e9-core .face .name');
     expect(layoutFor('e9')?.module).toBe('e9-core');
     expect(layoutFor('mm')?.modules).toEqual(['mm-core', 'e9-core']);
@@ -102,8 +105,8 @@ describe('the E9 layout', () => {
       for (const edit of [true, false]) {
         const scope = sheetScope(sheetView(s), { live: edit, edit });
         for (const [surface, nodes] of Object.entries(LAYOUTS['e9-core'].surfaces)) {
-          if ([...ENTRY_CARDS, 'creature-back'].includes(surface)) continue;  // a card's scope is its entry (card-scope.test.ts, creature-scope.test.ts)
-          for (const k of keysIn(nodes)) if (!k.local) expect(has(scope, k.key), `${s.name}: ${k.key}`).toBe(true);
+          if ([...entrySurfaces(layoutFor('mm')!), 'creature-back'].includes(surface)) continue;  // a card's scope is its entry (card-scope.test.ts, creature-scope.test.ts)
+          for (const k of keysIn(nodes!)) if (!k.local) expect(has(scope, k.key), `${s.name}: ${k.key}`).toBe(true);
         }
       }
     }
@@ -130,7 +133,7 @@ describe('the E9 layout', () => {
   });
 
   it('reports a broken layout instead of failing', () => {
-    const l = buildLayout('x', { 'card-front.html': '<script></script>', 'cover.html': '' }, '.a { background: url(x) }');
+    const l = buildLayout('x', { 'card-front.html': '<script></script>', 'Cover Page.html': '' }, '.a { background: url(x) }');
     expect(l.problems).toHaveLength(3);
     expect(l.surfaces['card-front']).toBeUndefined();
   });
@@ -156,5 +159,16 @@ describe('layered layouts', () => {
     expect(mm.surfaces['card-front']).toBe(LAYOUTS['e9-core'].surfaces['card-front']);
     expect(mm.modules.at(-1)).toBe('e9-core');
   });
-});
 
+  it("takes card sizes and entry cards from the module's layout.json (Heph 2026-12-08: the card layout is the module's)", () => {
+    const mm = layoutFor('mm')!;
+    expect(mm.cards.magic).toEqual({ front: 'card-magic', back: 'card-magic-back' });
+    expect(mm.sizes['card-magic']).toEqual({ width: 3, height: 5 });
+    expect(mm.sizes['card-front']).toEqual({ width: 5, height: 3 });
+    expect(sizeStyle(mm, 'card-magic')).toContain('--sheet-w:3in');
+    const tarot = buildLayout('tarot', { 'card-tarot.html': '<div></div>' }, '', {}, {}, { sizes: { 'card-tarot': { width: 2.75, height: 4.75 } }, cards: { magic: { front: 'card-tarot' } } });
+    expect(tarot.problems).toEqual([]);
+    expect(tarot.cards.magic.back).toBeUndefined();
+    expect(buildLayout('bad', {}, '', {}, {}, { sizes: { x: { width: 0, height: 2 } } }).problems.length).toBe(1);
+  });
+});

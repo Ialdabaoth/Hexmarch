@@ -3,10 +3,13 @@
   import { resolve, type MagicEntry } from '../equipment/equipment';
   import { settingsRules } from '../rules/rules';
   import EntryCards from './EntryCards.svelte';
+  import { layoutFor, pageRule, sizeLabel } from '../lib/layout/layouts';
 
-  // Magic cards picked in the Rules tab's Panoply: one 3 × 5 card each, on the chosen rules' card layout.
+  // Magic cards picked in the Rules tab's Panoply: one card each, on the chosen rules' card layout (its size too).
   let { refs }: { refs: string[] } = $props();
   let rules = $derived(settingsRules(app.settings.rules));
+  let lay = $derived(layoutFor(rules.id));
+  let front = $derived(lay?.cards.magic?.front ?? '');
   let entries = $derived(refs.map((r) => resolve(r)).filter((e): e is MagicEntry => !!e && 'system' in e));
 
   function savePdf() {
@@ -17,7 +20,7 @@
   }
 </script>
 
-<svelte:head>{@html '<style>@page { size: 3in 5in; margin: 0; }</style>'}</svelte:head>
+<svelte:head>{@html `<style>${pageRule(lay, front)}</style>`}</svelte:head>
 
 <div class="no-print toolbar">
   <div class="row">
@@ -26,7 +29,7 @@
     <button class="primary" onclick={savePdf} disabled={!entries.length}>Save as PDF</button>
   </div>
   <p class="small muted">
-    {entries.length} {entries.length === 1 ? 'card' : 'cards'}, one 3×5 index card per page, portrait.
+    {entries.length} {entries.length === 1 ? 'card' : 'cards'}, one {sizeLabel(lay, front)} card per page.
     In the print dialog, choose "Save as PDF" (on iPhone, pinch out on the preview, then Share).
   </p>
 </div>

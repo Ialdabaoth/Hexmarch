@@ -3,7 +3,7 @@
   import { sheetView } from '../lib/render';
   import Postcard from './Postcard.svelte';
   import PageSheet from './PageSheet.svelte';
-  import { layoutFor } from '../lib/layout/layouts';
+  import { layoutFor, pageRule, sizeLabel } from '../lib/layout/layouts';
   import EntryCards from './EntryCards.svelte';
   import { resolve, type MagicEntry } from '../equipment/equipment';
 
@@ -14,9 +14,12 @@
 
   // The PDF's page size follows the mode: a 5×3 in card, or US letter. A page drawn as art carries its
   // own margins, so it prints edge to edge.
-  let artPages = $derived(!!view && !!layoutFor(view.c.rules.id)?.art['page-1']);
+  // Sizes are the layout's own (layout.json sizes).
+  let lay = $derived(view ? layoutFor(view.c.rules.id) : undefined);
+  let magicCard = $derived(lay?.cards.magic);
+  let artPages = $derived(!!lay?.art['page-1']);
   let pageCss = $derived(
-    mode === 'postcard' ? '@page { size: 5in 3in; margin: 0; }' : mode === 'cards' ? '@page { size: 3in 5in; margin: 0; }' : `@page { size: letter; margin: ${artPages ? 0 : '0.5in'}; }`
+    mode === 'postcard' ? pageRule(lay, 'card-front') : mode === 'cards' ? pageRule(lay, magicCard?.front ?? '') : pageRule(lay, 'page-1', artPages ? '0' : '0.5in')
   );
   // The character's magic, one card each: the book (spellbook, prayers, glamours, formulae), then what is prepared.
   let magic = $derived.by((): MagicEntry[] => {
@@ -54,12 +57,12 @@
       <button class="primary" onclick={savePdf}>Save as PDF</button>
     </div>
     <div class="modes" role="group" aria-label="Layout">
-      <button class:on={mode === 'postcard'} onclick={() => setMode('postcard')}>Postcard 3×5</button>
-      <button class:on={mode === 'page'} onclick={() => setMode('page')}>Page 8.5×11</button>
-      {#if magic.length}<button class:on={mode === 'cards'} onclick={() => setMode('cards')} title="One 3×5 card for each spell, miracle, glamour or formula this character knows or has prepared">Magic cards</button>{/if}
+      <button class:on={mode === 'postcard'} onclick={() => setMode('postcard')}>Postcard {sizeLabel(lay, 'card-front')}</button>
+      <button class:on={mode === 'page'} onclick={() => setMode('page')}>Page {sizeLabel(lay, 'page-1')}</button>
+      {#if magic.length && magicCard}<button class:on={mode === 'cards'} onclick={() => setMode('cards')} title="One {sizeLabel(lay, magicCard.front)} card for each spell, miracle, glamour or formula this character knows or has prepared">Magic cards</button>{/if}
     </div>
     <p class="small muted">
-      {mode === 'postcard' ? 'Front and back of an index card.' : mode === 'cards' ? 'One 3×5 index card per page, portrait.' : 'Letter paper; long inventories run onto more pages.'}
+      {mode === 'postcard' ? 'Front and back of an index card.' : mode === 'cards' ? `One ${sizeLabel(lay, magicCard?.front ?? '')} card per page.` : 'Letter paper; long inventories run onto more pages.'}
       In the print dialog, choose "Save as PDF" (on iPhone, pinch out on the preview, then Share).
     </p>
   </div>

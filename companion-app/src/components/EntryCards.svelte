@@ -2,15 +2,18 @@
   import { tick } from 'svelte';
   import type { Ruleset } from '../rules/rules';
   import type { MagicEntry } from '../equipment/equipment';
-  import { layoutFor } from '../lib/layout/layouts';
+  import { layoutFor, sizeStyle } from '../lib/layout/layouts';
   import { magicCardScope, magicIconSvg } from '../lib/layout/card-scope';
   import LayoutNodes, { type LayoutFrame } from './layout/LayoutNodes.svelte';
 
-  // Index cards, one entry each (Heph 2026-12-08: 3 x 5 in; a back too when the layout has one), on the ruleset's module art
+  // Index cards, one entry each (Heph 2026-12-08), at the layout's size with a back when it has one, on the ruleset's module art
   // (layout/card-magic.svg) with its values on top (card-magic.html). Text too long for its box is shrunk, down to
   // MIN of its size; past that the entry goes on over more cards ("Reincarnate (cont.)"), split between lines.
   let { rules, entries }: { rules: Ruleset; entries: MagicEntry[] } = $props();
   let lay = $derived(layoutFor(rules.id));
+  // The layout's magic card (layout.json cards.magic): its front surface, maybe a back, and their sizes.
+  let card = $derived(lay?.cards.magic);
+  let F = $derived(card?.front ?? ''), B = $derived(card?.back ?? '');
   let box: HTMLElement | undefined = $state();
   const MIN = 0.6;
   const slug = (s: string | undefined) => (s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -85,7 +88,7 @@
 
 <svelte:head>{#if lay?.css}{@html `<style data-layout="${lay.module}">${lay.css}</style>`}{/if}</svelte:head>
 
-{#if lay?.surfaces['card-magic']}
+{#if lay && card && lay.surfaces[F] && lay.sizes[F]}
   <div class="cards" bind:this={box}>
     {#each cards as c, i (c.key)}
       {#snippet slot(cls: string)}{#if magicIconSvg(c.e, lay.modules)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules), `i${i}-`)}</span>{/if}{/snippet}
@@ -93,34 +96,35 @@
       {@const frame = { actions: {}, portrait: slot } satisfies LayoutFrame}
       {@const backFrame = { actions: {}, portrait: backSlot } satisfies LayoutFrame}
       {@const look = `sys-${slug(c.e.system)} ${(c.e.tags ?? []).map((t) => `tag-${slug(t)}`).join(' ')}`}
-      <article class="entry-card {lay.scope}" data-key={c.key}>
+      <article class="entry-card {lay.scope}" data-key={c.key} style={sizeStyle(lay, F)}>
         <div class="card-face {look}">
-          {#if lay.artSvg['card-magic']}<div class="card-art">{@html ownIds(lay.artSvg['card-magic'], `c${i}-`)}</div>
-          {:else if lay.art['card-magic']}<img class="card-art" src={lay.art['card-magic']} alt="" />{/if}
-          <div class="on-card"><LayoutNodes nodes={lay.surfaces['card-magic']!} scope={c.scope} {frame} /></div>
+          {#if lay.artSvg[F]}<div class="card-art">{@html ownIds(lay.artSvg[F], `c${i}-`)}</div>
+          {:else if lay.art[F]}<img class="card-art" src={lay.art[F]} alt="" />{/if}
+          <div class="on-card"><LayoutNodes nodes={lay.surfaces[F]!} scope={c.scope} {frame} /></div>
         </div>
       </article>
       <!-- Its back, when the layout draws one (Heph 2026-12-08: the card's colours and its symbol, no text): printed
            as the next page, so a double-sided print puts it behind its front. -->
-      {#if lay.surfaces['card-magic-back'] || lay.artSvg['card-magic-back'] || lay.art['card-magic-back']}
-        <article class="entry-card back {lay.scope}" aria-label="{c.e.name}, back">
+      {#if B && (lay.surfaces[B] || lay.artSvg[B] || lay.art[B])}
+        <article class="entry-card back {lay.scope}" aria-label="{c.e.name}, back" style={sizeStyle(lay, B) ?? sizeStyle(lay, F)}>
           <div class="card-face {look}">
-            {#if lay.artSvg['card-magic-back']}<div class="card-art">{@html ownIds(lay.artSvg['card-magic-back'], `b${i}-`)}</div>
-            {:else if lay.art['card-magic-back']}<img class="card-art" src={lay.art['card-magic-back']} alt="" />{/if}
-            {#if lay.surfaces['card-magic-back']}<div class="on-card"><LayoutNodes nodes={lay.surfaces['card-magic-back']} scope={c.scope} frame={backFrame} /></div>{/if}
+            {#if lay.artSvg[B]}<div class="card-art">{@html ownIds(lay.artSvg[B], `b${i}-`)}</div>
+            {:else if lay.art[B]}<img class="card-art" src={lay.art[B]} alt="" />{/if}
+            {#if lay.surfaces[B]}<div class="on-card"><LayoutNodes nodes={lay.surfaces[B]} scope={c.scope} frame={backFrame} /></div>{/if}
           </div>
         </article>
       {/if}
     {/each}
   </div>
 {:else}
-  <p>This ruleset's module has no card layout.</p>
+  <p>This ruleset's module has no magic card layout (layout.json cards.magic, with its size).</p>
 {/if}
 
 <style>
   .cards { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
-  /* 3 × 5 in portrait; values placed by the layout in % of the card, sized in cqw (1cqw = 0.03in printed). */
-  .entry-card { position: relative; width: 100%; max-width: 3in; aspect-ratio: 3 / 5; background: #fff; color: #231f20; container-type: inline-size; overflow: hidden; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
+  /* The card's size is the layout's (layout.json sizes); values are placed by the layout in % of the card and sized
+     in cqw (a hundredth of the card's printed width). */
+  .entry-card { position: relative; width: 100%; max-width: var(--sheet-w); aspect-ratio: var(--sheet-ar); background: #fff; color: #231f20; container-type: inline-size; overflow: hidden; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
   .card-face { position: absolute; inset: 0; }
   .card-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .entry-card :global(.icon-svg) { display: block; }
@@ -129,6 +133,6 @@
   .on-card { position: absolute; inset: 0; }
   @media print {
     .cards { display: block; }
-    .entry-card { width: 3in; max-width: none; height: 5in; box-shadow: none; break-after: page; }
+    .entry-card { width: var(--sheet-w); max-width: none; height: var(--sheet-h); box-shadow: none; break-after: page; }
   }
 </style>

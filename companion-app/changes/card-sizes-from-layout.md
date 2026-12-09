@@ -1,0 +1,1 @@
+Card and page sizes come from the module's layout (layout/layout.json "sizes"; Heph 2026-12-08: the card layout is the module's), and so does which surfaces make the magic card and its back ("cards"). A module may name any surface; the letter pages are whatever page-N files it has.
