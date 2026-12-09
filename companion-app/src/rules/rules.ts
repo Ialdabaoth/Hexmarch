@@ -311,6 +311,8 @@ export interface MagicSystemDef {
   groups?: { label: string; forms?: string[]; except?: string[] }[];
   // The forms its entries can take (a dweomer's: "ring", "potion").
   forms?: string[];
+  // A rarity system's preparation circle at each rarity, by form: the first entry whose forms/except matches wins.
+  circles?: ({ forms?: string[]; except?: string[] } & Partial<Record<'common' | 'uncommon' | 'rare' | 'legendary', number>>)[];
 }
 export interface MagicRules {
   circles?: string[];

@@ -37,7 +37,7 @@
 
   // What the equipment files offer this class, lowest circle or rarity first.
   let catalog = $derived(
-    c.rules.equipment.magicOf(magic.system).map((m) => ({ ...m, levels: magicLevels(m) })).sort((a, b) => a.levels[0] - b.levels[0] || a.name.localeCompare(b.name))
+    c.rules.equipment.magicOf(magic.system).map((m) => ({ ...m, levels: magicLevels(m, c.rules.magicSystem(m.system)) })).filter((m) => m.levels.length).sort((a, b) => a.levels[0] - b.levels[0] || a.name.localeCompare(b.name))
   );
   let addRef = $state('');
 
@@ -51,11 +51,11 @@
 
   const fixedLevel = (ref: string | undefined) => {
     const m = resolveMagic(ref);
-    return m ? magicLevel(m) : undefined;
+    return m ? magicLevel(m, c.rules.magicSystem(m.system)) : undefined;
   };
   const levelsOf = (ref: string | undefined) => {
     const m = resolveMagic(ref);
-    return m ? magicLevels(m) : circles;
+    return m ? magicLevels(m, c.rules.magicSystem(m.system)) : circles;
   };
   const about = (ref: string | undefined) => resolveMagic(ref);
 

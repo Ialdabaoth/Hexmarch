@@ -10,7 +10,7 @@ import {
   type Enchantment, armorStats, compactArmor, compactItem, compactWeapon, defaultLoadout, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
   weaponStats, WORN_SLOTS, type ArmorItem, type CarriedItem, type Hands, type WeaponItem, type WornSlot
 } from './gear';
-import { DAMAGE_TYPES, isBuiltIn, RARITIES, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
+import { DAMAGE_TYPES, isBuiltIn, RARITIES, entryRarities, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
 import {
   ABILITIES, DEFAULT_RULES, TALENTS, findRules, hasKind, normalizeRulesId, rulesFor, scheduledTraining,
   type AbilityId, type Attitude, type ClassId, type OriginId, type Ruleset, type TalentId
@@ -458,8 +458,9 @@ function readMagic(rules: Ruleset, system: MagicSystem | undefined, x: any): Boo
   if (match) [found, ref] = [match, match.ref];
   const stored = circle(x?.circle);
   if (!found) return { ...(ref ? { ref } : {}), magic: named || text(x?.name) || (ref ? ref : ''), circle: stored };
-  const levels = magicLevels(found);
-  return { ref, magic: named || text(x?.name) || found.name, circle: magicLevel(found) ?? (levels.includes(stored) ? stored : levels[0] ?? stored) };
+  const sys = rules.magicSystem(found.system);
+  const levels = magicLevels(found, sys);
+  return { ref, magic: named || text(x?.name) || found.name, circle: magicLevel(found, sys) ?? (levels.includes(stored) ? stored : levels[0] ?? stored) };
 }
 
 function compactMagic<T extends BookEntry>(b: T): object {
@@ -501,9 +502,9 @@ function readEnchantment(rules: Ruleset, v: unknown): Enchantment | undefined {
   const name = written || entry?.name || ref;
   if (!name) return undefined;
   const e: Enchantment = { ...(ref ? { ref } : {}), name };
-  const levels = entry ? magicLevels(entry) : [];
+  const rarities = entry ? entryRarities(entry) : [];
   const rarity = RARITIES.includes(o.rarity) ? (o.rarity as Rarity) : undefined;
-  if (entry && magicLevel(entry) === undefined) e.rarity = rarity && levels.includes(RARITIES.indexOf(rarity) + 1) ? rarity : RARITIES[levels[0] - 1];
+  if (entry && magicLevel(entry) === undefined) e.rarity = rarity && rarities.includes(rarity) ? rarity : rarities[0];
   else if (!entry && rarity) e.rarity = rarity;
   if (Number.isInteger(o.charges) && o.charges >= 0) e.charges = o.charges;
   if (['good', 'fair', 'poor'].includes(o.quality)) e.quality = o.quality;
