@@ -51,18 +51,17 @@
     {"step": "name", "do": "name", "label": "Name"}
   ],
   "levelup": [
-    {"step": "_about", "do": "say", "label": "Gaining a level (E9 2E p. 12), step by step; me is the character at the new level. hp = roll the hit die; train = pick a skill (class trainable, or any); schedule = the class's trainingSchedule; feat = name a feat (unique: not one already taken); say = show the label.", "when": "false"},
-    {"step": "throws", "do": "say", "label": "Every throw drops by 1.", "when": "mechanics.attackProgression == 'all' or has(me.kinds, 'fighter')"},
-    {"step": "saves", "do": "say", "label": "Saving throws drop by 1.", "when": "not (mechanics.attackProgression == 'all' or has(me.kinds, 'fighter'))"},
-    {"step": "hp", "do": "hp", "label": "Roll a hit die for more HP"},
-    {"step": "train", "do": "train", "label": "Skill to train", "when": "has(me.kinds, 'expert')"},
+    {"step": "throws", "do": "say", "label": "Every throw drops by 1.", "when": "not me.catchup and (mechanics.attackProgression == 'all' or has(me.levelling, 'fighter'))"},
+    {"step": "saves", "do": "say", "label": "Saving throws drop by 1.", "when": "not me.catchup and not (mechanics.attackProgression == 'all' or has(me.levelling, 'fighter'))"},
+    {"step": "hp", "do": "hp", "label": "Roll a hit die for more HP", "when": "not me.catchup"},
+    {"step": "train", "do": "train", "label": "Skill to train", "when": "has(me.levelling, 'expert')"},
     {"step": "schedule", "do": "schedule", "label": "Trains"}
   ],
   "modifiers": {"hold": "slide", "spectrum": [{"id": "hard", "label": "Hard"}, {"id": "normal", "label": "Normal"}, {"id": "easy", "label": "Easy"}]},
   "formulas": {
     "throw": "clamp(15 - x, mechanics.throwMin, 20)",
-    "melee": "throw(me.str + if(mechanics.attackProgression == 'all' or has(me.kinds, 'fighter'), me.level, 1))",
-    "ranged": "throw(me.dex + if(mechanics.attackProgression == 'all' or has(me.kinds, 'fighter'), me.level, 1))",
+    "melee": "throw(me.str + if(mechanics.attackProgression == 'all', me.level, if(has(me.kinds, 'fighter'), me.kindlevel.fighter, 1)))",
+    "ranged": "throw(me.dex + if(mechanics.attackProgression == 'all', me.level, if(has(me.kinds, 'fighter'), me.kindlevel.fighter, 1)))",
     "npcattack": "throw(me.str + me.level)",
     "hitbonus": "me.con + me.hitdiebonus",
     "startinghp": "max(1, 6 + me.con + me.hitdiebonus)",

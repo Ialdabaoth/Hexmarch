@@ -11,6 +11,7 @@ import {
 } from '../rules/rules';
 import { damage, defense, gearLoad, usesBothHands } from './gear';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
+import { dualXpToNext, kindLevels, partLevel, tracks } from './dualclass';
 import { CharacterSheet, blankFollower, newId, skillSpec, zeroAbilities, type Abilities, type Follower, type SheetData } from './sheet';
 import { levelOf, rollHp, type Monster, type WithRef } from '../bestiary/bestiary';
 
@@ -166,8 +167,15 @@ export function saveThreshold(c: Pick<Character, 'rules' | 'abilities' | 'level'
 }
 
 // What a character is to the rules' formulas (Ruleset.me): its abilities and skill thresholds by id, level and class.
-export function meOf(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'level'> & { talents?: Record<string, number> }): Record<string, unknown> {
-  return c.rules.me(c.classId, { ...c.abilities, ...c.talents }, c.level);
+export function meOf(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'level'> & { talents?: Record<string, number>; data?: SheetData }): Record<string, unknown> {
+  // A dual-classed character's kinds each go by their own class's level (me.kindlevel.fighter).
+  const kindlevel = c.data?.class.second ? kindLevels(c.rules, tracks(c.data)) : undefined;
+  return c.rules.me(c.classId, { ...c.abilities, ...c.talents }, c.level, kindlevel ? { kindlevel } : {});
+}
+
+// The level of the class a part belongs to: the character's level unless dual-classed.
+export function classLevel(c: Pick<Character, 'level'> & { data?: SheetData }, part: string): number {
+  return c.data?.class.second ? partLevel(tracks(c.data), part) : c.level;
 }
 
 // The rules' "melee" and "ranged" formulas (E9: Str and Dex, and only fighters add their level). Nothing adds to
@@ -243,7 +251,9 @@ export function equipment(c: Character) {
 // Experience needed for the next level: more than the current level (E9 2E, Compendium 2E
 // p. 5). A combined class gains a level in every one of its classes at once, so it pays
 // two or three times as much (p. 12).
-export function xpToNext(c: Rated): number {
+// Dual-classing: a catching-up second class pays its own track (dualclass.ts).
+export function xpToNext(c: Rated & { data?: SheetData }): number {
+  if (c.data?.class.second) return dualXpToNext(c.rules, c.data);
   const cls = c.rules.getClass(c.classId);
   return (c.level + 1) * (cls.parts?.length ?? 1);
 }

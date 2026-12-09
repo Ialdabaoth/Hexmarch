@@ -89,12 +89,15 @@ export interface Prepared {
   res: ClassResources;
   list: ResourceList;
   pool: ResourcePool;
+  // The class part the resources belong to, whose level sizes the pool (dual-classing).
+  owner: string;
 }
 export function preparedOf(cls: CharacterClass): Prepared | undefined {
-  const res = cls.resources;
+  const owner = (cls.parts ?? [cls]).find((p) => p.resources) ?? cls;
+  const res = owner.resources;
   const pool = res?.pools?.find((p) => p.kind === 'slots' && p.from);
   const list = pool && res?.lists?.find((l) => l.id === pool.from);
-  return res && pool && list ? { res, list, pool } : undefined;
+  return res && pool && list ? { res, list, pool, owner: owner.id } : undefined;
 }
 
 // A rank's values, names and short names (rules.json "ranks"); a rank the rules don't declare counts 1, 2, 3.

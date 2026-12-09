@@ -95,6 +95,17 @@ export interface LevelStep {
   label: string;
   when?: string;
   unique?: boolean;
+  // hp: a fixed number of hit points instead of a hit die (a catching-up dual-class fighter's +2).
+  fixed?: number;
+}
+
+// Taking a second class during play (rules.json "dualclass", the mm-dual-classing option): which origins may
+// (all when left out; "anyOrigin" lets a referee's option open it to everyone), and the button's words.
+export interface DualClassRules {
+  origins?: string[];
+  anyOrigin?: boolean;
+  label?: string;
+  about?: string;
 }
 
 export interface CreationStep {
@@ -543,6 +554,7 @@ export interface RulesetOptions {
   modifiers?: RollModifiers;
   creation?: CreationStep[];
   levelup?: LevelStep[];
+  dualclass?: DualClassRules;
   // Named formulas the others use (E9 "throw": a save or attack target from x).
   formulas?: Record<string, string>;
   scores?: ScoreRow[];
@@ -594,6 +606,7 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     // new ones follow.
     creation: bySteps(base.creation, add.creation),
     levelup: bySteps(base.levelup, add.levelup),
+    dualclass: add.dualclass || base.dualclass ? { ...base.dualclass, ...add.dualclass } : undefined,
     load: add.load ?? base.load,
     damage: { ...base.damage, ...add.damage },
     attributes: extendAttributes(base.attributes, add.attributes),
@@ -699,6 +712,7 @@ export class Ruleset {
   get creation(): CreationStep[] { return this.options.creation ?? []; }
   // Whether a creation step applies to a character so far (its "when" formula on me).
   get levelup(): LevelStep[] { return this.options.levelup ?? []; }
+  get dualclass(): DualClassRules | undefined { return this.options.dualclass; }
   stepApplies(step: { when?: string }, me: Record<string, unknown>): boolean {
     return !step.when || !!formula(step.when, namedScope(this.formulas, me, this.mechanics));
   }
@@ -823,9 +837,21 @@ export class Ruleset {
 
   // What a character is to the rules' formulas: its scores by id, its level, its class id, that class's kinds and
   // hit die bonus. Anything else the formulas name comes from the rules' own attributes.
-  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number): Record<string, unknown> {
+  // kindlevel: each class kind at its class's level (all at the character's level unless dual-classed);
+  // levelling: the kinds gaining a level in a level-up step; catchup: a second class catching up (no hit die).
+  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number, more: { kindlevel?: Record<string, number>; levelling?: string[]; catchup?: boolean } = {}): Record<string, unknown> {
     const cls = classId && this.hasClass(classId) ? this.getClass(classId) : undefined;
-    return { ...scores, level, class: classId ?? '', kinds: cls ? (cls.parts ?? [cls]).map((p) => p.kind) : [], hitdiebonus: cls?.hitDieBonus ?? 0 };
+    const kinds = cls ? (cls.parts ?? [cls]).map((p) => p.kind) : [];
+    return {
+      ...scores,
+      level,
+      class: classId ?? '',
+      kinds,
+      hitdiebonus: cls?.hitDieBonus ?? 0,
+      kindlevel: more.kindlevel ?? Object.fromEntries(kinds.map((k) => [k, level])),
+      levelling: more.levelling ?? kinds,
+      catchup: more.catchup ?? false
+    };
   }
 
   // A save or attack target from x = ability + level: the rules' "throw" formula (E9 p. 11).
