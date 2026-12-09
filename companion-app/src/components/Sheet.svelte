@@ -262,6 +262,37 @@
     </button>
   {/snippet}
 
+  <!-- A panel holding other groups: each item that points at a guest's item (a declared field) shows and rolls that
+       one, and the panel's own check becomes a row of small buttons; guests no item points at follow as their own grid. -->
+  {#snippet hostBody(g: GroupView, guests: GroupView[])}
+    {@const linked = guests.filter((x) => g.items.some((a) => Object.values(a.ref).some((r) => x.items.some((y) => y.id === r.id))))}
+    {#if linked.length}
+      {@const guest = linked[0]}
+      <div class="grid2">
+        {#each g.items as a}
+          {@const t = guest.items.find((y) => Object.values(a.ref).some((r) => r.id === y.id))}
+          {#if t}
+            <button class="stat" title={t.hint} use:holdRoll={(d) => rollAttribute(guest, t, d)}>
+              <span>{a.short} {a.shown}<br /><small class="muted">vs. {t.label}</small></span>
+              <strong>{t.shown}</strong>
+            </button>
+          {:else}{@render attributeButton(g, a)}{/if}
+        {/each}
+      </div>
+      {#if g.check}
+        {@const word = c!.rules.checks[g.check]?.label ?? g.check}
+        <h3>{word[0].toUpperCase()}{word.slice(1)} <span class="small muted">({g.dice})</span></h3>
+        <div class="row checks">
+          {#each g.items as a}<button class="mini" title={a.label} use:holdRoll={(d) => rollAttribute(g, a, d)}>{a.short}</button>{/each}
+        </div>
+      {/if}
+      {#each guests.filter((x) => !linked.includes(x)) as x}{@render groupBody(x)}{/each}
+    {:else}
+      {@render groupBody(g)}
+      {#each guests as x}<h3>{x.label}</h3>{@render groupBody(x)}{/each}
+    {/if}
+  {/snippet}
+
   {#snippet groupBody(g: GroupView)}
     {#if g.by}
       <!-- In columns by the group a declared field points at (E9's skills under their abilities). -->
@@ -317,10 +348,14 @@
   <!-- Panel order (Heph 2026-11-09). -->
   {@render panel('status', 'Status', status)}
   <!-- One panel per group the rules give (rules.json "attributes"), titled by them. -->
-  {#each groups as g (g.group)}
+  <!-- A group with "panel" shows inside that group's panel instead (E9's saves beside their abilities). -->
+  {#each groups.filter((g) => !g.panel || !groups.some((h) => h.group === g.panel)) as g (g.group)}
+    {@const guests = groups.filter((x) => x.panel === g.group)}
+    {@const titled = [g, ...guests]}
+    {@const dice = titled.map((x) => x.dice).filter(Boolean).at(-1)}
     <details class="section panel" open={opened.includes(g.group)} ontoggle={(e) => fold(g.group, e)}>
-      <summary><h2>{g.dice ? `${g.label} (${g.dice})` : g.label}</h2></summary>
-      {@render groupBody(g)}
+      <summary><h2>{titled.map((x) => x.label).join(' and ')}{dice ? ` (${dice})` : ''}</h2></summary>
+      {#if guests.length}{@render hostBody(g, guests)}{:else}{@render groupBody(g)}{/if}
       {#if g.items.some((a) => a.expert)}<p class="small muted">* expertise: easy for this class's specialty (see p. {cls.page}). Hold any roll and slide up for Easy or down for Hard.</p>{/if}
     </details>
   {/each}
@@ -373,6 +408,8 @@
   .hp button { min-width: 40px; padding: 0.3rem; }
   .stat { display: flex; justify-content: space-between; align-items: center; text-align: left; gap: 0.4rem; }
   .stat strong { font-size: 1.25rem; font-family: Georgia, serif; }
+  .checks { gap: 0.3rem; }
+  .mini { min-height: 36px; padding: 0.2rem 0.55rem; }
   .talents { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
   .tcol { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
   .thead { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); text-align: center; }

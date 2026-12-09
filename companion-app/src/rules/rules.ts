@@ -56,6 +56,8 @@ export interface AttributeGroup {
   formula?: string;
   // Which of its items' fields point at another group ({"ability": "abilities"}); the validator checks them.
   fields?: Record<string, string>;
+  // Shown inside another group's panel on the sheet (E9's saves beside their abilities), not in a panel of its own.
+  panel?: string;
   items: AttributeItem[];
 }
 // How a roll on a group works (rules.json "checks", CHARACTER_MODEL.md section 2).
