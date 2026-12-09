@@ -34,7 +34,7 @@ describe('layout markup', () => {
       '<img src="x">',
       '<div style="color:red">x</div>',
       '<iframe></iframe>',
-      '<hexmarch-roll check="eval" key="d.x">x</hexmarch-roll>',
+      '<hexmarch-roll check="e val()" key="d.x">x</hexmarch-roll>',
       '<hexmarch-value key="constructor[0]"></hexmarch-value>',
       '<hexmarch-action do="delete">x</hexmarch-action>',
       '<div>unclosed',

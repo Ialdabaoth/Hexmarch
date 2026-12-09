@@ -65,6 +65,16 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     damage: g.damage,
     // What a damage roll on the card rolls: the main hand's weapon.
     mainDamage: 'main',
+    // The rules' attribute groups by id (each group="abilities"), and a group laid out by a declared field as
+    // columns (d.columns.skills: one column per ability, its skills underneath).
+    groups: Object.fromEntries(v.groups.map((g) => [g.group, g.items.map((a) => ({ ...a, label: a.label + (a.expert ? '*' : '') }))])),
+    columns: Object.fromEntries(
+      v.groups.filter((g) => g.by).map((g) => {
+        const by = g.by!;
+        const heads = [...new Map(g.items.map((a) => [a.ref[by]?.id ?? '', a.ref[by]])).values()];
+        return [g.group, heads.map((h) => ({ ...(h ?? { id: '', label: '', short: '', shown: '' }), items: g.items.filter((a) => (a.ref[by]?.id ?? '') === (h?.id ?? '')).map((a) => ({ ...a, label: a.label + (a.expert ? '*' : '') })) }))];
+      })
+    ),
     // The same, by id, for a form that puts each ability or talent in its own place (d.ab.con.save, d.tal.lore.threshold).
     ab: Object.fromEntries(v.abilities.map((a) => [a.id, { name: a.name, score: a.score, save: a.save, threshold: a.threshold }])),
     tal: Object.fromEntries(v.talents.map((t) => [t.id, { name: t.name, threshold: t.threshold, expert: !!t.expert }])),

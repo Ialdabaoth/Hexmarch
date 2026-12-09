@@ -1,0 +1,1 @@
+**Cards read the rules' groups.** The card front repeats the abilities group with each ability's save (`group="abilities"`, `a.ref.save`); the back lays out `d.columns.skills` and rolls `check="skill"`. The ability check names its easier and harder dice (2d6kh1, 2d6kl1).

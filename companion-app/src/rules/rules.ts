@@ -65,12 +65,15 @@ export interface CheckDef {
   against?: 'target' | 'value';
   add?: 'value';
   pass?: 'atleast' | 'atmost';
+  // Dice for an easier or harder roll that adds the value (E9: 2d6kh1, 2d6kl1).
+  easier?: string;
+  harder?: string;
 }
 
 // The E9 engine (this file, character.ts, sheet.ts) still reads three groups by these ids; the rest of the app
 // takes everything from the rules. Moving that engine into rules formulas and procedures is CHARACTER_MODEL.md's
 // next slices.
-const ENGINE = { abilities: 'abilities', saves: 'saves', skills: 'skills' } as const;
+export const ENGINE = { abilities: 'abilities', saves: 'saves', skills: 'skills' } as const;
 
 function abilitiesOf(groups: AttributeGroup[]): Ability[] {
   const saves = groups.find((g) => g.group === ENGINE.saves)?.items ?? [];

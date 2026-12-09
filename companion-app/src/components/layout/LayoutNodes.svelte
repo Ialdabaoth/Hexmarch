@@ -21,7 +21,8 @@
 
   let { nodes, scope, frame }: { nodes: LNode[]; scope: Scope; frame: LayoutFrame } = $props();
 
-  const HOLD: Check[] = ['talent', 'save', 'attack'];
+  // Every roll can be made easier or harder except fixed dice and damage.
+  const NO_HOLD: Check[] = ['damage', 'dice'];
 
   function classes(n: Exclude<LNode, { t: 'text' }>, extra = ''): string {
     const on = n.when.filter((w) => truthy(lookup(scope, w.key))).map((w) => w.cls);
@@ -50,7 +51,7 @@
     {#if n.cls || n.when.length || n.print}<span class={classes(n)}>{text || n.fallback || ''}</span>{:else}{text || n.fallback || ''}{/if}
   {:else if n.t === 'roll'}
     {@const value = lookup(scope, n.key)}
-    {#if HOLD.includes(n.check)}
+    {#if !NO_HOLD.includes(n.check)}
       <button type="button" class={classes(n, 'tap')} disabled={!frame.roll} use:holdRoll={(difficulty) => frame.roll?.(n.check, value, { label: n.label, min: n.min, difficulty })}><Self nodes={n.children} {scope} {frame} /></button>
     {:else}
       <button type="button" class={classes(n, 'tap')} disabled={!frame.roll} onclick={() => frame.roll?.(n.check, value, { label: n.label, min: n.min })}><Self nodes={n.children} {scope} {frame} /></button>

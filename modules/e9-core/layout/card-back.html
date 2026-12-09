@@ -2,10 +2,10 @@
 <div class="face back">
   <!-- One column per ability, its three skills underneath. -->
   <div class="talents">
-    <hexmarch-each list="d.talentColumns" as="col">
+    <hexmarch-each list="d.columns.skills" as="col">
       <div class="tcol">
-        <hexmarch-each list="col.talents" as="t">
-          <hexmarch-roll check="talent" key="t.id" class="tal"><span><hexmarch-value key="t.label"></hexmarch-value></span><b><hexmarch-value key="t.threshold"></hexmarch-value>+</b></hexmarch-roll>
+        <hexmarch-each list="col.items" as="t">
+          <hexmarch-roll check="skill" key="t.id" class="tal"><span><hexmarch-value key="t.label"></hexmarch-value></span><b><hexmarch-value key="t.shown"></hexmarch-value></b></hexmarch-roll>
         </hexmarch-each>
       </div>
     </hexmarch-each>
