@@ -185,8 +185,8 @@
       botTest = { state: 'failed', reason: `couldn't read the webhook (${(e as Error).message})` };
     }
   }
-  // The bot's backlog script (engine/backlog.ts): reads what was posted while the Companion was closed. Its web app
-  // URL stays on this device next to the bot token (BACKLOG_URLS), never published.
+  // The bot's backlog relay, a Cloudflare Worker (engine/backlog.ts): reads what was posted while the Companion was
+  // closed. Its address stays on this device next to the bot token (BACKLOG_URLS), never published.
   let backlog = $state('');
   let backlogSaved = $state('');
   let backlogCopied = $state(false);
@@ -818,20 +818,20 @@
               </li>
             </ol>
             {#if botSaved}
-              <div class="field"><button type="button" class="tip" data-tip="Your bot hears the channel only while your Companion is open, and Discord won't let a web page read older posts. A small Google Apps Script, run under your own Google account for free, can: when the Companion opens, it reads everything posted while it was closed. The script keeps nothing; your Companion sends it the bot token for each read.">While you're away</button> (optional)</div>
+              <div class="field"><button type="button" class="tip" data-tip="Your bot hears the channel only while your Companion is open, and Discord won't let a web page read older posts. A small Cloudflare Worker, run under your own Cloudflare account for free, can: when the Companion opens, it reads everything posted while it was closed. The Worker keeps nothing; your Companion sends it the bot token for each read.">While you're away</button> (optional)</div>
               <ol class="small gh">
-                <li><button class="quiet" onclick={copyBacklogScript}>Copy the script</button>{#if backlogCopied} Copied.{/if} Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">a new Apps Script project</a>, replace everything in <code>Code.gs</code> with it, and save.</li>
-                <li>Press <button type="button" class="tip" data-tip="Type: Web app. Execute as: Me. Who has access: Anyone. Google asks you to allow access the first time; the script only talks to Discord."><strong>Deploy › New deployment</strong></button>, pick Web app, Execute as Me, Who has access Anyone, and Deploy.</li>
+                <li>Sign in to <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a> (a free account is enough) and open <button type="button" class="tip" data-tip="In the left menu: Compute (Workers) › Workers & Pages, then Create › Start with Hello World. Give it any name, such as hexmarch-backlog, and press Deploy."><strong>Workers & Pages › Create › Start with Hello World</strong></button>. Name it and Deploy.</li>
+                <li><button class="quiet" onclick={copyBacklogScript}>Copy the script</button>{#if backlogCopied} Copied.{/if} Press <strong>Edit code</strong>, replace everything in <code>worker.js</code> with it, and press <strong>Deploy</strong>.</li>
                 <li>
-                  Copy the <strong>Web app URL</strong> and paste it here.
-                  <input type="url" bind:value={backlog} onchange={() => saveBacklog(backlog)} placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" aria-label="Backlog script URL" />
-                  {#if backlog.trim() && !isBacklogUrl(backlog)}<p class="bad small">That isn't a web app URL. It starts with https://script.google.com/macros/s/ and ends in /exec.</p>{/if}
-                  {#if backlogSaved}<button onclick={() => saveBacklog('')}>Remove the script</button>{/if}
+                  Copy the Worker's address and paste it here.
+                  <input type="url" bind:value={backlog} onchange={() => saveBacklog(backlog)} placeholder="https://hexmarch-backlog.you.workers.dev" autocomplete="off" aria-label="Backlog Worker address" />
+                  {#if backlog.trim() && !isBacklogUrl(backlog)}<p class="bad small">That isn't a Worker address. It starts with https:// and usually ends in .workers.dev. (Google Apps Script can't do this: Discord blocks it.)</p>{/if}
+                  {#if backlogSaved}<button onclick={() => saveBacklog('')}>Remove the Worker</button>{/if}
                 </li>
                 <li>
-                  <button disabled={!backlogSaved || backlogTest === 'testing'} onclick={runBacklogTest}>{backlogTest === 'testing' ? 'Testing…' : 'Test the script'}</button>
+                  <button disabled={!backlogSaved || backlogTest === 'testing'} onclick={runBacklogTest}>{backlogTest === 'testing' ? 'Testing…' : 'Test the Worker'}</button>
                   {#if backlogTest.startsWith('ok:')}
-                    <span class="ok">The script works: it read the latest {backlogTest.slice(3)} {backlogTest.slice(3) === '1' ? 'post' : 'posts'} in the campaign channel. Your Companion now catches up whenever it opens.</span>
+                    <span class="ok">The Worker works: it read the latest {backlogTest.slice(3)} {backlogTest.slice(3) === '1' ? 'post' : 'posts'} in the campaign channel. Your Companion now catches up whenever it opens.</span>
                   {:else if backlogTest && backlogTest !== 'testing'}
                     <p class="bad small">Not yet: {backlogTest}.</p>
                   {/if}
