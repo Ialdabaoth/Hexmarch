@@ -75,4 +75,14 @@ describe('magic cards', () => {
     expect(art).not.toMatch(/(fill|stroke):#/);
     expect(l.css).toContain('--card-field');
   });
+
+  it("shows an arcane spell's school, never its element (Heph 2026-12-09: rules.json iconTags)", () => {
+    const only = mm.magicSystem('arcane')?.iconTags;
+    expect(only).toEqual(['Abjuration', 'Divination', 'Conjuration', 'Transmutation']);
+    const spell = { ...bolts, system: 'arcane', tags: ['Flame', 'Conjuration'] };
+    expect(iconKeys(spell, only)[0]).toBe('arcane-conjuration');
+    expect(iconKeys(spell, only)).not.toContain('flame');
+    const l = layoutFor('mm')!;
+    expect(magicIconSvg(spell, l.modules, undefined, only)).toBe(magicIconSvg({ ...spell, tags: ['Conjuration'] }, l.modules));
+  });
 });

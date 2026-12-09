@@ -52,14 +52,17 @@ export function magicCardScope(e: MagicEntry, rules: Ruleset): Scope {
 // has one, its system, then a dweomer's form. A tag's icon for one system comes first (divine-divination.svg, Heph's
 // divine divination symbol, before divination.svg). '' when none has one.
 const icons = import.meta.glob<string>('../../../../modules/*/layout/icons/*.svg', { eager: true, query: '?url', import: 'default' });
-export function iconKeys(e: MagicEntry): string[] {
+// `only`: the tags that may give the symbol (the system's iconTags in rules.json: an arcane spell shows its school,
+// never its element); all of them when left out.
+export function iconKeys(e: MagicEntry, only?: string[]): string[] {
   const slug = (k: string) => k.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return [...(e.tags ?? []).flatMap((t) => [`${e.system}-${t}`, t]), e.system, e.form ?? ''].filter(Boolean).map(slug);
+  const tags = (e.tags ?? []).filter((t) => !only || only.some((o) => slug(o) === slug(t)));
+  return [...tags.flatMap((t) => [`${e.system}-${t}`, t]), e.system, e.form ?? ''].filter(Boolean).map(slug);
 }
 // `modules`: the layout's modules, its own first; only their icons count (another game's symbols never show up).
 // Empty: any module's.
-export function magicIcon(e: MagicEntry, files: Record<string, string> = icons, modules: string[] = []): string {
-  for (const k of iconKeys(e)) {
+export function magicIcon(e: MagicEntry, files: Record<string, string> = icons, modules: string[] = [], only?: string[]): string {
+  for (const k of iconKeys(e, only)) {
     for (const mod of modules.length ? modules : ['[^/]+']) {
       const re = new RegExp(`/modules/${mod}/layout/icons/${k}\\.svg$`);
       const hit = Object.entries(files).find(([p]) => re.test(p));
@@ -72,8 +75,8 @@ export function magicIcon(e: MagicEntry, files: Record<string, string> = icons, 
 // The same icon as SVG source, drawn inline in the card's line colour (Heph 2026-12-08: symbols the colour of the
 // borders): black strokes and fills become var(--card-line).
 const iconSources = import.meta.glob<string>('../../../../modules/*/layout/icons/*.svg', { eager: true, query: '?raw', import: 'default' });
-export function magicIconSvg(e: MagicEntry, modules: string[] = [], files: Record<string, string> = iconSources): string {
-  const src = magicIcon(e, files, modules);
+export function magicIconSvg(e: MagicEntry, modules: string[] = [], files: Record<string, string> = iconSources, only?: string[]): string {
+  const src = magicIcon(e, files, modules, only);
   return src
     .replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<!--[^]*?-->/g, '')
     .replace(/\b(stroke|fill)\s*:\s*(#000(?:000)?|black)\b/gi, '$1:var(--card-line,#231f20)')

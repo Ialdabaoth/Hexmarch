@@ -303,6 +303,8 @@ export interface MagicSystemDef {
   card?: string;
   // A Panoply list of the cantrips its entries carry, under this heading.
   cantrips?: string;
+  // The only tags that may give a printed card its symbol (arcane: the four schools, never an element).
+  iconTags?: string[];
   // Book pages beside its lists.
   links?: { label: string; wiki: string }[];
   // A rarity system's lists for each rarity: {rarity} is the rarity's name; entries of these forms, or of all but these.

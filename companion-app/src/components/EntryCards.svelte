@@ -91,8 +91,8 @@
 {#if lay && card && lay.surfaces[F] && lay.sizes[F]}
   <div class="cards" bind:this={box}>
     {#each cards as c, i (c.key)}
-      {#snippet slot(cls: string)}{#if magicIconSvg(c.e, lay.modules)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules), `i${i}-`)}</span>{/if}{/snippet}
-      {#snippet backSlot(cls: string)}{#if magicIconSvg(c.e, lay.modules)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules), `j${i}-`)}</span>{/if}{/snippet}
+      {#snippet slot(cls: string)}{#if magicIconSvg(c.e, lay.modules, undefined, rules.magicSystem(c.e.system)?.iconTags)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules, undefined, rules.magicSystem(c.e.system)?.iconTags), `i${i}-`)}</span>{/if}{/snippet}
+      {#snippet backSlot(cls: string)}{#if magicIconSvg(c.e, lay.modules, undefined, rules.magicSystem(c.e.system)?.iconTags)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules, undefined, rules.magicSystem(c.e.system)?.iconTags), `j${i}-`)}</span>{/if}{/snippet}
       {@const frame = { actions: {}, portrait: slot } satisfies LayoutFrame}
       {@const backFrame = { actions: {}, portrait: backSlot } satisfies LayoutFrame}
       {@const look = `sys-${slug(c.e.system)} ${(c.e.tags ?? []).map((t) => `tag-${slug(t)}`).join(' ')}`}
