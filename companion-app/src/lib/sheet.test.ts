@@ -57,8 +57,8 @@ describe('character sheet', () => {
 
   it("keeps magic under the class's list and pool ids", () => {
     const s = createSheet({ name: 'A', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities) });
-    expect(s.resources).toEqual({ prayerbook: [], prepared: [] });
-    (s.resources.prayerbook as any[]).push({ magic: 'Bless', circle: 1 });
+    // 2E priests know every miracle ("all"), so the sheet keeps only their prayer strips.
+    expect(s.resources).toEqual({ prepared: [] });
     (s.resources.prepared as any[]).push({ magic: 'Bless', circle: 1, spent: true });
     // Bless is in the Compendium's miracles: it gets a reference and its real circle.
     expect(readSheet(JSON.parse(JSON.stringify(s))).resources.prepared).toEqual([{ ref: 'mm:bless', magic: 'Bless', circle: 2, spent: true }]);
@@ -66,13 +66,13 @@ describe('character sheet', () => {
 
   // Remove with the converter at 0.8.
   it('moves an old inventory.book and inventory.prepared to resource ids once', () => {
-    const s = JSON.parse(JSON.stringify(createSheet({ name: 'A', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities) })));
+    const s = JSON.parse(JSON.stringify(createSheet({ name: 'A', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) })));
     delete s.resources;
-    s.inventory.book = [{ magic: 'Bless', circle: 1 }];
-    s.inventory.prepared = [{ magic: 'Bless', circle: 1, spent: false }];
+    s.inventory.book = [{ magic: 'Arcane Bolts', circle: 1 }];
+    s.inventory.prepared = [{ magic: 'Arcane Bolts', circle: 1, spent: false }];
     const back = readSheet(s);
-    expect(back.resources.prayerbook).toEqual([{ ref: 'mm:bless', magic: 'Bless', circle: 2 }]);
-    expect(back.resources.prepared).toEqual([{ ref: 'mm:bless', magic: 'Bless', circle: 2, spent: false }]);
+    expect(back.resources.spellbook).toEqual([{ ref: 'mm:arcane-bolts', magic: 'Arcane Bolts', circle: 1 }]);
+    expect(back.resources.prepared).toEqual([{ ref: 'mm:arcane-bolts', magic: 'Arcane Bolts', circle: 1, spent: false }]);
     expect('book' in back.inventory).toBe(false);
     expect((writeSheet(back) as any).inventory.book).toBeUndefined();
   });
@@ -87,9 +87,9 @@ describe('character sheet', () => {
 
   it('keeps magic that is not in the equipment file as written', () => {
     const s = createSheet({ name: 'A', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities) });
-    (s.resources.prayerbook as any[]).push({ magic: 'Saint Brendan\'s Blessing', circle: 3 });
+    (s.resources.prepared as any[]).push({ magic: 'Saint Brendan\'s Blessing', circle: 3, spent: false });
     const back = readSheet(JSON.parse(JSON.stringify(writeSheet(s))));
-    expect(back.resources.prayerbook).toEqual([{ magic: "Saint Brendan's Blessing", circle: 3 }]);
+    expect(back.resources.prepared).toEqual([{ magic: "Saint Brendan's Blessing", circle: 3, spent: false }]);
   });
 
   it('saves a book reference without its circle unless the file leaves it open', () => {

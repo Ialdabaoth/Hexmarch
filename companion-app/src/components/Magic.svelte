@@ -3,7 +3,7 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import { classLevel, equipment, type Character } from '../lib/character';
-  import { byCircle, checkPreparations, entriesOf, listLimit, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
+  import { byCircle, castableWith, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
   import type { Preparation } from '../lib/sheet';
   import { magicLevel, magicLevels, resolveMagic } from '../equipment/equipment';
 
@@ -14,7 +14,15 @@
   let list = $derived(prep.list);
   let pool = $derived(prep.pool);
   // What the sheet holds of them, by their ids.
-  let book = $derived(entriesOf(c.data.resources, list.id));
+  // A list known whole ("all": 2E priests and druids) is the catalog itself: nothing to learn or forget.
+  let book = $derived(listEntries(c.rules, list, c.data.resources));
+  // A pool that prepares a tag and a rank instead of an entry (2E druid talismans: a materia and a circle).
+  let byTag = $derived(pool.prepares === 'tag');
+  let tags = $derived(byTag ? prepTags(c.rules, list) : []);
+  let tagPick = $state('');
+  let tagCircle = $state(1);
+  // What each tag slot will cast when used, by its index.
+  let casting = $state<Record<number, string>>({});
   let prepared = $derived(entriesOf<Preparation>(c.data.resources, pool.id));
   let ranks = $derived(rankValues(c.rules, pool.rank));
   let table = $derived(pool.table ?? []);
@@ -45,9 +53,7 @@
   }
 
   // What the equipment files offer this list, lowest rank first.
-  let catalog = $derived(
-    c.rules.equipment.magicOf(list.holds?.system).map((m) => ({ ...m, levels: magicLevels(m, c.rules.magicSystem(m.system)) })).filter((m) => m.levels.length).sort((a, b) => a.levels[0] - b.levels[0] || a.name.localeCompare(b.name))
-  );
+  let catalog = $derived(catalogOf(c.rules, list));
   let addRef = $state('');
 
   function addToBook() {
@@ -78,12 +84,22 @@
     save();
   }
 
+  // Prepare a tag slot: the tag and the rank picked above the list.
+  function prepareTag() {
+    if (!tagPick) return;
+    prepare({ magic: tagPick, circle: tagCircle });
+    const last = prepared[prepared.length - 1];
+    if (last && !last.ref) last.tag = tagPick;
+    save();
+  }
+
   function use(i: number) {
     const p = prepared[i];
     if (!p) return;
     p.spent = !p.spent;
     save();
-    if (p.spent) app.notify(`${pool.label} used: ${p.magic || 'unnamed'}`);
+    const cast = p.tag ? (casting[i] || castableWith(c.rules, list, p)[0]?.magic) : '';
+    if (p.spent) app.notify(`${pool.label} used: ${p.magic || 'unnamed'}${cast ? ` (${cast})` : ''}`);
   }
 
   // The pool's refresh event (E9: rest): every pool it brings back is made again.
@@ -101,14 +117,19 @@
 {#if effect.blockedBy}<p class="small failure">You can't use your {pool.label.toLowerCase()}s while using {effect.blockedBy}.</p>{/if}
 {#each byCircle(prepared) as { entry: p, i } (p)}
   <div class="prep" class:spent={p.spent} class:over={limits.over.includes(i)}>
-    {#if fixedLevel(p.ref)}
+    {#if fixedLevel(p.ref) || p.tag}
       <span class="level">{circleName(p.circle)}</span>
     {:else}
       <select bind:value={p.circle} onchange={save} aria-label={rankLabel}>
         {#each levelsOf(p.ref).filter((n) => n <= limits.maxCircle || n === p.circle) as n}<option value={n}>{circleName(n)}</option>{/each}
       </select>
     {/if}
-    {#if p.ref}
+    {#if p.tag}
+      <!-- A tag slot casts any entry of its tag up to its rank: pick which when using it. -->
+      <select bind:value={casting[i]} aria-label="{p.tag}: what to cast" title="Any {p.tag} entry up to {circleName(p.circle)}">
+        {#each castableWith(c.rules, list, p) as m}<option value={m.magic}>{p.tag}: {m.magic} ({circleName(m.circle)})</option>{/each}
+      </select>
+    {:else if p.ref}
       <span class="named">{p.magic}</span>
     {:else}
       <input bind:value={p.magic} onchange={save} placeholder="What it holds" aria-label="Prepared magic" />
@@ -121,18 +142,24 @@
   <p class="small failure">Over the level {mLevel} limit: {limits.over.length} {pool.label.toLowerCase()}{limits.over.length === 1 ? '' : 's'} marked in red won't fit.</p>
 {/if}
 <div class="row">
-  <button class="ghost" onclick={() => prepare()} disabled={!fits(1)}>+ Add {pool.label.toLowerCase()}</button>
+  {#if byTag}
+    <select bind:value={tagPick} aria-label="What to prepare"><option value="">Prepare a {pool.label.toLowerCase()}…</option>{#each tags as t}<option value={t}>{t}</option>{/each}</select>
+    <select bind:value={tagCircle} aria-label={rankLabel}>{#each ranks.filter((n) => n <= limits.maxCircle) as n}<option value={n}>{circleName(n)}</option>{/each}</select>
+    <button onclick={prepareTag} disabled={!tagPick || !fits(tagCircle)}>Prepare</button>
+  {:else}
+    <button class="ghost" onclick={() => prepare()} disabled={!fits(1)}>+ Add {pool.label.toLowerCase()}</button>
+  {/if}
   {#if refreshLabel && prepared.some((p) => p.spent)}<button onclick={renew}>{refreshLabel}</button>{/if}
 </div>
 
-<details open={book.length > 0}>
+<details open={book.length > 0 && !list.all}>
   <summary><strong>{list.label}</strong> <span class="small muted" class:failure={knownMax != null && book.length > knownMax}>({book.length}{knownMax != null ? ` of ${knownMax}` : ''})</span></summary>
   {#if knownMax != null && book.length > knownMax}
     <p class="small failure">Level {mLevel} can know {knownMax}; forget one to learn another.</p>
   {/if}
   {#each byCircle(book) as { entry: b, i } (b)}
     <div class="prep">
-      {#if fixedLevel(b.ref)}
+      {#if fixedLevel(b.ref) || list.all}
         <span class="level">{circleName(b.circle)}</span>
       {:else}
         <select bind:value={b.circle} onchange={save} aria-label={rankLabel}>
@@ -144,12 +171,14 @@
       {:else}
         <input bind:value={b.magic} onchange={save} placeholder="Name" aria-label="Book entry" />
       {/if}
-      <button onclick={() => prepare(b)} disabled={!fits(b.circle)}>Prepare</button>
-      <button class="ghost" aria-label="Remove" onclick={() => { book.splice(i, 1); save(); }}>✕</button>
+      {#if !byTag}<button onclick={() => prepare(b)} disabled={!fits(b.circle)}>Prepare</button>{/if}
+      {#if !list.all}<button class="ghost" aria-label="Remove" onclick={() => { book.splice(i, 1); save(); }}>✕</button>{/if}
     </div>
     {#if about(b.ref)}{@const m = about(b.ref)!}<p class="small muted about">{m.tags?.length ? `${m.tags.join(' ')} · ` : ''}<PageRef page={m.page} href={wikiForEntry(b.ref!)} />. {m.summary ?? ''}</p>{/if}
   {/each}
-  {#if catalog.length}
+  {#if list.all}
+    <!-- Known whole: nothing to learn or forget. -->
+  {:else if catalog.length}
     <select bind:value={addRef} onchange={addToBook} disabled={knownFull} aria-label="Add to {list.label.toLowerCase()}">
       <option value="">+ Add to {list.label.toLowerCase()}…</option>
       {#each ranks as n}

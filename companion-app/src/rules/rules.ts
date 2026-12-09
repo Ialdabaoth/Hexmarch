@@ -491,6 +491,9 @@ export interface ResourceList {
   rank?: string;
   // How many it may hold at each level from 1; null means any number.
   size?: (number | null)[];
+  // Known without learning: every catalog entry "holds" matches is in it, and the sheet keeps none (2E priests'
+  // miracles, druids' glamours).
+  all?: boolean;
 }
 export interface ResourcePool {
   id: string;
@@ -504,6 +507,9 @@ export interface ResourcePool {
   table?: number[][];
   // slots: "lower" = a slot holds its rank or any lower one, "same" = only its own.
   holds?: 'lower' | 'same';
+  // slots: what a slot is prepared with. "entry" (the default) = one entry of the list; "tag" = a tag and a rank,
+  // and using it casts any entry of the list whose first tag matches, at that rank or lower (2E druid talismans).
+  prepares?: 'entry' | 'tag';
   // The rules event that brings it back (rules.json "events").
   refresh?: string;
   // counter: how many it holds, by level from 1 (or one number for every level).

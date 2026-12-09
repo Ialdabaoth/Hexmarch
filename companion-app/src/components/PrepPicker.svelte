@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { classLevel, equipment, type Character } from '../lib/character';
-  import { byCircle, checkPreparations, entriesOf, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
+  import { byCircle, checkPreparations, entriesOf, listEntries, prepTags, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
   import type { Preparation } from '../lib/sheet';
 
   // Fill an empty slot from the class's list: anything the slot's rank can hold.
@@ -16,10 +16,16 @@
   function fits(n: number) {
     return checkPreparations(pool.table ?? [], classLevel(c, prep.owner), [...entriesOf<Preparation>(c.data.resources, pool.id), { circle: n }], effect.penalty, pool.holds).over.length === 0;
   }
-  let choices = $derived(byCircle(entriesOf(c.data.resources, prep.list.id)).map(({ entry: b, i }) => ({ ...b, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) })));
+  // A pool that prepares by tag (2E druid talismans) offers the tags at this slot's rank; otherwise the list's entries
+  // (the whole catalog for a list known whole).
+  let choices = $derived(
+    pool.prepares === 'tag'
+      ? prepTags(c.rules, prep.list).map((t, i) => ({ tag: t, magic: t, circle, i, ok: fits(circle) }))
+      : byCircle(listEntries(c.rules, prep.list, c.data.resources)).map(({ entry: b, i }) => ({ ...b, tag: undefined, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) }))
+  );
 
-  function choose(entry: { ref?: string; magic: string; circle: number }) {
-    entriesOf<Preparation>(c.data.resources, pool.id).push({ ...(entry.ref ? { ref: entry.ref } : {}), magic: entry.magic, circle: entry.circle, spent: false });
+  function choose(entry: { ref?: string; tag?: string; magic: string; circle: number }) {
+    entriesOf<Preparation>(c.data.resources, pool.id).push({ ...(entry.ref ? { ref: entry.ref } : {}), ...(entry.tag ? { tag: entry.tag } : {}), magic: entry.magic, circle: entry.circle, spent: false });
     app.persist();
     app.notify(`Prepared: ${entry.magic || pool.label.toLowerCase()}`);
     onclose();
@@ -44,7 +50,7 @@
     </div>
     {#if !choices.length}<p class="small muted">Your {prep.list.label.toLowerCase()} is empty.</p>{/if}
     <div class="row">
-      <button class="ghost grow" onclick={openMagic}>Edit {prep.list.label.toLowerCase()}</button>
+      <button class="ghost grow" onclick={openMagic}>{prep.list.all ? 'Open' : 'Edit'} {prep.list.label.toLowerCase()}</button>
       <button class="primary grow" onclick={onclose}>Done</button>
     </div>
   </div>

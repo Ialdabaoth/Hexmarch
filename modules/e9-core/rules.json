@@ -377,7 +377,7 @@
         "8": "bearing"
       },
       "resources": {
-        "lists": [{"id": "prayerbook", "label": "Prayer book", "holds": {"system": "divine"}, "rank": "circle"}],
+        "lists": [{"id": "prayerbook", "label": "Miracles", "holds": {"system": "divine"}, "rank": "circle", "all": true}],
         "pools": [{"id": "prepared", "label": "Prayer strip", "kind": "slots", "rank": "circle", "from": "prayerbook", "table": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]], "holds": "lower", "refresh": "rest"}]
       },
       "features": [

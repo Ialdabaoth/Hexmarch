@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byCircle, checkPreparations, costOf, counterMax, emptySlots, ensureHoldings, listLimit, poolEffect, refreshPools, usedOf, type Holdings } from './resources';
+import { byCircle, castableWith, checkPreparations, costOf, listEntries, prepTags, counterMax, emptySlots, ensureHoldings, listLimit, poolEffect, refreshPools, usedOf, type Holdings } from './resources';
 import { RULESETS, type CharacterClass, type ClassResources, type ResourcePool } from '../rules/rules';
 
 const STD = [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]];
@@ -111,5 +111,20 @@ describe('counter and free pools (CHARACTER_MODEL 4.3)', () => {
     expect(usedOf(held, 'points')).toBe(0);
     expect(held.prepared).toEqual([{ magic: 'Light', circle: 1, spent: false }]);
     expect(refreshPools(sage, held, 'day')).toEqual([]);
+  });
+});
+
+describe('lists known whole and pools prepared by tag (2E priests and druids)', () => {
+  const mm = RULESETS.find((r) => r.id === 'mm')!;
+  const glamours = { id: 'glamours', label: 'Glamours', holds: { system: 'primal' }, rank: 'circle', all: true };
+
+  it('a list known whole is every catalog entry it holds', () => {
+    const all = listEntries(mm, glamours, {});
+    expect(all.length).toBe(mm.equipment.magicOf('primal').length);
+    expect(all.map((e) => e.magic)).toContain('Earthquake');
+  });
+  it('offers each first tag, and casts any entry of the tag up to the slot circle', () => {
+    expect(prepTags(mm, glamours)).toEqual(['Air', 'Beast', 'Dream', 'Flame', 'Song', 'Stone', 'Water', 'Wood', 'Wyrd']);
+    expect(castableWith(mm, glamours, { tag: 'Stone', circle: 2 }).map((e) => e.magic)).toEqual(['Iron Ward', 'Tremorsense']);
   });
 });

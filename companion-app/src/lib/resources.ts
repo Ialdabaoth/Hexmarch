@@ -4,6 +4,7 @@
 
 import type { CharacterClass, ClassResources, RankDef, ResourceList, ResourcePool, Ruleset } from '../rules/rules';
 import type { BookEntry, Preparation } from './sheet';
+import { magicLevels } from '../equipment/equipment';
 
 // What a character holds of each list and pool, by its id (CHARACTER_MODEL 4.6): a list's entries, a slots pool's
 // preparations, a counter's uses. A free pool keeps nothing.
@@ -102,7 +103,7 @@ export function resourcesOf(cls: CharacterClass): { res: ClassResources; owner: 
 // second class taken in play). What it already holds stays, even for a class it no longer has.
 export function ensureHoldings(cls: CharacterClass, held: Holdings): Holdings {
   const res = resourcesOf(cls)?.res;
-  for (const l of res?.lists ?? []) held[l.id] ??= [];
+  for (const l of res?.lists ?? []) if (!l.all) held[l.id] ??= [];
   for (const p of res?.pools ?? []) {
     if (p.kind === 'slots') held[p.id] ??= [];
     else if (p.kind === 'counter') held[p.id] ??= { used: 0 };
@@ -114,6 +115,34 @@ export function ensureHoldings(cls: CharacterClass, held: Holdings): Holdings {
 export function entriesOf<T extends BookEntry = BookEntry>(held: Holdings, id: string): T[] {
   const h = held[id];
   return Array.isArray(h) ? (h as T[]) : [];
+}
+
+// A list's entries: what the sheet holds, or for a list known whole ("all"), every catalog entry it holds, lowest
+// rank first, at its lowest rank.
+export function listEntries(rules: Ruleset, list: ResourceList, held: Holdings): BookEntry[] {
+  if (!list.all) return entriesOf(held, list.id);
+  return catalogOf(rules, list).map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
+}
+
+// What the equipment files offer a list, with the ranks each entry can be had at, lowest first.
+export function catalogOf(rules: Ruleset, list: ResourceList) {
+  return rules.equipment
+    .magicOf(list.holds?.system)
+    .map((m) => ({ ...m, levels: magicLevels(m, rules.magicSystem(m.system)) }))
+    .filter((m) => m.levels.length)
+    .sort((a, b) => a.levels[0] - b.levels[0] || a.name.localeCompare(b.name));
+}
+
+// The tags a "prepares": "tag" pool can be prepared with: the first tag of each entry of its list, in book order.
+export function prepTags(rules: Ruleset, list: ResourceList): string[] {
+  return [...new Set(catalogOf(rules, list).map((m) => m.tags?.[0]).filter((t): t is string => !!t))].sort();
+}
+
+// What a slot prepared with a tag can cast: entries of the list whose first tag is the slot's, at its rank or lower.
+export function castableWith(rules: Ruleset, list: ResourceList, slot: { tag?: string; circle: number }): BookEntry[] {
+  return catalogOf(rules, list)
+    .filter((m) => m.tags?.[0] === slot.tag && m.levels[0] <= slot.circle)
+    .map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
 }
 
 // A counter pool's uses so far (read only; setUsed changes it).

@@ -1,0 +1,1 @@
+- The priest's list is "Miracles" with "all": true (2E p. 15, Known Prayers: "You know how to prepare any miracle from memory"), so priests no longer keep a prayer book.

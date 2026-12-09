@@ -72,9 +72,11 @@ export interface BookEntry {
   circle: number;
 }
 
-// A physical preparation: a prayer strip, talisman, dweomer or prepared spell.
+// A physical preparation: a prayer strip, talisman, dweomer or prepared spell. A pool that prepares by tag
+// (rules "prepares": "tag") keeps the tag instead of an entry, and `magic` shows it.
 export interface Preparation {
   ref?: string;
+  tag?: string;
   magic: string;
   circle: number;
   spent: boolean;
@@ -543,9 +545,15 @@ function readHoldings(rules: Ruleset, cls: CharacterClass, raw: unknown): Holdin
   const out: Holdings = {};
   for (const [id, h] of Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {})) {
     let v: Holding | undefined;
+    // A list known whole keeps nothing on the sheet (entries learned before the rules said so are dropped).
+    if (res?.lists?.some((l) => l.id === id && l.all)) continue;
     if (Array.isArray(h)) {
       const slots = res?.pools?.some((p) => p.id === id && p.kind === 'slots') || h.some((x: any) => typeof x?.spent === 'boolean');
-      v = h.map((x: any) => (slots ? { ...readMagic(rules, systemOf(id), x), spent: x?.spent === true } : readMagic(rules, systemOf(id), x)));
+      const byTag = res?.pools?.some((p) => p.id === id && p.prepares === 'tag');
+      v = h.map((x: any) =>
+        byTag ? { tag: text(x?.tag), magic: text(x?.tag), circle: circle(x?.circle), spent: x?.spent === true }
+        : slots ? { ...readMagic(rules, systemOf(id), x), spent: x?.spent === true } : readMagic(rules, systemOf(id), x)
+      );
     } else if (h && typeof h === 'object') v = { used: count((h as { used?: unknown }).used, 0) };
     if (v) out[id] = v;
   }
@@ -807,7 +815,7 @@ export function writeSheet(d: SheetData): object {
       items: inv.items.map(compactItem),
       ...(inv.equipped ? { equipped: inv.equipped } : {})
     },
-    resources: Object.fromEntries(Object.entries(d.resources).map(([id, h]) => [id, Array.isArray(h) ? h.map((b) => compactMagic(rules, b)) : h]))
+    resources: Object.fromEntries(Object.entries(d.resources).map(([id, h]) => [id, Array.isArray(h) ? h.map((b) => ('tag' in b && b.tag ? { tag: b.tag, circle: b.circle, spent: (b as Preparation).spent } : compactMagic(rules, b))) : h]))
   };
 }
 
