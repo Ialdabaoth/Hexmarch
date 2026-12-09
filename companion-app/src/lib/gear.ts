@@ -6,7 +6,7 @@
 
 import e9Rules from '../../../modules/e9-core/rules.json';
 import type { ArmorType, DamageRow, Grip, Ruleset, WeaponSize } from '../rules/rules';
-import { fixedRarity, resolveItem, resolveMagic, type DamageType, type EquipmentItem, type Rarity } from '../equipment/equipment';
+import { fixedRarity, magicLevel, magicLevels, resolveItem, resolveMagic, type DamageType, type EquipmentItem, type Rarity } from '../equipment/equipment';
 
 // A dweomer worked into an item, which makes it a magic item. `ref` points at the
 // dweomer in the equipment file; without one, `name` is whatever was written in.
@@ -133,12 +133,28 @@ export function newWeapon(rules: Ruleset, type: string, name?: string): WeaponIt
 export function newItem(rules: Ruleset, name: string, qty = 1): CarriedItem {
   const entry = rules.equipment.findItem(name, ['gear', 'mount', 'service']);
   const written = name.trim();
+  const entries = entry ? bookEntries(rules, entry.ref) : undefined;
   return {
     id: itemId(),
     ...(entry ? { ref: entry.ref } : {}),
     name: entry?.name ?? written[0].toUpperCase() + written.slice(1),
-    qty
+    qty,
+    ...(entries ? { entries } : {})
   };
+}
+
+// What a book is written with when it is bought: its equipment entry's "entries", magic ids of the same module
+// (an Ars spellbook's spells). Undefined for an item that holds no list; empty for a blank book.
+export function bookEntries(rules: Ruleset, ref: string | undefined): CarriedItem['entries'] {
+  const item = resolveItem(ref);
+  if (!item?.holds) return undefined;
+  const module = ref!.split(':')[0];
+  return (item.entries ?? []).flatMap((id) => {
+    const m = resolveMagic(`${module}:${id}`);
+    if (!m) return [];
+    const levels = magicLevels(m, rules.magicSystem(m.system));
+    return levels.length ? [{ ref: `${module}:${id}`, magic: m.name, circle: magicLevel(m, rules.magicSystem(m.system)) ?? levels[0] }] : [];
+  });
 }
 
 // A referenced weapon that no longer matches its file (edited by hand, or an old sheet

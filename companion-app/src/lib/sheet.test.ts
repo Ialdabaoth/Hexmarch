@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Character, freshState, defaultTalents, quickFollower, talentThreshold } from './character';
 import { listEntries, preparedOf } from './resources';
+import { newItem } from './gear';
 import { createSheet, importFile, levelSteps, levelUp, readSheet, writeParts, writeSheet } from './sheet';
 import { RULESETS, rulesFor } from '../rules/rules';
 import { magicLevel, resolve, type MagicEntry } from '../equipment/equipment';
@@ -63,6 +64,20 @@ describe('character sheet', () => {
     (s.resources.prepared as any[]).push({ magic: 'Bless', circle: 1, spent: true });
     // Bless is in the Compendium's miracles: it gets a reference and its real circle.
     expect(readSheet(JSON.parse(JSON.stringify(s))).resources.prepared).toEqual([{ ref: 'mm:bless', magic: 'Bless', circle: 2, spent: true }]);
+  });
+
+  it('a book bought from the gear list comes written with its spells, and takes more', () => {
+    const mm = RULESETS.find((r) => r.id === 'mm')!;
+    const ars = mm.equipment.items.find((i) => i.holds && i.entries?.length);
+    if (!ars) return; // the module lists no pre-written books
+    const book = newItem(mm, ars.name);
+    expect(book.entries?.length).toBe(ars.entries!.length);
+    expect(book.entries?.every((e) => e.ref && e.magic && e.circle >= 1)).toBe(true);
+    const s = createSheet({ name: 'W', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) });
+    book.entries!.push({ magic: 'Saint Brendan\'s Bolt', circle: 2 });
+    s.inventory.items.push(book);
+    const back = readSheet(JSON.parse(JSON.stringify(writeSheet(s)))).inventory.items.find((i) => i.id === book.id);
+    expect(back?.entries?.length).toBe(ars.entries!.length + 1);
   });
 
   it('writes a list kept in items into the book, adding one when none is carried', () => {
