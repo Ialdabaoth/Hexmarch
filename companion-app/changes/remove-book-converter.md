@@ -1,0 +1,1 @@
+- The one-time converter for sheets saved before version 5 is gone (Heph): an old inventory.book and inventory.prepared are no longer read. Open each character once on 0.6.76 before this ships.

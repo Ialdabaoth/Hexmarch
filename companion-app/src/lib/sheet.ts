@@ -587,16 +587,6 @@ function intoBooks(rules: Ruleset, cls: CharacterClass, sheet: SheetData): Sheet
   return sheet;
 }
 
-// CONVERTER, remove at 0.8 (Heph 2026-12-09): sheets saved before resources were kept by id held a magic-user's
-// list as inventory.book and its preparations as inventory.prepared. They move once to the class's list and slots
-// pool ids the first time the sheet is read.
-function oldMagic(cls: CharacterClass, inv: any): Record<string, unknown> | undefined {
-  const res = resourcesOf(cls)?.res;
-  const pool = res?.pools?.find((p) => p.kind === 'slots' && p.from);
-  if (!pool?.from) return undefined;
-  return { [pool.from]: Array.isArray(inv?.book) ? inv.book : [], [pool.id]: Array.isArray(inv?.prepared) ? inv.prepared : [] };
-}
-
 function compactMagic<T extends BookEntry>(rules: Ruleset, b: T): object {
   const entry = resolveMagic(b.ref);
   if (!entry) return b;
@@ -812,7 +802,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
       items: (Array.isArray(inv.items) ? inv.items : []).flatMap((x: unknown) => readItem(rules, x)),
       equipped: readEquipped(inv.equipped)
     },
-    resources: readHoldings(rules, cls, f.resources ?? oldMagic(cls, inv)),
+    resources: readHoldings(rules, cls, f.resources),
     followers: (Array.isArray(f.followers) ? f.followers : []).map((x: any) => {
       const base = blankFollowerFields(rules, x?.kind === 'beast' ? 'beast' : 'follower');
       return { ...base, ...x, kind: base.kind, id: typeof x?.id === 'string' ? x.id : base.id, abilities: { ...base.abilities, ...x?.abilities } };
