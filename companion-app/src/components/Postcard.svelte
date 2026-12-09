@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { checkRoll } from '../lib/attributes';
   import type { WornSlot } from '../lib/gear';
   import type { RollRequest, SheetView } from '../lib/render';
   import { app } from '../lib/app.svelte';
@@ -65,18 +66,17 @@
   function roll(check: Check, value: unknown, o: { label?: string; min?: number; difficulty?: Difficulty }) {
     if (!onroll) return;
     const difficulty = o.difficulty;
-    if (check === 'talent') {
-      const t = v.talents.find((x) => x.id === value);
-      if (t) onroll({ kind: 'check', label: o.label ?? t.name, sides: 6, threshold: t.threshold, difficulty });
-    } else if (check === 'save') {
-      const a = v.abilities.find((x) => x.id === value);
-      if (a) onroll({ kind: 'check', label: o.label ?? `Save vs. ${a.save}`, sides: 20, threshold: a.threshold, difficulty });
-    } else if (check === 'attack') {
+    if (check === 'attack') {
       if (typeof value === 'number') onroll({ kind: 'check', label: o.label ?? 'Attack', sides: 20, threshold: value, attack: true, difficulty });
     } else if (check === 'damage') {
       onroll({ kind: 'damage', label: `${v.gear.main?.name ?? 'Unarmed'} damage`, parts: v.gear.damageParts });
     } else if (check === 'dice') {
       onroll({ kind: 'expr', label: o.label ?? String(value), expression: String(value), ...(o.min !== undefined ? { min: o.min } : {}) });
+    } else {
+      // A check the rules name, on the attribute whose id the key gives.
+      const a = v.groups.flatMap((g) => g.items).find((x) => x.id === value);
+      const r = a && checkRoll(v.c.rules.checks[check], o.label ?? a.label, a.value, difficulty);
+      if (r) onroll(r.kind === 'expr' && o.label ? { ...r, label: o.label } : r);
     }
   }
 

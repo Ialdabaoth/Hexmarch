@@ -3,15 +3,16 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import {
-    attackThresholds, carrying, equipment, hasExpertise, hitDieLabel, saveThreshold, talentThreshold,
+    attackThresholds, carrying, equipment, hasExpertise, hitDieLabel,
     type Character
   } from '../lib/character';
   import { damageRoll, expressionRoll, thresholdCheck, type DamagePart } from '../lib/checks';
+  import { attributeGroups, checkRoll, type AttributeView, type GroupView } from '../lib/attributes';
   import { downloadJson, slug } from '../lib/storage';
   import { exportSheet } from '../lib/campaign';
   import { PARTS, partsIn, type Part } from '../lib/sheet';
   import { isWebImageUrl } from '../lib/portraits';
-  import { originLabel, type Difficulty } from '../rules/rules';
+  import { originLabel, type Difficulty, type TalentId } from '../rules/rules';
   import { holdRoll } from '../lib/hold.svelte';
   import Followers from './Followers.svelte';
   import Magic from './Magic.svelte';
@@ -90,6 +91,16 @@
         improvedCritical: opts.attack && cls?.improvedCritical
       })
     );
+  }
+
+  let groups = $derived(c ? attributeGroups(c) : []);
+
+  // A tap on an attribute rolls its group's check (rules.json "checks").
+  function rollAttribute(g: GroupView, a: AttributeView, d: Difficulty) {
+    const r = checkRoll(c?.rules.checks[a.check ?? ''], a.label, a.value, d);
+    if (!r) return;
+    if (r.kind === 'check') check(r.label, r.sides, r.threshold, d);
+    else if (r.kind === 'expr') rollExpr(r.label, r.expression);
   }
 
   async function rollExpr(label: string, expression: string) {
@@ -241,43 +252,33 @@
   </div>
   {/snippet}
 
-  {#snippet abilities()}
-  <div class="grid2">
-    {#each c.rules.abilities as a}
-      {@const s = saveThreshold(c, a.id)}
-      <button class="stat" use:holdRoll={(d) => check(`Save vs. ${a.save}`, 20, s, d)}>
-        <span>
-          {a.short} {signed(c.abilities[a.id])}{#if c.abilities[a.id] !== c.sheet.ability(a.id)}<small class="muted"> (sheet {signed(c.sheet.ability(a.id))})</small>{/if}
-          <br /><small class="muted">vs. {a.save}</small>
-        </span>
-        <strong>{s}+</strong>
-      </button>
-    {/each}
-  </div>
-  <h3>Ability check <span class="small muted">(d6 + ability)</span></h3>
-  <div class="row checks">
-    {#each c.rules.abilities as a}
-      <button class="mini" use:holdRoll={(d) => rollExpr(`${a.name} check${d === 'normal' ? '' : ` (${d})`}`, `${{ easy: '2d6kh1', normal: 'd6', hard: '2d6kl1' }[d]}${c!.abilities[a.id] ? signed(c!.abilities[a.id]) : ''}`)}>{a.short}</button>
-    {/each}
-  </div>
+  {#snippet attributeButton(g: GroupView, a: AttributeView)}
+    <button class="stat" class:talent={!!g.by} title={a.hint} use:holdRoll={(d) => rollAttribute(g, a, d)}>
+      <span>
+        {a.short}{#if g.type === 'score'} {a.shown}{/if}{a.expert ? '*' : ''}
+        {#each Object.values(a.ref).filter((r) => g.by === undefined || r.id !== a.ref[g.by]?.id) as r}<br /><small class="muted">{r.label}</small>{/each}
+      </span>
+      {#if g.type !== 'score'}<strong>{a.shown}</strong>{/if}
+    </button>
   {/snippet}
 
-  {#snippet talents()}
-  <!-- One column per ability, like the card. -->
-  <div class="talents">
-    {#each c.rules.abilities.filter((a) => c.rules.skills.some((t) => t.ability === a.id)) as a}
-      <div class="tcol">
-        <span class="thead">{a.short} {signed(c.abilities[a.id])}</span>
-        {#each c.rules.skills.filter((t) => t.ability === a.id) as t}
-          {@const th = talentThreshold(c, t.id)}
-          <button class="stat talent" title={t.use} use:holdRoll={(d) => check(t.name, 6, th, d)}>
-            <span>{t.name}{hasExpertise(c, t.id) ? '*' : ''}</span><strong>{th}+</strong>
-          </button>
+  {#snippet groupBody(g: GroupView)}
+    {#if g.by}
+      <!-- In columns by the group a declared field points at (E9's skills under their abilities). -->
+      {@const heads = [...new Map(g.items.map((a) => [a.ref[g.by!]?.id ?? '', a.ref[g.by!]])).values()]}
+      <div class="talents" style:grid-template-columns="repeat({heads.length}, 1fr)">
+        {#each heads as h}
+          <div class="tcol">
+            {#if h}<span class="thead">{h.short} {h.shown}</span>{/if}
+            {#each g.items.filter((a) => (a.ref[g.by!]?.id ?? '') === (h?.id ?? '')) as a}{@render attributeButton(g, a)}{/each}
+          </div>
         {/each}
       </div>
-    {/each}
-  </div>
-  <p class="small muted">* expertise: easy for this class's specialty (see p. {cls.page}). Hold any roll and slide up for Easy or down for Hard.</p>
+    {:else}
+      <div class="grid2">
+        {#each g.items as a}{@render attributeButton(g, a)}{/each}
+      </div>
+    {/if}
   {/snippet}
 
   {#snippet features()}
@@ -315,9 +316,15 @@
 
   <!-- Panel order (Heph 2026-11-09). -->
   {@render panel('status', 'Status', status)}
-  {@render panel('abilities', 'Abilities and Saves (d20)', abilities)}
+  <!-- One panel per group the rules give (rules.json "attributes"), titled by them. -->
+  {#each groups as g (g.group)}
+    <details class="section panel" open={opened.includes(g.group)} ontoggle={(e) => fold(g.group, e)}>
+      <summary><h2>{g.dice ? `${g.label} (${g.dice})` : g.label}</h2></summary>
+      {@render groupBody(g)}
+      {#if g.items.some((a) => a.expert)}<p class="small muted">* expertise: easy for this class's specialty (see p. {cls.page}). Hold any roll and slide up for Easy or down for Hard.</p>{/if}
+    </details>
+  {/each}
   {@render panel('attacks', 'Attacks (d20)', attacks)}
-  {@render panel('talents', 'Skills (d6)', talents)}
   {#if cls.magic}{@render panel('magic', 'Magic', magic, 'magic')}{/if}
   {@render panel('features', 'Class features', features)}
   {@render panel('gear', 'Gear', gearPanel, 'inventory')}
@@ -378,12 +385,10 @@
   .pickbox:disabled { opacity: 0.5; }
   .hands { margin-top: 0.5rem; }
   .over { color: var(--accent); }
-  .checks { gap: 0.3rem; }
-  /* Sub-headings inside a panel (Carry, Effects, Ability check) sit clear of what's above them. */
+  /* Sub-headings inside a panel (Carry, Effects) sit clear of what's above them. */
   .panel :global(h3) { margin: 0.9rem 0 0.35rem; }
   .carry { display: flex; align-items: baseline; gap: 0.5rem; }
   .carry strong { font-size: 1.3rem; font-family: Georgia, serif; margin: 0; padding: 0.4rem 0.9rem; }
-  .mini { min-height: 36px; padding: 0.2rem 0.55rem; }
   .features { padding-left: 1.1rem; margin: 0; }
   .features li { margin-bottom: 0.35rem; }
 </style>

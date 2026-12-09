@@ -6,6 +6,7 @@ import type { SheetData } from './sheet';
 import type { DamagePart } from './checks';
 import { originLabel, type Difficulty } from '../rules/rules';
 import { armorEffect, checkPreparations, emptySlots } from './magic';
+import { attributeGroups } from './attributes';
 
 export function sheetView(data: SheetData, live?: LiveState) {
   const c = new Character(data, live ?? freshState());
@@ -28,6 +29,8 @@ export function sheetView(data: SheetData, live?: LiveState) {
     magicBlockedBy: armor.blockedBy,
     // The circle of each slot this level hasn't filled yet (spent preparations still fill theirs).
     emptySlots: cls.magic ? emptySlots(checkPreparations(cls.magic.slots, c.level, data.inventory.prepared, armor.penalty)) : [],
+    // Every attribute group the rules give, with values (rules.json "attributes").
+    groups: attributeGroups(c),
     abilities: c.rules.abilities.map((a) => ({ ...a, score: signed(c.abilities[a.id]), threshold: saveThreshold(c, a.id) })),
     talents: c.rules.skills.map((t) => ({ ...t, threshold: c.talents[t.id], expert: hasExpertise(c, t.id) })),
     // Shared features of the class's kind (every magic-user's) first, then the class's own.

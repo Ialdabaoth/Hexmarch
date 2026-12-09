@@ -40,11 +40,12 @@
   </div>
 
   <div class="abilities">
-    <hexmarch-each list="d.abilities" as="a">
-      <hexmarch-roll check="save" key="a.id" class="ab">
-        <span class="lbl"><hexmarch-value key="a.short"></hexmarch-value> <hexmarch-value key="a.score"></hexmarch-value></span>
-        <span class="save">vs. <hexmarch-value key="a.save"></hexmarch-value></span>
-        <b><hexmarch-value key="a.threshold"></hexmarch-value>+</b>
+    <!-- Each ability with its save (the rules' groups: abilities name their save). -->
+    <hexmarch-each group="abilities" as="a">
+      <hexmarch-roll check="save" key="a.save" class="ab">
+        <span class="lbl"><hexmarch-value key="a.short"></hexmarch-value> <hexmarch-value key="a.shown"></hexmarch-value></span>
+        <span class="save">vs. <hexmarch-value key="a.ref.save.label"></hexmarch-value></span>
+        <b><hexmarch-value key="a.ref.save.shown"></hexmarch-value></b>
       </hexmarch-roll>
     </hexmarch-each>
   </div>

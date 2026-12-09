@@ -42,6 +42,12 @@ export function creatureScope(m: PrintMonster, rules: Ruleset): Scope {
     offNote: off?.damage ?? '',
     damage: main?.damage ?? '',
     mainDamage: 'main',
+    // The rules' groups, as a character's card reads them: each ability with its save (rules.json "attributes").
+    groups: { abilities: ABILITIES.map((a) => {
+      const saveId = a.save.toLowerCase();
+      const save = m.saves?.[saveId as keyof NonNullable<Monster['saves']>];
+      return { id: a.id, label: a.name, short: a.short, shown: m.adjustments ? signed(m.adjustments[a.id] ?? 0) : '', save: saveId, ref: { save: { id: saveId, label: a.save, shown: save === undefined ? '—' : `${save}+` } } };
+    }) },
     abilities: ABILITIES.map((a) => {
       const save = m.saves?.[a.save.toLowerCase() as keyof NonNullable<Monster['saves']>];
       return { id: a.id, name: a.name, short: a.short, score: m.adjustments ? signed(m.adjustments[a.id] ?? 0) : '', save: a.save, threshold: save ?? '—' };

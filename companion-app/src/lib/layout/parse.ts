@@ -29,8 +29,11 @@ export type LNode =
 
 export const PLAIN = new Set(['div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'small', 'b', 'i', 'br', 'hr', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'header', 'footer', 'section']);
 const VOID = new Set(['br', 'hr', 'hexmarch-portrait']);
-export const CHECKS = ['talent', 'save', 'attack', 'damage', 'dice'] as const;
-export type Check = (typeof CHECKS)[number];
+// The Companion's own rolls; any other check is one the rules name (rules.json "checks": "save", "skill"), a single
+// lowercase word, rolled against the attribute whose id is the key.
+export const CHECKS = ['attack', 'damage', 'dice'] as const;
+export type Check = string;
+const RULES_CHECK = /^[a-z][a-z0-9-]*$/;
 // Taps that open one of the Companion's own editors instead of rolling. On paper they are plain text.
 export const ACTIONS = ['hp', 'xp', 'armor', 'main', 'off', 'carry', 'prep', 'prepslot', 'equip'] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -125,8 +128,8 @@ function node(tag: Tag, children: LNode[]): LNode {
       return { t: 'value', key: key(tag, 'key'), ...(format ? { format } : {}), ...(tag.attrs.empty !== undefined ? { fallback: tag.attrs.empty } : {}), ...common(tag, ['key', 'format', 'empty']) };
     }
     case 'hexmarch-roll': {
-      const check = tag.attrs.check as Check;
-      if (!CHECKS.includes(check)) throw new LayoutError(`line ${tag.line}: check is one of ${CHECKS.join(', ')}`);
+      const check = tag.attrs.check ?? '';
+      if (!RULES_CHECK.test(check)) throw new LayoutError(`line ${tag.line}: check is one of ${CHECKS.join(', ')}, or a check the rules name (one lowercase word)`);
       return { t: 'roll', check, key: key(tag, 'key'), ...(tag.attrs.label !== undefined ? { label: tag.attrs.label } : {}), ...(count(tag, 'min') !== undefined ? { min: count(tag, 'min') } : {}), children, ...common(tag, ['check', 'key', 'label', 'min']) };
     }
     case 'hexmarch-action': {
@@ -140,13 +143,16 @@ function node(tag: Tag, children: LNode[]): LNode {
       const as = tag.attrs.as ?? '';
       if (!/^[a-z]\w*$/.test(as) || ['stats', 'gear', 'knowledge', 'flavor', 'd', 'frame'].includes(as)) throw new LayoutError(`line ${tag.line}: as="${as}" should be a short new name`);
       const more = tag.attrs.more;
+      // group="abilities" is the rules' attribute group of that id (d.groups.abilities).
+      const group = tag.attrs.group;
+      if (group !== undefined && !RULES_CHECK.test(group)) throw new LayoutError(`line ${tag.line}: group="${group}" isn't a group id`);
       return {
-        t: 'each', list: key(tag, 'list'), as, children,
+        t: 'each', list: group !== undefined ? `d.groups.${group}` : key(tag, 'list'), as, children,
         ...(count(tag, 'from') !== undefined ? { from: count(tag, 'from') } : {}),
         ...(count(tag, 'max') !== undefined ? { max: count(tag, 'max') } : {}),
         ...(count(tag, 'min') !== undefined ? { min: count(tag, 'min') } : {}),
         ...(more !== undefined ? { more } : {}),
-        ...common(tag, ['list', 'as', 'from', 'max', 'min', 'more'])
+        ...common(tag, ['list', 'group', 'as', 'from', 'max', 'min', 'more'])
       };
     }
     case 'hexmarch-if':
