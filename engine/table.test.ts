@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { githubStore } from './adapters';
+import { readTableHash, tableCheck, tablePublishKey, tableServer, tableSetupLink, tableUrl } from './table';
+
+const SECRET = 'hxt_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
+const SERVER = { url: 'https://hexmarch-table.me.workers.dev', secret: SECRET };
+
+function answering(body: unknown, status = 200) {
+  const asked: { url: string; body: Record<string, unknown> }[] = [];
+  const f = (async (url: string, o: { body: string }) => {
+    asked.push({ url, body: JSON.parse(o.body) });
+    return new Response(JSON.stringify(body), { status });
+  }) as unknown as typeof fetch;
+  return { f, asked };
+}
+
+describe('table server', () => {
+  it('takes only https addresses (or this computer) and a real secret', () => {
+    expect(tableUrl('https://hexmarch-table.me.workers.dev/')).toBe('https://hexmarch-table.me.workers.dev');
+    expect(tableUrl('http://localhost:8787')).toBe('http://localhost:8787');
+    expect(tableUrl('http://evil.example')).toBe('');
+    expect(tableUrl('https://x.dev/?a=1')).toBe('');
+    expect(tableServer({ url: SERVER.url, secret: 'nope' })).toBeNull();
+    expect(tableServer(SERVER)).toEqual(SERVER);
+  });
+
+  it("reads the setup page's way back, and builds the way there", () => {
+    expect(readTableHash(`#table=${encodeURIComponent(SERVER.url)}&secret=${SECRET}`)).toEqual(SERVER);
+    expect(readTableHash('#m=abc')).toBeNull();
+    expect(tableSetupLink(SERVER.url + '/', 'https://ialdabaoth.github.io/Hexmarch/scribe/#m=x')).toBe(
+      'https://hexmarch-table.me.workers.dev/?return=https%3A%2F%2Fialdabaoth.github.io%2FHexmarch%2Fscribe%2F'
+    );
+  });
+
+  it('checks the secret and the GitHub App', async () => {
+    const { f, asked } = answering({ ok: true, github: { ready: true, slug: 'hexmarch-table-1a2b3c' } });
+    expect((await tableCheck(SERVER, f)).github.slug).toBe('hexmarch-table-1a2b3c');
+    expect(asked[0]).toEqual({ url: SERVER.url + '/api', body: { action: 'check', secret: SECRET } });
+    await expect(tableCheck(SERVER, answering({ ok: false, auth: false, error: 'wrong app secret' }).f)).rejects.toThrow(/app secret/);
+  });
+
+  it('asks for a publish key for one repo, and says how to allow a repo it may not write to', async () => {
+    const { f, asked } = answering({ ok: true, token: 'ghs_1h', expires_at: 'x' });
+    expect(await tablePublishKey(SERVER, 'heph', 'kells-1422', f)).toBe('ghs_1h');
+    expect(asked[0].body).toEqual({ action: 'github-token', repo: 'heph/kells-1422', secret: SECRET });
+    await expect(tablePublishKey(SERVER, 'heph', 'kells-1422', answering({ ok: false, install_url: 'https://github.com/apps/x/installations/new' }).f)).rejects.toThrow(
+      /may not write to heph\/kells-1422 yet\. Open https:\/\/github\.com\/apps\/x\/installations\/new/
+    );
+    const html = (async () => new Response('<html>Bad gateway</html>', { status: 502 })) as unknown as typeof fetch;
+    await expect(tablePublishKey(SERVER, 'a', 'b', html)).rejects.toThrow(/answered 502, but not as a Hexmarch table server/);
+  });
+
+  it('a GitHub store remembers to use the table server', () => {
+    expect(githubStore('heph/kells', '', 'main', 'table')).toEqual({ kind: 'github', owner: 'heph', repo: 'kells', branch: 'main', dir: '', via: 'table' });
+    expect(githubStore('heph/kells')).not.toHaveProperty('via');
+  });
+});

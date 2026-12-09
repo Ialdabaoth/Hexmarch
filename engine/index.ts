@@ -12,3 +12,4 @@ export * from './adapters';
 export * from './handoff';
 export * from './gateway';
 export * from './backlog';
+export * from './table';
