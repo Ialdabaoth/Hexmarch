@@ -3,7 +3,7 @@
 // inventory, never saved. Of several bonuses to the same thing only the highest counts
 // (Compendium p. 55); an effect with a "vs." condition is shown, not added.
 
-import { ABILITIES, TALENTS, type ArmorType, type Ruleset } from '../rules/rules';
+import { ABILITIES, SPECTRUM_ENDS, TALENTS, type ArmorType, type Ruleset } from '../rules/rules';
 import {
   RARITIES, resolveMagic,
   type Amount, type DamageKind, type DamageType, type EffectTarget, type MagicEffect, type MagicEntry
@@ -250,8 +250,8 @@ export function describeEffect(e: MagicEffect, rarity: number, element?: DamageT
       reduce: `${what[0].toUpperCase()}${what.slice(1)} reduced by ${e.amount === undefined ? 0 : amt(e.amount)}`,
       armor: `Armor protects against ${what}`
     }[e.mode];
-  } else if ('easier' in e) text = `Easy ${targetName(e.easier)}`;
-  else if ('harder' in e) text = `Hard ${targetName(e.harder)}`;
+  } else if ('easier' in e) text = `${SPECTRUM_ENDS[1]} ${targetName(e.easier)}`;
+  else if ('harder' in e) text = `${SPECTRUM_ENDS[0]} ${targetName(e.harder)}`;
   else text = e.text;
   const when = [
     e.when?.attack,

@@ -3,20 +3,52 @@
 
   // Each choice copies the held button's frame so it reads as a choice about that button.
   const frame = $derived(`width:${holdMenu.w}px; height:${holdMenu.h}px; border-radius:${holdMenu.radius}`);
+  // The nearest step on each side carries the arrow nudging toward it.
+  const nearest = (sign: number) => holdMenu.steps.filter((s) => Math.sign(s.n) === sign).sort((a, b) => Math.abs(a.n) - Math.abs(b.n))[0];
+  const above = $derived(nearest(1));
+  const below = $derived(nearest(-1));
+
+  let panel = $state<HTMLElement>();
+  // The pick panel stays open after letting go; a press outside it closes it.
+  function outside(e: PointerEvent) {
+    if (holdMenu.open === 'pick' && panel && !panel.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.held')) holdMenu.close();
+  }
+  function toggle(id: string) {
+    holdMenu.ticked = holdMenu.ticked.includes(id) ? holdMenu.ticked.filter((x) => x !== id) : [...holdMenu.ticked, id];
+  }
+  // Below the button when there's room, else above.
+  const pickTop = $derived(holdMenu.y + holdMenu.h / 2 + 8 + 240 < window.innerHeight ? holdMenu.y + holdMenu.h / 2 + 8 : Math.max(8, holdMenu.y - holdMenu.h / 2 - 248));
 </script>
 
-{#if holdMenu.open}
+<svelte:window onpointerdown={outside} onkeydown={(e) => e.key === 'Escape' && holdMenu.open === 'pick' && holdMenu.close()} />
+
+{#if holdMenu.open === 'slide'}
   <div class="hold no-print" aria-hidden="true">
-    <div class="bubble easy" class:on={holdMenu.hover === 'easy'}
-      style="left:{holdMenu.x}px; top:{holdMenu.y - holdMenu.offset}px; {frame}">Easy</div>
-    <div class="bubble hard" class:on={holdMenu.hover === 'hard'}
-      style="left:{holdMenu.x}px; top:{holdMenu.y + holdMenu.offset}px; {frame}">Hard</div>
-    <!-- Arrows sit on each choice's near edge, nudging toward it: swipe up for Easy, down for Hard. -->
-    <div class="arrow up" style="left:{holdMenu.x}px; top:{holdMenu.y - holdMenu.offset + holdMenu.h / 2}px">
-      <svg viewBox="0 0 12 12"><path d="M2.5 8 6 4.5 9.5 8" /></svg>
-    </div>
-    <div class="arrow down" style="left:{holdMenu.x}px; top:{holdMenu.y + holdMenu.offset - holdMenu.h / 2}px">
-      <svg viewBox="0 0 12 12"><path d="M2.5 4 6 7.5 9.5 4" /></svg>
+    {#each holdMenu.steps as s (s.id)}
+      <div class="bubble" class:better={s.n > 0} class:worse={s.n < 0} class:near={s === above || s === below} class:on={holdMenu.hover === s.id}
+        style="left:{holdMenu.x}px; top:{holdMenu.y + s.dy}px; {frame}">{s.label}</div>
+    {/each}
+    <!-- Arrows sit on the nearest choices' near edges, nudging toward them. -->
+    {#if above}
+      <div class="arrow up" style="left:{holdMenu.x}px; top:{holdMenu.y + above.dy + holdMenu.h / 2}px">
+        <svg viewBox="0 0 12 12"><path d="M2.5 8 6 4.5 9.5 8" /></svg>
+      </div>
+    {/if}
+    {#if below}
+      <div class="arrow down" style="left:{holdMenu.x}px; top:{holdMenu.y + below.dy - holdMenu.h / 2}px">
+        <svg viewBox="0 0 12 12"><path d="M2.5 4 6 7.5 9.5 4" /></svg>
+      </div>
+    {/if}
+  </div>
+{:else if holdMenu.open === 'pick'}
+  <div class="picks card no-print" role="dialog" aria-label="Roll modifiers" bind:this={panel}
+    style="left:{Math.min(Math.max(holdMenu.x, 130), window.innerWidth - 130)}px; top:{pickTop}px">
+    {#each holdMenu.picks as p (p.id)}
+      <label title={p.about ?? ''}><input type="checkbox" checked={holdMenu.ticked.includes(p.id)} onchange={() => toggle(p.id)} /> {p.label}</label>
+    {/each}
+    <div class="row">
+      <button class="primary grow" onclick={() => holdMenu.roll()}>Roll</button>
+      <button class="ghost" onclick={() => holdMenu.close()} aria-label="Cancel">✕</button>
     </div>
   </div>
 {/if}
@@ -35,12 +67,12 @@
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
     transition: transform 0.08s ease-out, background 0.08s;
   }
-  /* Keep each label clear of the arrow sitting on its near edge. */
-  .easy { padding-bottom: 12px; }
-  .hard { padding-top: 12px; }
+  /* Keep the nearest labels clear of the arrow sitting on their near edge. */
+  .near.better { padding-bottom: 12px; }
+  .near.worse { padding-top: 12px; }
   .bubble.on { transform: translate(-50%, -50%) scale(1.08); }
-  .easy.on { background: var(--good); border-color: var(--good); }
-  .hard.on { background: var(--accent); border-color: var(--accent); }
+  .better.on { background: var(--good); border-color: var(--good); }
+  .worse.on { background: var(--accent); border-color: var(--accent); }
   .arrow {
     position: absolute;
     width: 20px;
@@ -58,4 +90,18 @@
   @keyframes nudge-up { 50% { transform: translateY(-3px); } }
   @keyframes nudge-down { 50% { transform: translateY(3px); } }
   @media (prefers-reduced-motion: reduce) { .arrow { animation: none !important; } }
+  .picks {
+    position: fixed;
+    z-index: 50;
+    transform: translateX(-50%);
+    width: 240px;
+    max-height: 240px;
+    overflow: auto;
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.6rem;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+  }
+  .picks label { display: flex; gap: 0.5rem; align-items: center; justify-content: flex-start; margin: 0; font-size: 1rem; }
+  .picks input { width: 1.1rem; height: 1.1rem; flex: none; margin: 0; }
 </style>

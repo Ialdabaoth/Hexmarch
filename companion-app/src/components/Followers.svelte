@@ -5,8 +5,9 @@
   import { beastFollower, blankFollower, quickFollower, talentThreshold, type Character, type Follower } from '../lib/character';
   import { BESTIARY, levelOf } from '../bestiary/bestiary';
   import { thresholdCheck } from '../lib/checks';
-  import { loyaltyDifficulty, maxFollowers, type Difficulty } from '../rules/rules';
-  import { combine, holdRoll } from '../lib/hold.svelte';
+  import { loyaltyStep, maxFollowers } from '../rules/rules';
+  import { holdRoll } from '../lib/hold.svelte';
+  import { combine, stepMod, worst, type RollMod } from '../lib/roll-mods';
 
   let { character: c }: { character: Character } = $props();
 
@@ -27,15 +28,14 @@
     app.persist();
   }
 
-  function harder(d: Difficulty): Difficulty {
-    return d === 'easy' ? 'normal' : 'hard';
-  }
-
-  // Loyalty sets the difficulty (p. 30). A disgruntled follower or an oversized
-  // retinue makes managing the others harder.
-  function followerDifficulty(f: Follower): Difficulty {
-    let d = loyaltyDifficulty(f.attitude, c.rules.attitudes);
-    if (f.kind === 'follower' && (overLimit || (disgruntled && f.attitude !== 'Helpful'))) d = harder(d);
+  // Loyalty sets the step on the rules' spectrum (p. 30; an attitude the rules don't name is the worst step). A
+  // disgruntled follower or an oversized retinue moves managing the others one step worse.
+  const mods = $derived(c.rules.modifiers());
+  function followerMod(f: Follower): RollMod {
+    const step = loyaltyStep(f.attitude, c.rules.attitudes);
+    const d = step ? stepMod(mods, step) : worst(mods);
+    const best = c.rules.attitudes?.table.at(-1)?.name;
+    if (f.kind === 'follower' && (overLimit || (disgruntled && f.attitude !== best))) return combine(mods, d, worst(mods));
     return d;
   }
 
@@ -49,28 +49,28 @@
   }
 
   // Loyalty sets the base difficulty; holding the button adds circumstances on top.
-  async function morale(f: Follower, circumstance: Difficulty) {
+  async function morale(f: Follower, circumstance: RollMod) {
     await app.record(
-      thresholdCheck({ who: `${f.name} (${c.name})`, label: 'Morale (save vs. Fear)', dice: c.rules.throwDice('save'), threshold: c.rules.throw(f.abilities.cha + f.level), difficulty: combine(followerDifficulty(f), circumstance) })
+      thresholdCheck({ who: `${f.name} (${c.name})`, label: 'Morale (save vs. Fear)', dice: c.rules.throwDice('save'), threshold: c.rules.throw(f.abilities.cha + f.level), mod: combine(c.rules.modifiers('save'), followerMod(f), circumstance) })
     );
   }
 
-  async function attack(f: Follower, difficulty: Difficulty) {
+  async function attack(f: Follower, mod: RollMod) {
     await app.record(
       thresholdCheck({
         who: `${f.name} (${c.name})`,
         label: 'Melee attack',
         dice: c.rules.throwDice('attack'),
         threshold: followerAttack(f),
-        difficulty,
+        mod,
         improvedCritical: classOf(f)?.improvedCritical ?? false
       })
     );
   }
 
-  async function direct(f: Follower, circumstance: Difficulty) {
+  async function direct(f: Follower, circumstance: RollMod) {
     await app.record(
-      thresholdCheck({ who: c.name, label: `Direct ${f.name} (Bearing)`, sides: 6, threshold: talentThreshold(c, 'bearing'), difficulty: combine(followerDifficulty(f), circumstance) })
+      thresholdCheck({ who: c.name, label: `Direct ${f.name} (Bearing)`, dice: c.rules.throwDice('skill'), threshold: talentThreshold(c, 'bearing'), mod: combine(c.rules.modifiers('skill'), followerMod(f), circumstance) })
     );
   }
 
@@ -117,9 +117,9 @@
     <div class="row actions">
       <button onclick={() => hp(f, -1)} aria-label="Lose 1 HP">−HP</button>
       <button onclick={() => hp(f, 1)} aria-label="Heal 1 HP">+HP</button>
-      <button use:holdRoll={(d) => attack(f, d)}>Attack {followerAttack(f)}+</button>
-      <button use:holdRoll={(d) => morale(f, d)}>Morale</button>
-      {#if f.kind === 'follower'}<button use:holdRoll={(d) => direct(f, d)}>Direct</button>{/if}
+      <button use:holdRoll={{ mods: c.rules.modifiers('attack'), onroll: (m) => attack(f, m) }}>Attack {followerAttack(f)}+</button>
+      <button use:holdRoll={{ mods: c.rules.modifiers('save'), onroll: (m) => morale(f, m) }}>Morale</button>
+      {#if f.kind === 'follower'}<button use:holdRoll={{ mods: c.rules.modifiers('skill'), onroll: (m) => direct(f, m) }}>Direct</button>{/if}
     </div>
     {#if open === f.id}
       <div class="edit">

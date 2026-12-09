@@ -39,6 +39,7 @@ export type LNode =
   // A spot inside a panel that a link can land on (to="panel.name").
   | ({ t: 'anchor'; name: string } & Common);
 
+export const VERBS = ['roll', 'prepare'];
 export const PLAIN = new Set(['div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'small', 'b', 'i', 'br', 'hr', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'header', 'footer', 'section']);
 const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget', 'hexmarch-anchor']);
 // The Companion's own rolls; any other check is one the rules name (rules.json "checks": "save", "skill"), a single
@@ -155,6 +156,14 @@ function node(tag: Tag, children: LNode[]): LNode {
       const check = tag.attrs.check ?? '';
       if (!RULES_CHECK.test(check)) throw new LayoutError(`line ${tag.line}: check is one of ${CHECKS.join(', ')}, or a check the rules name (one lowercase word)`);
       return { t: 'roll', check, key: key(tag, 'key'), ...(tag.attrs.label !== undefined ? { label: tag.attrs.label } : {}), ...(count(tag, 'min') !== undefined ? { min: count(tag, 'min') } : {}), children, ...common(tag, ['check', 'key', 'label', 'min']) };
+    }
+    // Every layout button is a verb on a target (Heph 2026-12-09). Built so far: roll (what <hexmarch-roll> is short
+    // for) and prepare (<hexmarch-action do="prep">); spend, refresh and set come with resources.
+    case 'hexmarch-do': {
+      const { verb, ...attrs } = tag.attrs;
+      if (verb === 'roll') return node({ ...tag, name: 'hexmarch-roll', attrs }, children);
+      if (verb === 'prepare') return node({ ...tag, name: 'hexmarch-action', attrs: { ...attrs, do: 'prep' } }, children);
+      throw new LayoutError(`line ${tag.line}: verb is one of ${VERBS.join(', ')}`);
     }
     case 'hexmarch-action': {
       const act = tag.attrs.do as Action;

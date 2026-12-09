@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { layoutRoll } from '../lib/layout/roll';
+  import { layoutMods, layoutRoll } from '../lib/layout/roll';
   import type { RollRequest, SheetView } from '../lib/render';
   import { app } from '../lib/app.svelte';
-  import type { Difficulty } from '../rules/rules';
+  import type { RollMod } from '../lib/roll-mods';
   import { layoutFor, sizeStyle } from '../lib/layout/layouts';
   import { sheetScope } from '../lib/layout/sheet-scope';
   import type { Check } from '../lib/layout/parse';
@@ -47,13 +47,14 @@
   }
 
   // A roll button on the layout names a check and a value; the card turns it into a roll.
-  function roll(check: Check, value: unknown, o: { label?: string; min?: number; difficulty?: Difficulty }) {
+  function roll(check: Check, value: unknown, o: { label?: string; min?: number; mod?: RollMod }) {
     const r = onroll && layoutRoll(v, check, value, o);
     if (r) onroll!(r);
   }
 
   let frame: LayoutFrame = $derived({
     roll: onroll ? roll : undefined,
+    modifiers: (check) => layoutMods(v.c.rules, check),
     actions: { prep: onprep && ((i) => onprep(Number(i))) },
     go: ongo,
     portrait: portraitSlot

@@ -47,6 +47,12 @@ describe('layout markup', () => {
     for (const b of ['<hexmarch-go to="a.b.c">x</hexmarch-go>', '<hexmarch-go to="inventory" quick="Hand_Picker">x</hexmarch-go>', '<hexmarch-anchor></hexmarch-anchor>']) expect(() => parseLayout(b), b).toThrow(LayoutError);
   });
 
+  it('reads buttons as verbs: roll and prepare, the long forms of hexmarch-roll and hexmarch-action (Heph 2026-12-09)', () => {
+    expect(parseLayout(`<hexmarch-do verb="roll" check="save" key="s.id">x</hexmarch-do>`)).toEqual(parseLayout(`<hexmarch-roll check="save" key="s.id">x</hexmarch-roll>`));
+    expect(parseLayout(`<hexmarch-do verb="prepare" key="p.circle">x</hexmarch-do>`)).toEqual(parseLayout(`<hexmarch-action do="prep" key="p.circle">x</hexmarch-action>`));
+    expect(() => parseLayout(`<hexmarch-do verb="dance">x</hexmarch-do>`)).toThrow(/verb is one of roll, prepare/);
+  });
+
   it('refuses anything that could run or reach out', () => {
     const bad = [
       '<script>alert(1)</script>',

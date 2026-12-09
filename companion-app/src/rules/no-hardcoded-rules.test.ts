@@ -36,6 +36,7 @@ interface RulesFile {
   attitudes?: { table: { name: string }[] };
   magic?: { systems?: { name?: string; noun?: string; heading?: string }[] };
   damage?: { types?: string[] };
+  modifiers?: { spectrum?: { label: string }[]; picks?: { label: string }[] };
   brand?: string;
 }
 const rules = import.meta.glob<RulesFile>('../../../modules/*/rules.json', { eager: true, import: 'default' });
@@ -48,6 +49,9 @@ function rulesWords(): Set<string> {
     for (const x of [...(r.classes ?? []), ...(r.origins ?? []), ...(r.attitudes?.table ?? [])]) w.add(x.name);
     for (const s of r.magic?.systems ?? []) for (const x of [s.name, s.noun, s.heading]) if (x) w.add(x);
     for (const t of r.damage?.types ?? []) w.add(t);
+    // Roll modifiers, all but the spectrum's plain middle (a word like "Normal" means too much else).
+    const steps = r.modifiers?.spectrum ?? [];
+    for (const x of [...steps.filter((_, i) => i !== Math.floor((steps.length - 1) / 2)), ...(r.modifiers?.picks ?? [])]) w.add(x.label);
     if (r.brand) w.add(r.brand);
   }
   return w;

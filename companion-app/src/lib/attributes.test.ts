@@ -23,10 +23,11 @@ describe('attributes from the rules', () => {
 
   it("rolls each attribute by its group's check", () => {
     const checks = rulesFor('e9').checks;
-    expect(checkRoll(checks.save, 'Death', 12)).toEqual({ kind: 'check', label: 'Death save', dice: checks.save, threshold: 12, difficulty: 'normal' });
+    expect(checkRoll(checks.save, 'Death', 12)).toEqual({ kind: 'check', label: 'Death save', dice: checks.save, threshold: 12, mod: {} });
     expect(checkRoll(checks.ability, 'Constitution', 2)).toEqual({ kind: 'expr', label: 'Constitution check', expression: 'd6+2' });
-    expect(checkRoll(checks.ability, 'Intelligence', -1, 'easy')).toEqual({ kind: 'expr', label: 'Intelligence check (easy)', expression: '2d6kh1-1' });
-    expect(checkRoll(checks.skill, 'Stealth', 4, 'hard')).toMatchObject({ kind: 'check', dice: { dice: 'd6', harder: '2d6kl1' }, threshold: 4, difficulty: 'hard' });
+    expect(checkRoll(checks.ability, 'Intelligence', -1, { step: 'easy', names: ['Easy'] })).toEqual({ kind: 'expr', label: 'Intelligence check (Easy)', expression: '2d6kh1-1' });
+    expect(checkRoll(checks.ability, 'Intelligence', -1, { add: 3, names: ['Help'] })).toEqual({ kind: 'expr', label: 'Intelligence check (Help)', expression: 'd6+2' });
+    expect(checkRoll(checks.skill, 'Stealth', 4, { step: 'hard' })).toMatchObject({ kind: 'check', dice: { dice: 'd6', spectrum: { hard: '2d6kl1' } }, threshold: 4, mod: { step: 'hard' } });
     expect(checkRoll(undefined, 'x', 1)).toBeUndefined();
   });
 });

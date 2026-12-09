@@ -1,76 +1,143 @@
-// Tap a roll for a normal roll. Press and hold to turn the button black and bring up Easy
-// above it and Hard below it, drawn in the button's own shape, slide onto one and let go to roll at that difficulty. Letting go on
-// the held button itself makes a normal roll; anywhere else cancels. Keyboard users get a normal roll from Enter or Space.
+// Tap a roll for a plain roll. Press and hold to turn the button black and bring up what the rules offer for it
+// (rules.json "modifiers"):
+// - "slide": the spectrum's steps, better ones above the button and worse ones below, drawn in the button's own
+//   shape; slide onto one and let go to roll at that step. Letting go on the held button makes a plain roll;
+//   anywhere else cancels.
+// - "pick": a panel of checkboxes that stays open after letting go; tick any and press Roll.
+// Rules that offer nothing make holding the same as tapping. Keyboard users get a plain roll from Enter or Space.
 
-import type { Difficulty } from '../rules/rules';
+import type { RollModifiers } from '../rules/rules';
+import { offset, picksMod, PLAIN, stepMod, type RollMod } from './roll-mods';
 
 const HOLD_MS = 350;
 const SLOP = 10; // px of movement allowed before a press counts as a scroll
 const GAP = 18; // px between the held button and each choice
 const MIN_H = 40; // short buttons get taller choices, so the label clears the arrow
 
-// The open menu, drawn by HoldMenu.svelte. x and y are the held button's centre; w, h and
-// radius copy its frame; offset is how far each choice's centre sits above or below it.
+// A spectrum step drawn beside the held button: `n` places from the middle, + above; `dy` from the button's centre.
+export interface HoldStep {
+  id: string;
+  label: string;
+  n: number;
+  dy: number;
+}
+
+// The open menu, drawn by HoldMenu.svelte. x and y are the held button's centre; w, h and radius copy its frame.
 export const holdMenu = $state({
-  open: false,
+  open: false as false | 'slide' | 'pick',
   x: 0,
   y: 0,
   w: 0,
   h: 0,
   radius: '0px',
-  offset: 0,
-  hover: null as Difficulty | null
+  steps: [] as HoldStep[],
+  hover: null as string | null,
+  picks: [] as { id: string; label: string; about?: string }[],
+  ticked: [] as string[],
+  // Rolls the ticked picks and closes the panel.
+  roll: () => {},
+  close: () => {}
 });
 
-function hoverAt(x: number, y: number): Difficulty | null {
-  // Generous targets: anywhere past halfway toward a choice, within a thumb's width sideways.
-  if (Math.abs(x - holdMenu.x) > holdMenu.w / 2 + 40) return null;
-  const dy = y - holdMenu.y;
-  if (dy <= -holdMenu.offset / 2) return 'easy';
-  if (dy >= holdMenu.offset / 2) return 'hard';
-  return null;
+// Where each step of the spectrum sits: the nearest ones a gap away from the button, the rest stacked beyond.
+export function stepPlaces(m: RollModifiers, buttonH: number, h: number): HoldStep[] {
+  const first = buttonH / 2 + GAP + h / 2;
+  return (m.spectrum ?? [])
+    .map((s) => ({ id: s.id, label: s.label, n: offset(m, s.id) }))
+    .filter((s) => s.n !== 0)
+    .map((s) => ({ ...s, dy: -Math.sign(s.n) * (first + (Math.abs(s.n) - 1) * (h + GAP)) }));
 }
 
-export function holdRoll(node: HTMLElement, onroll: (d: Difficulty) => void) {
-  let handler = onroll;
+// Generous targets: anywhere past halfway toward the nearest choice, within a thumb's width sideways, then the
+// nearest choice on that side.
+export function hoverAt(steps: HoldStep[], dx: number, dy: number, w: number): string | null {
+  if (Math.abs(dx) > w / 2 + 40) return null;
+  const side = steps.filter((s) => Math.sign(s.dy) === Math.sign(dy));
+  const near = side.reduce<HoldStep | null>((a, s) => (!a || Math.abs(s.dy) < Math.abs(a.dy) ? s : a), null);
+  if (!near || Math.abs(dy) < Math.abs(near.dy) / 2) return null;
+  return side.reduce((a, s) => (Math.abs(s.dy - dy) < Math.abs(a.dy - dy) ? s : a)).id;
+}
+
+export interface HoldArgs {
+  mods: RollModifiers;
+  onroll: (m: RollMod) => void;
+}
+
+export function holdRoll(node: HTMLElement, args: HoldArgs) {
+  let a = args;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let start: { x: number; y: number } | null = null;
   let held = false;
   let swallowClick = false;
 
+  const offers = () => (a.mods.hold === 'pick' ? (a.mods.picks?.length ? 'pick' : null) : (a.mods.spectrum?.length ?? 0) > 1 ? 'slide' : null);
+
   const reset = () => {
     clearTimeout(timer);
     start = null;
     if (held) {
-      holdMenu.open = false;
+      if (holdMenu.open === 'slide') holdMenu.open = false;
       holdMenu.hover = null;
       node.classList.remove('held');
     }
     held = false;
   };
 
+  const place = () => {
+    const box = node.getBoundingClientRect();
+    const w = box.width;
+    const h = Math.max(box.height, MIN_H);
+    const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+    return { box, w, h, x: clamp(box.left + box.width / 2, w / 2 + 8, window.innerWidth - w / 2 - 8), clamp };
+  };
+
+  const openSlide = () => {
+    const { box, w, h, x, clamp } = place();
+    const steps = stepPlaces(a.mods, box.height, h);
+    // Keep every choice on screen when the button is near an edge.
+    const up = Math.max(0, ...steps.map((s) => -s.dy));
+    const down = Math.max(0, ...steps.map((s) => s.dy));
+    Object.assign(holdMenu, {
+      open: 'slide',
+      x,
+      y: clamp(box.top + box.height / 2, up + h / 2 + 8, window.innerHeight - down - h / 2 - 8),
+      w,
+      h,
+      radius: getComputedStyle(node).borderRadius || '0px',
+      steps,
+      hover: null
+    });
+  };
+
+  const openPick = () => {
+    const { box, x } = place();
+    Object.assign(holdMenu, {
+      open: 'pick',
+      x,
+      y: box.top + box.height / 2,
+      w: box.width,
+      h: box.height,
+      picks: (a.mods.picks ?? []).map((p) => ({ id: p.id, label: p.label, about: p.about })),
+      ticked: [],
+      roll: () => {
+        const m = picksMod(a.mods, holdMenu.ticked);
+        holdMenu.open = false;
+        a.onroll(m);
+      },
+      close: () => {
+        holdMenu.open = false;
+      }
+    });
+  };
+
   const down = (e: PointerEvent) => {
-    if (e.button !== 0 || (node as HTMLButtonElement).disabled) return;
+    if (e.button !== 0 || (node as HTMLButtonElement).disabled || !offers()) return;
     start = { x: e.clientX, y: e.clientY };
     timer = setTimeout(() => {
       held = true;
       swallowClick = true;
-      const box = node.getBoundingClientRect();
-      const w = box.width;
-      const h = Math.max(box.height, MIN_H);
-      const offset = box.height / 2 + GAP + h / 2;
-      // Keep both choices on screen when the button is near an edge.
-      const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-      Object.assign(holdMenu, {
-        open: true,
-        x: clamp(box.left + box.width / 2, w / 2 + 8, window.innerWidth - w / 2 - 8),
-        y: clamp(box.top + box.height / 2, offset + h / 2 + 8, window.innerHeight - offset - h / 2 - 8),
-        w,
-        h,
-        radius: getComputedStyle(node).borderRadius || '0px',
-        offset,
-        hover: null
-      });
+      if (offers() === 'pick') openPick();
+      else openSlide();
       node.classList.add('held');
       try { node.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       window.getSelection()?.removeAllRanges();
@@ -80,16 +147,16 @@ export function holdRoll(node: HTMLElement, onroll: (d: Difficulty) => void) {
 
   const move = (e: PointerEvent) => {
     if (!start) return;
-    if (held) holdMenu.hover = hoverAt(e.clientX, e.clientY);
-    else if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP) reset();
+    if (held && holdMenu.open === 'slide') holdMenu.hover = hoverAt(holdMenu.steps, e.clientX - holdMenu.x, e.clientY - holdMenu.y, holdMenu.w);
+    else if (!held && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP) reset();
   };
 
   const up = (e: PointerEvent) => {
-    if (held) {
+    if (held && holdMenu.open === 'slide') {
       const box = node.getBoundingClientRect();
       const onButton = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
-      if (holdMenu.hover) handler(holdMenu.hover);
-      else if (onButton) handler('normal');
+      if (holdMenu.hover) a.onroll(stepMod(a.mods, holdMenu.hover));
+      else if (onButton) a.onroll(PLAIN);
     }
     reset();
   };
@@ -105,7 +172,7 @@ export function holdRoll(node: HTMLElement, onroll: (d: Difficulty) => void) {
       swallowClick = false;
       return;
     }
-    handler('normal');
+    a.onroll(PLAIN);
   };
 
   const contextmenu = (e: Event) => e.preventDefault();
@@ -123,8 +190,8 @@ export function holdRoll(node: HTMLElement, onroll: (d: Difficulty) => void) {
   node.classList.add('holdable');
 
   return {
-    update(next: (d: Difficulty) => void) {
-      handler = next;
+    update(next: HoldArgs) {
+      a = next;
     },
     destroy() {
       reset();
@@ -138,11 +205,4 @@ export function holdRoll(node: HTMLElement, onroll: (d: Difficulty) => void) {
       node.removeEventListener('selectstart', selectstart);
     }
   };
-}
-
-// Circumstances on top of a base difficulty: easy and hard cancel out (p. 10).
-export function combine(base: Difficulty, circumstance: Difficulty): Difficulty {
-  const step = { easy: -1, normal: 0, hard: 1 } as const;
-  const n = Math.max(-1, Math.min(1, step[base] + step[circumstance]));
-  return n < 0 ? 'easy' : n > 0 ? 'hard' : 'normal';
 }

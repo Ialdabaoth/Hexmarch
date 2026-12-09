@@ -2,8 +2,9 @@
 // its items' values, for the sheet screen and layouts, and the roll a tap on one makes (rules.json "checks"). Nothing
 // here knows E9: the group ids the E9 engine still keeps its own numbers for come from rules.ts ENGINE.
 import { hasExpertise, saveThreshold, talentThreshold, type Character } from './character';
-import { ENGINE, type AbilityId, type AttributeGroup, type CheckDef, type Difficulty, type TalentId } from '../rules/rules';
+import { ENGINE, type AbilityId, type AttributeGroup, type CheckDef, type TalentId } from '../rules/rules';
 import type { RollRequest } from './render';
+import { diceAt, modName, PLAIN, type RollMod } from './roll-mods';
 
 export interface AttributeView {
   id: string;
@@ -81,13 +82,12 @@ export function attributeGroups(c: Character): GroupView[] {
   });
 }
 
-// What tapping an attribute rolls, by its check: roll the dice against its target, or add it to the dice. Easier
-// and harder use the check's own dice for them when it gives them; a roll against a target rolls two and keeps the
-// better or worse.
-export function checkRoll(def: CheckDef | undefined, label: string, value: unknown, difficulty: Difficulty = 'normal'): RollRequest | undefined {
+// What tapping an attribute rolls, by its check: roll the dice against its target, or add it to the dice. A held
+// roll's modifier picks the check's dice for its spectrum step and adds its number.
+export function checkRoll(def: CheckDef | undefined, label: string, value: unknown, mod: RollMod = PLAIN): RollRequest | undefined {
   if (!def || typeof value !== 'number') return undefined;
   const name = def.label ? `${label} ${def.label}` : label;
-  if (def.against === 'target') return { kind: 'check', label: name, dice: def, threshold: value, difficulty };
-  const dice = difficulty === 'easy' ? def.easier ?? def.dice : difficulty === 'hard' ? def.harder ?? def.dice : def.dice;
-  return { kind: 'expr', label: difficulty === 'normal' ? name : `${name} (${difficulty})`, expression: `${dice}${value ? signed(value) : ''}` };
+  if (def.against === 'target') return { kind: 'check', label: name, dice: def, threshold: value, mod };
+  const add = value + (mod.add ?? 0);
+  return { kind: 'expr', label: modName(mod) ? `${name} (${modName(mod)})` : name, expression: `${diceAt(def, mod)}${add ? signed(add) : ''}` };
 }

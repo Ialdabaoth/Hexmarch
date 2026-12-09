@@ -4,7 +4,8 @@
 import { Character, attackThresholds, carrying, equipment, freshState, type LiveState, hasExpertise, hitDieLabel, saveThreshold, xpToNext } from './character';
 import type { SheetData } from './sheet';
 import type { DamagePart } from './checks';
-import { originLabel, type CheckDice, type Difficulty } from '../rules/rules';
+import type { RollMod } from './roll-mods';
+import { originLabel, type CheckDice } from '../rules/rules';
 import { armorEffect, checkPreparations, emptySlots } from './magic';
 import { attributeGroups } from './attributes';
 
@@ -44,7 +45,7 @@ export function sheetView(data: SheetData, live?: LiveState) {
 
 // What tapping a value on a rendered card asks to roll.
 export type RollRequest =
-  | { kind: 'check'; label: string; dice: CheckDice; threshold: number; attack?: boolean; difficulty?: Difficulty }
+  | { kind: 'check'; label: string; dice: CheckDice; threshold: number; attack?: boolean; mod?: RollMod }
   | { kind: 'expr'; label: string; expression: string; min?: number }
   | { kind: 'damage'; label: string; parts: DamagePart[] };
 
