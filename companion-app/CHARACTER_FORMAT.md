@@ -169,9 +169,6 @@ Field names below are the ones inside each part (`inventory.armor` is `gear.armo
     "prepared": [{ "ref": "mm:bless", "magic": "Bless", "spent": false }]
   }
   ```
-
-  Sheets before version 5 kept these as `inventory.book` and `inventory.prepared`;
-  they move to the class's list and pool ids when read (until 0.8).
 - `inventory.armor`, `inventory.weapons` and `inventory.items` are items. `worn` is the `id` of the armor
   being worn and `wielded` holds the `id`s of the weapons in the main and off hands
   (`""` for an empty hand; the same `id` twice for a medium weapon held two-handed).

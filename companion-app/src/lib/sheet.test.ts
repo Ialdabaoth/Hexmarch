@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Character, freshState, defaultTalents, quickFollower, talentThreshold } from './character';
+import { listEntries, preparedOf } from './resources';
 import { createSheet, importFile, levelSteps, levelUp, readSheet, writeParts, writeSheet } from './sheet';
 import { RULESETS, rulesFor } from '../rules/rules';
 import { magicLevel, resolve, type MagicEntry } from '../equipment/equipment';
@@ -64,20 +65,6 @@ describe('character sheet', () => {
     expect(readSheet(JSON.parse(JSON.stringify(s))).resources.prepared).toEqual([{ ref: 'mm:bless', magic: 'Bless', circle: 2, spent: true }]);
   });
 
-  // Remove with the converter at 0.8.
-  it('moves an old inventory.book into the spellbook carried, and inventory.prepared to its pool id, once', () => {
-    const s = JSON.parse(JSON.stringify(createSheet({ rules: 'e9', name: 'A', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) })));
-    delete s.resources;
-    s.inventory.book = [{ magic: 'Light', circle: 1 }];
-    s.inventory.prepared = [{ magic: 'Light', circle: 1, spent: false }];
-    const back = readSheet(s);
-    // e9-core's wizard keeps the spellbook list "in" an item: the Spellbook in the starting kit.
-    expect(back.inventory.items.find((i) => i.name === 'Spellbook')?.entries).toEqual([{ magic: 'Light', circle: 1 }]);
-    expect(back.resources).toEqual({ prepared: [{ magic: 'Light', circle: 1, spent: false }] });
-    expect('book' in back.inventory).toBe(false);
-    expect((writeSheet(back) as any).inventory.book).toBeUndefined();
-  });
-
   it('writes a list kept in items into the book, adding one when none is carried', () => {
     const s = JSON.parse(JSON.stringify(createSheet({ rules: 'e9', name: 'A', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) })));
     s.inventory.items = s.inventory.items.filter((i: any) => i.name !== 'Spellbook');
@@ -106,20 +93,25 @@ describe('character sheet', () => {
 
   it('saves a book reference without its circle unless the file leaves it open', () => {
     const s = createSheet({ name: 'D', origin: 'dwarf', classId: 'dweomersmith', abilities, talentBase: defaultTalents(abilities) });
-    (s.resources.craftbook as any[]).push({ magic: 'Flying Blade', circle: 3 }, { magic: 'Mirror Shield', circle: 1 });
+    // Held loose: a list kept in items (rules "in": "item") moves them into the carried craftbook when read.
+    s.resources.craftbook = [{ magic: 'Flying Blade', circle: 3 }, { magic: 'Mirror Shield', circle: 1 }];
     const back = readSheet(JSON.parse(JSON.stringify(s)));
+    const mm = RULESETS.find((r) => r.id === 'mm')!;
+    const list = preparedOf(mm.getClass('dweomersmith'))!.list;
+    // Wherever the rules keep the list: the sheet's resources, or the book's entries.
+    const kept = (d: any) => d.resources.craftbook ?? d.inventory.items.find((i: any) => i.entries)?.entries;
     // A Flying Blade comes in several rarities, so the sheet's choice stands; a Mirror Shield is always rare, and
     // its circle is the rules' circle for a rare shield (2E: 4th).
-    const rare = magicLevel(resolve('mm:mirror-shield') as MagicEntry, RULESETS.find((r) => r.id === 'mm')!.magicSystem('dweomer'));
-    expect(back.resources.craftbook).toEqual([
+    const rare = magicLevel(resolve('mm:mirror-shield') as MagicEntry, mm.magicSystem('dweomer'));
+    expect(listEntries(mm, list, back)).toEqual([
       { ref: 'mm:flying-blade', magic: 'Flying Blade', circle: 3 },
       { ref: 'mm:mirror-shield', magic: 'Mirror Shield', circle: rare }
     ]);
-    expect((writeSheet(back) as any).resources.craftbook).toEqual([
+    expect(kept(writeSheet(back))).toEqual([
       { ref: 'mm:flying-blade', magic: 'Flying Blade', circle: 3 },
       { ref: 'mm:mirror-shield', magic: 'Mirror Shield' }
     ]);
-    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(back)))).resources.craftbook).toEqual(back.resources.craftbook);
+    expect(listEntries(mm, list, readSheet(JSON.parse(JSON.stringify(writeSheet(back)))))).toEqual(listEntries(mm, list, back));
   });
 
   it('only accepts images as portraits', () => {
