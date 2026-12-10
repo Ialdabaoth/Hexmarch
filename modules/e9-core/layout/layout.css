@@ -68,7 +68,7 @@
 .face .tal { display: flex; justify-content: space-between; gap: 0.5cqw; border: 0.15cqw solid #c9b896; border-radius: 1cqw; padding: 1.3cqw 1.2cqw; font-size: 2.3cqw; align-items: center; }
 .face .tal span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .face .tal b { font: 700 3.6cqw/1 Georgia, serif; }
-.face .cols { display: grid; grid-template-columns: 22cqw 1fr 1.35fr; gap: 2.4cqw; flex: 1; min-height: 0; }
+.face .cols { display: grid; grid-template-columns: 22.45cqw 1fr 1.35fr; /* first column = one skills column: (92.8cqw - 3 gaps) / 4 */ gap: 2.4cqw; flex: 1; min-height: 0; }
 .face .h2 { font: 700 2.4cqw/1.2 Georgia, serif; margin: 0 0 0.6cqw; border-bottom: 0.2cqw solid #1d1712; }
 .face .list { list-style: none; margin: 0; padding: 0; }
 /* Ability buttons, each as tall as two prepared or equipped rows (Heph 2026-12-10), in two columns filled top to

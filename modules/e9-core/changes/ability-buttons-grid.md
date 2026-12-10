@@ -1,1 +1,1 @@
-- The card back's ability buttons are bigger: each as tall as two equipped rows, in two columns (Con, Str, Dex | Int, Wis, Cha).
+- The card back's ability buttons are bigger: each as tall as two equipped rows, in two columns (Con, Str, Dex | Int, Wis, Cha) as wide together as one skills column.
