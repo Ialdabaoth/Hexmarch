@@ -149,32 +149,27 @@ export function prepTags(rules: Ruleset, list: ResourceList, pool?: ResourcePool
   return [...new Set(catalogOf(rules, list).map((m) => m.tags?.[0]).filter((t): t is string => !!t))].sort();
 }
 
-// What a slot prepared with a tag can cast: entries of the list whose first tag is the slot's, at its rank or lower.
-// A pool's "borrow" lets entries of other first tags use the slot too (2E Beast glamours from any talisman).
-export function castableWith(rules: Ruleset, list: ResourceList, slot: { tag?: string; circle: number }, pool?: ResourcePool): BookEntry[] {
-  const fits = (first: string | undefined) => {
-    if (first === slot.tag) return true;
-    const b = first ? pool?.borrow?.[first] : undefined;
-    return b === '*' || (Array.isArray(b) && !!slot.tag && b.includes(slot.tag));
-  };
-  return catalogOf(rules, list)
-    .filter((m) => fits(m.tags?.[0]) && m.levels[0] <= slot.circle)
-    .map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
-}
-
-// What a slot holding an entry can be spent on besides it (pool "alsofor"): entries whose first tag is one of the
-// tags ("{me.domain}" read from the character), at the slot's rank or lower, unless the slot holds an entry of the
-// tag opposed to the character's own (2E priest: domain and Common miracles from any strip not of the opposing domain).
-export function alsoCastable(rules: Ruleset, list: ResourceList, pool: ResourcePool, slot: { ref?: string; circle: number }, me: Record<string, unknown>): BookEntry[] {
-  const a = pool.alsofor;
-  if (!a) return [];
-  const tags = a.tags.map((t) => t.replace(/\{me\.([\w-]+)\}/g, (_, k) => String(me[k] ?? ''))).filter(Boolean);
-  const opposed = tags[0] ? a.opposes?.[tags[0]] : undefined;
-  const heldTag = resolveMagic(slot.ref)?.tags?.[0];
-  if (opposed && heldTag === opposed) return [];
-  return catalogOf(rules, list)
-    .filter((m) => tags.includes(m.tags?.[0] ?? '') && m.levels[0] <= slot.circle && m.ref !== slot.ref)
-    .map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
+// What a slot can be cast as, in order, the first being the default (Heph 2026-12-10: "the preparation itself can be
+// a list, with the first item in the list as the default"). A slot holding an entry starts with that entry. The
+// pool's "casts" formula gives the rest as a list of first tags or entry ids, reading me and slot (slot.tag: the tag
+// it was prepared with or the first tag of what it holds, slot.rank, slot.name); entries at the slot's rank or lower
+// (the same, with holds "same") follow in that order. Without "casts": a tag slot casts its own tag, an entry slot
+// only its entry. The app knows nothing of why (2E priest domains, druid Beast glamours from any talisman).
+export function slotCasts(rules: Ruleset, list: ResourceList, pool: ResourcePool | undefined, slot: { ref?: string; tag?: string; circle: number }, me: Record<string, unknown> = {}): BookEntry[] {
+  const held = slot.ref ? resolveMagic(slot.ref) : undefined;
+  const tag = slot.tag ?? held?.tags?.[0] ?? '';
+  let items: unknown = slot.tag ? [slot.tag] : [];
+  if (pool?.casts) items = rules.value(pool.casts, me, { slot: { tag, rank: slot.circle, name: held?.name ?? '' } });
+  if (!Array.isArray(items)) throw new Error(`"casts" gave ${JSON.stringify(items)}, not a list`);
+  const fits = (r: number) => (pool?.holds === 'same' ? r === slot.circle : r <= slot.circle);
+  const catalog = catalogOf(rules, list).filter((m) => fits(m.levels[0]));
+  const out: BookEntry[] = held && slot.ref ? [{ ref: slot.ref, magic: held.name, circle: slot.circle }] : [];
+  for (const it of items) {
+    for (const m of catalog) {
+      if ((m.tags?.[0] === it || m.ref === it) && !out.some((e) => e.ref === m.ref)) out.push({ ref: m.ref, magic: m.name, circle: m.levels[0] });
+    }
+  }
+  return out;
 }
 
 // A counter pool's uses so far (read only; setUsed changes it).

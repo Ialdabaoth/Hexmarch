@@ -71,6 +71,7 @@ function check(n: Node, env: Env, problems: string[]): Found {
   const go = (x: Node): T => {
     switch (x.k) {
       case 'lit': return typeOfValue(x.v);
+      case 'list': x.items.forEach(go); return 'any';
       case 'name': {
         if (x.v === 'me' || x.v === 'this' || x.v === 'mechanics') { problems.push(`"${x.v}" needs a field after it, like ${x.v}.something`); return 'any'; }
         if (env.extra && x.v in env.extra) return env.extra[x.v];

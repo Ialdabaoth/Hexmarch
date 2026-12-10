@@ -93,6 +93,7 @@ export type CheckDice = Pick<CheckDef, 'dice' | 'spectrum' | 'critical'>;
 // feat step offers a free note instead.
 export interface LevelStep {
   step: string;
+  after?: string;
   do: 'hp' | 'train' | 'schedule' | 'feat' | 'say';
   label: string;
   when?: string;
@@ -112,6 +113,8 @@ export interface DualClassRules {
 
 export interface CreationStep {
   step: string;
+  // A step a module adds goes right after this one (by name), not at the end.
+  after?: string;
   do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'feat' | 'name' | 'procedure' | 'pick';
   // do "pick": the choice attribute the player picks (its item's "options"), recorded on the sheet.
   attribute?: string;
@@ -530,17 +533,13 @@ export interface ResourcePool {
   cost?: { rank?: string; map: Record<string, number> };
   // slots prepared by tag: the tags it may be prepared with (2E druid materia); all the list's first tags if left out.
   tags?: string[];
-  // slots prepared by tag: entries of these first tags are cast from slots of other tags, "*" for any or a list
-  // (2E Beast glamours from any talisman).
-  borrow?: Record<string, '*' | string[]>;
   // A formula for the highest rank usable (2E bardsongs: "ceil(me.level / 2)").
   upto?: string;
   // What the rules say about it, shown under its heading (E9: preparations are physical objects you carry).
   about?: string;
-  // slots: entries a slot can be spent on besides what it holds, at its rank or lower: those whose first tag is one of
-  // "tags" ("{me.domain}" reads the character). "opposes" maps a tag to its opposite: a slot holding an entry of the
-  // tag opposed to the character's own (opposes[first of tags]) can't be (2E priest Domain of Faith).
-  alsofor?: { tags: string[]; opposes?: Record<string, string> };
+  // slots: a formula giving the list (first tags or entry ids) a slot can be cast as, in order, after what it holds;
+  // it reads me and slot (slot.tag, slot.rank, slot.name). Without one a tag slot casts its own tag (slotCasts).
+  casts?: string;
   // The rules procedure that runs when an entry is used (procedures/*.json): it gets magic, ref, circle, tag, pool
   // and level, rolls and logs, and may answer {"spend": false} to keep the slot. Without one, using just spends.
   use?: string;
@@ -631,7 +630,9 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     mechanics: { ...base.mechanics, ...add.mechanics },
     originRoll: add.originRoll ?? base.originRoll,
     origins: byId(base.origins, add.origins),
-    classes: byId(base.classes, add.classes),
+    // A class with a base class's id changes it field by field; its resource lists and pools merge by id the
+    // same way (mm-core can add one key to the e9-core priest's pool). New classes follow.
+    classes: extendClasses(base.classes, add.classes),
     renamedClasses: { ...base.renamedClasses, ...add.renamedClasses },
     kinds: extendKinds(base.kinds, add.kinds),
     magic: extendMagic(base.magic, add.magic),
@@ -655,8 +656,30 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
   };
 }
 
-function bySteps<T extends { step: string }>(base: T[] = [], add: Partial<T>[] = []): T[] {
-  return [...base.map((x) => ({ ...x, ...add.find((y) => y.step === x.step) })), ...(add.filter((y) => !base.some((x) => x.step === y.step)) as T[])];
+// A new step with "after" goes right after the step of that name (after any placed there before it); without
+// one it follows the rest.
+function bySteps<T extends { step: string; after?: string }>(base: T[] = [], add: Partial<T>[] = []): T[] {
+  const out = base.map((x) => ({ ...x, ...add.find((y) => y.step === x.step) })) as T[];
+  for (const y of add.filter((y) => !base.some((x) => x.step === y.step)) as T[]) {
+    let i = y.after ? out.findIndex((x) => x.step === y.after) : -1;
+    if (i < 0) { out.push(y); continue; }
+    while (i + 1 < out.length && out[i + 1].after === y.after && !base.includes(out[i + 1])) i++;
+    out.splice(i + 1, 0, y);
+  }
+  return out;
+}
+
+function extendClasses(base: CharacterClass[] = [], add: CharacterClass[] = []): CharacterClass[] {
+  const byIdMerge = <T extends { id: string }>(a: T[] = [], b?: T[]) => (b ? [...a.map((x) => ({ ...x, ...b.find((y) => y.id === x.id) })), ...b.filter((y) => !a.some((x) => x.id === y.id))] : a);
+  return [
+    ...base.map((c) => {
+      const x = add.find((y) => y.id === c.id);
+      if (!x) return c;
+      const res = c.resources && x.resources ? { ...c.resources, ...x.resources, lists: byIdMerge(c.resources.lists, x.resources.lists), pools: byIdMerge(c.resources.pools, x.resources.pools) } : x.resources ?? c.resources;
+      return { ...c, ...x, ...(res ? { resources: res } : {}) };
+    }),
+    ...add.filter((y) => !base.some((c) => c.id === y.id))
+  ];
 }
 
 // Attributes: a group with a base one's id takes the fields it gives (an option can change just a formula), and its
@@ -871,6 +894,11 @@ export class Ruleset {
   // Any formula text worked out the same way (a load state's "over"), with the named formulas callable.
   formula(src: string, me: Record<string, unknown>, x = 0): number {
     return formulaNumber(src, { ...namedScope(this.formulas, me, this.mechanics), x });
+  }
+
+  // A formula's value as it is (a list, a string), with extra names beside me (slot for a pool's "alsofor").
+  value(src: string, me: Record<string, unknown>, extra: Record<string, unknown> = {}): unknown {
+    return formula(src, { ...namedScope(this.formulas, me, this.mechanics), ...extra });
   }
 
   // What a character is to the rules' formulas: its scores by id, its level, its class id, that class's kinds and

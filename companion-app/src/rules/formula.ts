@@ -9,7 +9,7 @@
 //   if(c, a, b)  min(..)  max(..)  floor(x)  ceil(x)  round(x)  abs(x)  clamp(x, lo, hi)
 //   lookup(table, key, ...)  each key in turn: a range table [{max|min, ...}] finds its row, a keyed object its entry
 //   (OSE, Heph 2026-12-09: lookup(saves, me.class, me.level, 'death')). Function names ignore case.
-//   sum(list)  count(list)  has(list, x)  try(expr, fallback)
+//   [a, b, ...] a list   sum(list)  count(list)  has(list, x)  try(expr, fallback)
 //   the rules' named formulas, called by name with x: throw(me.str + me.level)
 //
 // An unknown name or a failed lookup is an error (FormulaError), never a silent zero; try() turns one into a fallback.
@@ -23,7 +23,8 @@ export type Node =
   | { k: 'get'; of: Node; key: Node }
   | { k: 'un'; op: string; a: Node }
   | { k: 'bin'; op: string; a: Node; b: Node }
-  | { k: 'call'; f: string; args: Node[] };
+  | { k: 'call'; f: string; args: Node[] }
+  | { k: 'list'; items: Node[] };
 
 const OPS = ['==', '!=', '<=', '>=', '<', '>', '+', '-', '*', '/', '(', ')', '[', ']', ',', '.'];
 
@@ -118,6 +119,12 @@ export function parseFormula(src: string): Node {
     if (t.t === 'num') return { k: 'lit', v: Number(t.v) };
     if (t.t === 'str') return { k: 'lit', v: t.v };
     if (t.t === 'op' && t.v === '(') { const n = or(); take(')'); return n; }
+    if (t.t === 'op' && t.v === '[') {
+      const items: Node[] = [];
+      if (!isOp(']')) { items.push(or()); while (isOp(',')) { take(); items.push(or()); } }
+      take(']');
+      return { k: 'list', items };
+    }
     if (t.t === 'name') {
       if (t.v === 'true' || t.v === 'false') return { k: 'lit', v: t.v === 'true' };
       if (t.v === 'null') return { k: 'lit', v: null };
@@ -165,6 +172,7 @@ function lookup(table: unknown, keys: unknown[]): unknown {
 function evaluate(n: Node, scope: Record<string, unknown>): unknown {
   switch (n.k) {
     case 'lit': return n.v;
+    case 'list': return n.items.map((x) => evaluate(x, scope));
     case 'name':
       if (!(n.v in scope)) throw new FormulaError(`unknown name "${n.v}"`);
       return scope[n.v];

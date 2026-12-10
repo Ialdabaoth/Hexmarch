@@ -70,6 +70,24 @@ describe('extendRules', () => {
   const add = { id: 'x', name: 'X', extends: 'e9', origins: [human], classes: [druid], mechanics: { throwMin: 4 } } as unknown as RulesetOptions;
   const r = extendRules(base, add);
 
+  it('changes a base class field by field, its resource pools and lists by id', () => {
+    const priest = base.classes.find((c) => c.id === 'priest')!;
+    const pool = priest.resources!.pools![0];
+    const x = extendRules(base, { id: 'x', name: 'X', classes: [{ id: 'priest', resources: { pools: [{ id: pool.id, casts: '[slot.tag]' }] } }] } as unknown as RulesetOptions);
+    const p = x.classes.find((c) => c.id === 'priest')!;
+    expect(p.name).toBe(priest.name);
+    expect(p.features).toEqual(priest.features);
+    expect(p.resources!.lists).toEqual(priest.resources!.lists);
+    expect(p.resources!.pools![0]).toEqual({ ...pool, casts: '[slot.tag]' });
+  });
+
+  it('puts a new step "after" the one it names, in the order they come', () => {
+    const x = extendRules(base, { id: 'x', name: 'X', creation: [{ step: 'b', do: 'pick', label: 'B', after: 'class' }, { step: 'c', do: 'pick', label: 'C', after: 'class' }, { step: 'z', do: 'pick', label: 'Z' }] } as unknown as RulesetOptions);
+    const steps = x.creation!.map((s) => s.step);
+    expect(steps.slice(steps.indexOf('class'), steps.indexOf('class') + 3)).toEqual(['class', 'b', 'c']);
+    expect(steps[steps.length - 1]).toBe('z');
+  });
+
   it('keeps the base, replaces by id and adds the rest after', () => {
     expect(r.id).toBe('x');
     expect(r.origins.find((o) => o.id === 'human')!.classes).toEqual(['fighter', 'druid']);

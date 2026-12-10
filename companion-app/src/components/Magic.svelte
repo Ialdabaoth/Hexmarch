@@ -3,7 +3,7 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import { classLevel, equipment, meOf, type Character } from '../lib/character';
-  import { alsoCastable, byCircle, castableWith, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
+  import { byCircle, slotCasts, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
   import type { BookEntry, Preparation } from '../lib/sheet';
   import type { CarriedItem } from '../lib/gear';
   import { usePool } from '../lib/use';
@@ -118,10 +118,8 @@
     else app.notify(`${pool.label} used: ${p.magic || 'unnamed'}${castName ? ` (${castName})` : ''}`);
   }
 
-  // What a slot can be used for: a tag slot, any entry of its tag up to its rank; an entry slot, what it holds and
-  // what the pool's "alsofor" allows besides (a priest's domain and Common miracles).
-  const castOptions = (p: Preparation): BookEntry[] =>
-    p.tag ? castableWith(c.rules, list, p, pool) : pool.alsofor ? [{ ref: p.ref, magic: p.magic, circle: p.circle }, ...alsoCastable(c.rules, list, pool, p, meOf(c))] : [];
+  // What a slot can be cast as, the first being the default (the pool's "casts" formula; slotCasts).
+  const castOptions = (p: Preparation): BookEntry[] => slotCasts(c.rules, list, pool, p, meOf(c));
 
   // The pool's refresh event (E9: rest): every pool it brings back is made again.
   function renew() {
@@ -148,7 +146,7 @@
     {#if p.tag}
       <!-- A tag slot casts any entry of its tag up to its rank: pick which when using it. -->
       <select bind:value={casting[i]} aria-label="{p.tag}: what to cast" title="Any {p.tag} entry up to {circleName(p.circle)}">
-        {#each castableWith(c.rules, list, p, pool) as m}<option value={m.magic}>{p.tag}: {m.magic} ({circleName(m.circle)})</option>{/each}
+        {#each castOptions(p) as m}<option value={m.magic}>{p.tag}: {m.magic} ({circleName(m.circle)})</option>{/each}
       </select>
     {:else if castOptions(p).length > 1}
       <!-- The slot can be spent on other entries too: pick which when using it. -->
