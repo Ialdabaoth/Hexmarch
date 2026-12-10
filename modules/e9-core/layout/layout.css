@@ -22,6 +22,10 @@
 .face .who { flex: 1; min-width: 0; }
 .face .name { font: 700 5.2cqw/1.05 Georgia, serif; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .face .sub { font-size: 2.3cqw; color: #5b4a36; margin-top: 0.4cqw; }
+/* The class line opens the class features: a plain line of text, not a button look. */
+.face button.sub { display: block; padding: 0; border: 0; background: none; font: inherit; font-size: 2.3cqw; text-align: left; text-decoration: underline dotted; cursor: pointer; }
+.quick-features ul { margin: 0; padding-left: 1.1rem; }
+.quick-features li { margin: 0.35rem 0; }
 .face .xp { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3cqw; min-width: 15cqw; padding: 1cqw 1.6cqw; border: 0.15cqw solid #c9b896; border-radius: 1cqw; text-align: center; }
 .face .xp span { font-size: 1.7cqw; text-transform: uppercase; letter-spacing: 0.06em; color: #5b4a36; }
 .face .xp b { font: 700 3.6cqw/1.1 Georgia, serif; white-space: nowrap; }
@@ -60,9 +64,10 @@
 .face .tal { display: flex; justify-content: space-between; gap: 0.5cqw; border: 0.15cqw solid #c9b896; border-radius: 1cqw; padding: 1.3cqw 1.2cqw; font-size: 2.3cqw; align-items: center; }
 .face .tal span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .face .tal b { font: 700 3.6cqw/1 Georgia, serif; }
-.face .cols { display: grid; grid-template-columns: 0.9fr 0.95fr 1.35fr; gap: 2.4cqw; flex: 1; min-height: 0; }
+.face .cols { display: grid; grid-template-columns: 11cqw 1fr 1.35fr; gap: 2.4cqw; flex: 1; min-height: 0; }
 .face .h2 { font: 700 2.4cqw/1.2 Georgia, serif; margin: 0 0 0.6cqw; border-bottom: 0.2cqw solid #1d1712; }
 .face .list { list-style: none; margin: 0; padding: 0; }
+.face .abil .prep { height: 3.6cqw; box-sizing: border-box; white-space: nowrap; }
 .face .prep { display: flex; align-items: center; justify-content: center; text-align: center; gap: 0.8cqw; width: 100%; margin-bottom: 0.6cqw; padding: 0.4cqw 0.8cqw; border: 0.15cqw solid #c9b896; border-radius: 0.8cqw; font-size: 2cqw; line-height: 1.3; }
 .face .prep .act { flex: none; font-size: 1.6cqw; text-transform: uppercase; letter-spacing: 0.06em; color: #8a2e1f; font-weight: 700; }
 /* A label outside its button, to the left: circle or worn slot. */

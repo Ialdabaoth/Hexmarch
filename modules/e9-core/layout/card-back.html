@@ -12,10 +12,11 @@
   </div>
 
   <div class="cols">
-    <div>
-      <h2 class="h2">Class Feats</h2>
-      <ul class="list"><hexmarch-each list="d.features" as="f"><li><hexmarch-value key="f.name"></hexmarch-value></li></hexmarch-each></ul>
-      <hexmarch-each list="d.feats" as="l"><div class="note">L<hexmarch-value key="l.level"></hexmarch-value>: <hexmarch-value key="l.feat"></hexmarch-value></div></hexmarch-each>
+    <!-- Raw ability checks (Heph 2026-12-10): one button per ability, the check's dice + the score. -->
+    <div class="abil">
+      <hexmarch-each group="abilities" as="a">
+        <hexmarch-roll check="ability" key="a.id" class="prep" hexmarch-title="a.label"><hexmarch-value key="a.short"></hexmarch-value> <hexmarch-value key="a.shown"></hexmarch-value></hexmarch-roll>
+      </hexmarch-each>
     </div>
     <div>
       <hexmarch-if key="d.magic.prepared">

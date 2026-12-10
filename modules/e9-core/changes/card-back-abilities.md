@@ -1,0 +1,1 @@
+- The card's back drops the Class Feats column for six ability check buttons (Con +2, Str +0, ...), each rolling the ability check (d6 + the score). The class features open in a popup when you tap the class line on the card's front (layout/quick-features.html).

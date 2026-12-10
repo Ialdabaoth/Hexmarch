@@ -1,0 +1,9 @@
+<!-- Quick popup: the class features (Heph 2026-12-10: off the card's back, shown by tapping the class line). Opened by
+     <hexmarch-go quick="features">; the popup adds a link to the full editor. -->
+<div class="quick-features">
+  <h2><hexmarch-value key="d.title"></hexmarch-value></h2>
+  <ul>
+    <hexmarch-each list="d.features" as="f"><li><strong><hexmarch-value key="f.name"></hexmarch-value>.</strong> <hexmarch-value key="f.summary"></hexmarch-value></li></hexmarch-each>
+  </ul>
+  <hexmarch-each list="d.feats" as="l"><p class="small">Level <hexmarch-value key="l.level"></hexmarch-value>: <hexmarch-value key="l.feat"></hexmarch-value></p></hexmarch-each>
+</div>
