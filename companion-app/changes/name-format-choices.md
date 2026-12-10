@@ -1,0 +1,1 @@
+A rules module's character and follower name formats can be a list of {"when": formula, "format"}, the first that holds winning, and read any attribute as {me.<id>}, plus {originname} (the origin without its subtype), {subtype} and {form}. Formulas can read me.origin. For Heph's MM lines: "Level 3 War Priest", and "Level 1 Elf" for combined-class origins.

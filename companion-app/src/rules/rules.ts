@@ -12,7 +12,7 @@ import { hasProcedure, proceduresFor, runProcedure, type ProcedureLib } from './
 import { catalogFor, type Catalog } from '../equipment/equipment';
 import { formula, formulaNumber, namedScope } from './formula';
 import { validateRules } from './validate';
-import { fillName } from './names';
+import { fillName, type NameTokens } from './names';
 
 // Ability and skill ids are the rules' own (rules.json "attributes"); the app knows none of them.
 export type AbilityId = string;
@@ -112,13 +112,14 @@ export interface DualClassRules {
   about?: string;
 }
 
-// How the apps name things (rules.json "names"), as formats with {tokens} (rules/names.ts): origin {origin,
-// subtype, form}; character {level, origin, class}; follower {level, origin, class}; beast {hd}; classes = what
-// goes between the parts of a combined class's name.
+// How the apps name things (rules.json "names"), as formats with {tokens} (rules/names.ts, NAME_TOKENS): origin;
+// character and follower (also any {me.<id>}); beast; classes = what goes between the parts of a combined class's
+// name. A character or follower format may be a list of {when, format}: the first whose "when" formula holds.
+export type NameChoice = string | { when?: string; format: string }[];
 export interface NameRules {
   origin?: string;
-  character?: string;
-  follower?: string;
+  character?: NameChoice;
+  follower?: NameChoice;
   beast?: string;
   classes?: string;
 }
@@ -791,13 +792,24 @@ export class Ruleset {
   get levelup(): LevelStep[] { return this.options.levelup ?? []; }
   get dualclass(): DualClassRules | undefined { return this.options.dualclass; }
   get names(): Required<NameRules> { return { ...PLAIN_NAMES, ...this.options.names }; }
-  // A character's or follower's line, e.g. "Level 3 Human Wizard" (rules.json "names").
-  characterName(level: number, origin: OriginId | undefined, classId: ClassId | undefined, subtype?: string, form?: string, as: 'character' | 'follower' = 'character'): string {
-    return fillName(this.names[as], {
-      level,
-      origin: origin && this.hasOrigin(origin) ? originLabel(this, origin, subtype, form) : '',
+  // A character's or follower's line, e.g. "Level 3 Human Wizard" (rules.json "names"), for me = what the
+  // character is to the formulas (meOf; me.origin is its origin id).
+  characterName(me: Record<string, unknown>, subtype?: string, form?: string, as: 'character' | 'follower' = 'character'): string {
+    const choice = this.names[as];
+    const format = typeof choice === 'string' ? choice
+      : choice.find((c) => { try { return !c.when || !!this.value(c.when, me); } catch { return false; } })?.format ?? '';
+    const origin = typeof me.origin === 'string' && this.hasOrigin(me.origin) ? this.getOrigin(me.origin) : undefined;
+    const classId = typeof me.class === 'string' ? me.class : '';
+    const tokens: NameTokens = {
+      level: me.level as number,
+      origin: origin ? originLabel(this, origin.id, subtype, form) : '',
+      originname: origin?.name,
+      subtype: (subtype && origin?.subtypes?.find((s) => s.id === subtype)?.name) || subtype,
+      form,
       class: classId && this.hasClass(classId) ? this.getClass(classId).name : ''
-    });
+    };
+    for (const [k, v] of Object.entries(me)) if (typeof v === 'string' || typeof v === 'number') tokens[`me.${k}`] = v;
+    return fillName(format, tokens);
   }
   stepApplies(step: { when?: string }, me: Record<string, unknown>): boolean {
     return !step.when || !!formula(step.when, namedScope(this.formulas, me, this.mechanics));
@@ -930,13 +942,14 @@ export class Ruleset {
   // hit die bonus. Anything else the formulas name comes from the rules' own attributes.
   // kindlevel: each class kind at its class's level (all at the character's level unless dual-classed);
   // levelling: the kinds gaining a level in a level-up step; catchup: a second class catching up (no hit die).
-  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number, more: { kindlevel?: Record<string, number>; levelling?: string[]; catchup?: boolean } = {}): Record<string, unknown> {
+  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number, more: { kindlevel?: Record<string, number>; levelling?: string[]; catchup?: boolean; origin?: string } = {}): Record<string, unknown> {
     const cls = classId && this.hasClass(classId) ? this.getClass(classId) : undefined;
     const kinds = cls ? (cls.parts ?? [cls]).map((p) => p.kind) : [];
     return {
       ...scores,
       level,
       class: classId ?? '',
+      origin: more.origin ?? '',
       kinds,
       hitdiebonus: cls?.hitDieBonus ?? 0,
       kindlevel: more.kindlevel ?? Object.fromEntries(kinds.map((k) => [k, level])),

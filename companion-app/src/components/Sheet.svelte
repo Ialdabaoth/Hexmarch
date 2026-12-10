@@ -4,7 +4,7 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import {
-    carrying, equipment, hitDieLabel,
+    carrying, equipment, hitDieLabel, meOf,
     type Character
   } from '../lib/character';
   import { twoHandsOnly } from '../lib/gear';
@@ -168,7 +168,7 @@
     <div class="grow">
       <input class="name" bind:value={c.data.name} onchange={save} aria-label="Character name" />
       <p class="muted small">
-        {c.rules.characterName(c.level, c.origin, c.classId, c.data.subtype, c.data.form)} · Hit die {hitDieLabel(c)} · {cls.book ?? c.rules.name} <PageRef page={cls.page} href={wikiForClass(c.rules.id, c.classId.split('+')[0])} />
+        {c.rules.characterName(meOf(c), c.data.subtype, c.data.form)} · Hit die {hitDieLabel(c)} · {cls.book ?? c.rules.name} <PageRef page={cls.page} href={wikiForClass(c.rules.id, c.classId.split('+')[0])} />
       </p>
       <div class="row portrait-actions">
         {#if c.data.portrait}<button class="ghost small clear" onclick={() => app.setPortrait(c!.data, '')}>Remove portrait</button>{/if}

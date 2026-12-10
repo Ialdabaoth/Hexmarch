@@ -1,7 +1,7 @@
 // Everything a rendered sheet shows. Printouts are records, so they use the sheet's
 // permanent values and leave current HP blank; the home screen passes the live state.
 
-import { Character, attackThresholds, classLevel, carrying, equipment, freshState, type LiveState, hasExpertise, hitDieLabel, saveThreshold, xpToNext } from './character';
+import { Character, attackThresholds, classLevel, carrying, equipment, freshState, type LiveState, hasExpertise, hitDieLabel, meOf, saveThreshold, xpToNext } from './character';
 import type { SheetData } from './sheet';
 import type { DamagePart } from './checks';
 import type { RollMod } from './roll-mods';
@@ -20,7 +20,7 @@ export function sheetView(data: SheetData, live?: LiveState) {
     c,
     live: !!live,
     cls,
-    title: c.rules.characterName(c.level, c.origin, c.classId, c.data.subtype, c.data.form),
+    title: c.rules.characterName(meOf(c), c.data.subtype, c.data.form),
     xp: `${c.xp} / ${xpToNext(c)}`,
     hitDie: hitDieLabel(c),
     attacks: attackThresholds(c),
