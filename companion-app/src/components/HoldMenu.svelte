@@ -11,7 +11,7 @@
   let panel = $state<HTMLElement>();
   // The pick panel stays open after letting go; a press outside it closes it.
   function outside(e: PointerEvent) {
-    if (holdMenu.open === 'pick' && panel && !panel.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.held')) holdMenu.close();
+    if ((holdMenu.open === 'pick' || holdMenu.open === 'choose') && panel && !panel.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.held')) holdMenu.close();
   }
   function toggle(id: string) {
     holdMenu.ticked = holdMenu.ticked.includes(id) ? holdMenu.ticked.filter((x) => x !== id) : [...holdMenu.ticked, id];
@@ -20,7 +20,7 @@
   const pickTop = $derived(holdMenu.y + holdMenu.h / 2 + 8 + 240 < window.innerHeight ? holdMenu.y + holdMenu.h / 2 + 8 : Math.max(8, holdMenu.y - holdMenu.h / 2 - 248));
 </script>
 
-<svelte:window onpointerdown={outside} onkeydown={(e) => e.key === 'Escape' && holdMenu.open === 'pick' && holdMenu.close()} />
+<svelte:window onpointerdown={outside} onkeydown={(e) => e.key === 'Escape' && (holdMenu.open === 'pick' || holdMenu.open === 'choose') && holdMenu.close()} />
 
 {#if holdMenu.open === 'slide'}
   <div class="hold no-print" aria-hidden="true">
@@ -50,6 +50,15 @@
       <button class="primary grow" onclick={() => holdMenu.roll()}>Roll</button>
       <button class="ghost" onclick={() => holdMenu.close()} aria-label="Cancel">✕</button>
     </div>
+  </div>
+{:else if holdMenu.open === 'choose'}
+  <!-- What a held action can be done as: tap one. -->
+  <div class="picks choose card no-print" role="dialog" bind:this={panel}
+    style="left:{Math.min(Math.max(holdMenu.x, 130), window.innerWidth - 130)}px; top:{pickTop}px">
+    {#each holdMenu.choices as ch, i (ch.id)}
+      <button class:primary={i === 0} onclick={() => holdMenu.choose(ch.id)}>{ch.label}</button>
+    {/each}
+    <button class="ghost" onclick={() => holdMenu.close()} aria-label="Cancel">✕</button>
   </div>
 {/if}
 

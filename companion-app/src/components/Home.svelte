@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { entriesOf, preparedOf } from '../lib/resources';
+  import { entriesOf, preparedOf, slotCasts } from '../lib/resources';
   import { usePool } from '../lib/use';
   import { classLevel, meOf } from '../lib/character';
   import type { Preparation } from '../lib/sheet';
@@ -26,23 +26,27 @@
   let jsonText = $state<string | null>(null);
   let tab = $state<'log' | 'backup'>('log');
 
-  // Use a preparation, or prepare a spent one again (it keeps its slot).
-  function togglePrep(i: number) {
+  // Use a preparation (as the cast chosen by holding it, else its default: the first it can be cast as), or
+  // prepare a spent one again (it keeps its slot).
+  function togglePrep(i: number, castName?: string) {
     const prep = active && preparedOf(active.rules.getClass(active.classId));
     const p = prep ? entriesOf<Preparation>(active.data.resources, prep.pool.id)[i] : undefined;
     if (!p || !prep) return;
     if (p.spent) {
       p.spent = false;
       app.persist();
-      app.notify(`Prepared: ${p.magic || prep.pool.label.toLowerCase()}`);
+      app.notify(`Prepared: ${p.magic || p.tag || prep.pool.label.toLowerCase()}`);
       return;
     }
+    const me = meOf(active);
+    const casts = slotCasts(active.rules, prep.list, prep.pool, p, me);
+    const cast = (castName ? casts.find((m) => m.magic === castName) : undefined) ?? casts[0];
     // The pool's "use" procedure (rules) rolls and says whether it is spent.
-    const r = usePool(active.rules, active.name, prep.pool, { magic: p.magic, ref: p.ref, circle: p.circle, tag: p.tag }, classLevel(active, prep.owner), meOf(active));
+    const r = usePool(active.rules, active.name, prep.pool, { magic: cast?.magic ?? p.magic, ref: cast?.ref ?? p.ref, circle: cast?.circle ?? p.circle, tag: p.tag }, classLevel(active, prep.owner), me);
     if (r.spend) p.spent = true;
     app.persist();
     if (r.log) void app.record(r.log);
-    else app.notify(`Used: ${p.magic || prep.pool.label.toLowerCase()}`);
+    else app.notify(`Used: ${cast?.magic || p.magic || prep.pool.label.toLowerCase()}`);
   }
 
   async function setPortrait(file: File) {
@@ -214,7 +218,7 @@
   </div>
   {#if tab === 'log'}
     {#if active}
-      <p class="small muted hint">Tap a number to roll it, or hold it for the rules' choices. Tap HP, XP, armor, a hand or the portrait to change them. Swipe to turn the card over.</p>
+      <p class="small muted hint">Tap a number to roll it, or hold it for the rules' choices. Hold a prepared slot to choose what to use it as. Tap HP, XP, armor, a hand or the portrait to change them. Swipe to turn the card over.</p>
     {/if}
     <RollLog />
   {:else}

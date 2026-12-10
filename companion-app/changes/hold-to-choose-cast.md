@@ -1,0 +1,1 @@
+- On the card, tapping a prepared slot uses it as its default (the first thing it can be cast as); pressing and holding opens the list of what it can be cast as (the rules' "casts"), like the roll buttons' hold menu: tap one to use the slot as that.

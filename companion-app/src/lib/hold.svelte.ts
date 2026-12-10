@@ -24,7 +24,7 @@ export interface HoldStep {
 
 // The open menu, drawn by HoldMenu.svelte. x and y are the held button's centre; w, h and radius copy its frame.
 export const holdMenu = $state({
-  open: false as false | 'slide' | 'pick',
+  open: false as false | 'slide' | 'pick' | 'choose',
   x: 0,
   y: 0,
   w: 0,
@@ -34,6 +34,9 @@ export const holdMenu = $state({
   hover: null as string | null,
   picks: [] as { id: string; label: string; about?: string }[],
   ticked: [] as string[],
+  // "choose": what a held action can be done as (a prepared slot's casts); tapping one does it.
+  choices: [] as { id: string; label: string }[],
+  choose: (_id: string) => {},
   // Rolls the ticked picks and closes the panel.
   roll: () => {},
   close: () => {}
@@ -200,6 +203,100 @@ export function holdRoll(node: HTMLElement, args: HoldArgs) {
       node.removeEventListener('pointerup', up);
       node.removeEventListener('pointercancel', reset);
       node.removeEventListener('touchmove', touchmove);
+      node.removeEventListener('click', click);
+      node.removeEventListener('contextmenu', contextmenu);
+      node.removeEventListener('selectstart', selectstart);
+    }
+  };
+}
+
+// An action button with choices (a prepared slot's casts, the first being the default; Heph 2026-12-10: "make them
+// work like the easy/hard options on the rollers"). Tap does the default; press and hold opens a panel of the
+// choices, which stays open after letting go: tap one to do it. With one choice or none, holding is a tap.
+export interface ChooseArgs {
+  choices: () => { id: string; label: string }[];
+  onpick: (id?: string) => void;
+}
+
+export function holdChoose(node: HTMLElement, args: ChooseArgs) {
+  let a = args;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let start: { x: number; y: number } | null = null;
+  let swallowClick = false;
+
+  const reset = () => {
+    clearTimeout(timer);
+    start = null;
+  };
+  const down = (e: PointerEvent) => {
+    if (e.button !== 0 || (node as HTMLButtonElement).disabled) return;
+    const list = a.choices();
+    if (list.length < 2) return;
+    start = { x: e.clientX, y: e.clientY };
+    timer = setTimeout(() => {
+      swallowClick = true;
+      const box = node.getBoundingClientRect();
+      Object.assign(holdMenu, {
+        open: 'choose',
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        w: box.width,
+        h: box.height,
+        choices: list,
+        choose: (id: string) => {
+          holdMenu.open = false;
+          a.onpick(id);
+        },
+        close: () => {
+          holdMenu.open = false;
+        }
+      });
+      node.classList.add('held');
+      window.getSelection()?.removeAllRanges();
+      navigator.vibrate?.(10);
+      start = null;
+    }, HOLD_MS);
+  };
+  const move = (e: PointerEvent) => {
+    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP) reset();
+  };
+  const click = (e: MouseEvent) => {
+    e.preventDefault();
+    if (swallowClick) {
+      swallowClick = false;
+      return;
+    }
+    a.onpick();
+  };
+  const contextmenu = (e: Event) => e.preventDefault();
+  const selectstart = (e: Event) => e.preventDefault();
+  // The button stays black while its panel is open.
+  const unheld = $effect.root(() => {
+    $effect(() => {
+      if (holdMenu.open !== 'choose') node.classList.remove('held');
+    });
+  });
+
+  node.addEventListener('pointerdown', down);
+  node.addEventListener('pointermove', move);
+  node.addEventListener('pointerup', reset);
+  node.addEventListener('pointercancel', reset);
+  node.addEventListener('click', click);
+  node.addEventListener('contextmenu', contextmenu);
+  node.addEventListener('selectstart', selectstart);
+  node.classList.add('holdable');
+
+  return {
+    update(next: ChooseArgs) {
+      a = next;
+    },
+    destroy() {
+      reset();
+      unheld();
+      node.removeEventListener('pointerdown', down);
+      node.removeEventListener('pointermove', move);
+      node.removeEventListener('pointerup', reset);
+      node.removeEventListener('pointercancel', reset);
       node.removeEventListener('click', click);
       node.removeEventListener('contextmenu', contextmenu);
       node.removeEventListener('selectstart', selectstart);

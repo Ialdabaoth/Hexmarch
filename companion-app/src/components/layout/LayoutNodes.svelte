@@ -11,7 +11,10 @@
     roll?: (check: Check, value: unknown, opts: { label?: string; min?: number; mod?: RollMod }) => void;
     // What holding a roll button offers, by its check (the rules' "modifiers"); left out, holding is a plain roll.
     modifiers?: (check: Check) => RollModifiers;
-    actions: Partial<Record<Action, (value: unknown) => void>>;
+    // An action's handler gets the tapped value and, when one was chosen by holding, the choice's id.
+    actions: Partial<Record<Action, (value: unknown, choice?: string) => void>>;
+    // What holding an action offers (a prepared slot's casts, the default first); left out, holding is a tap.
+    choices?: Partial<Record<Action, (value: unknown) => { id: string; label: string }[]>>;
     portrait?: Snippet<[string]>;
     // The Companion's own editors a screen layout places (hexmarch-widget); left out, they show nothing.
     widgets?: Partial<Record<Widget, Snippet<[unknown]>>>;
@@ -27,7 +30,7 @@
 <script lang="ts">
   import Self from './LayoutNodes.svelte';
   import PageRef from '../PageRef.svelte';
-  import { holdRoll } from '../../lib/hold.svelte';
+  import { holdChoose, holdRoll } from '../../lib/hold.svelte';
   import { lookup, show, truthy } from '../../lib/layout/values';
 
   let { nodes, scope, frame }: { nodes: LNode[]; scope: Scope; frame: LayoutFrame } = $props();
@@ -66,7 +69,12 @@
   {:else if n.t === 'action'}
     {@const handler = frame.actions[n.do]}
     {@const value = n.key ? lookup(scope, n.key) : undefined}
-    <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!handler || (!!n.off && truthy(lookup(scope, n.off)))} onclick={() => handler?.(value)}><Self nodes={n.children} {scope} {frame} /></button>
+    {@const offer = frame.choices?.[n.do]}
+    {#if offer}
+      <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!handler || (!!n.off && truthy(lookup(scope, n.off)))} use:holdChoose={{ choices: () => offer(value), onpick: (id) => handler?.(value, id) }}><Self nodes={n.children} {scope} {frame} /></button>
+    {:else}
+      <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!handler || (!!n.off && truthy(lookup(scope, n.off)))} onclick={() => handler?.(value)}><Self nodes={n.children} {scope} {frame} /></button>
+    {/if}
   {:else if n.t === 'each'}
     {#each items(n) as item, i (i)}<Self nodes={n.children} scope={within(n.as, item)} {frame} />{/each}
   {:else if n.t === 'if'}
