@@ -15,7 +15,10 @@
   let { rules, entries, onpick, stack = 0 }: { rules: Ruleset; entries: MagicEntry[]; onpick?: (e: MagicEntry, i: number) => void; stack?: number } = $props();
   const STEP = 5;
   let under = $derived(
-    Array.from({ length: Math.min(stack, 5) }, (_, k) => `${(k + 1) * STEP}px ${(k + 1) * STEP}px 0 -1px #fffdf8, ${(k + 1) * STEP}px ${(k + 1) * STEP}px 0 0 #a8977a`).join(', ')
+    stack > 0
+      ? // the top card's own edge first, so it doesn't run into the one under it
+        ['0 0 0 1px #a8977a', ...Array.from({ length: Math.min(stack, 5) }, (_, k) => `${(k + 1) * STEP}px ${(k + 1) * STEP}px 0 -1px #fffdf8, ${(k + 1) * STEP}px ${(k + 1) * STEP}px 0 0 #a8977a`)].join(', ')
+      : ''
   );
   let lay = $derived(layoutFor(rules.id));
   // The layout's magic card (layout.json cards.magic): its front surface, maybe a back, and their sizes.
