@@ -68,10 +68,13 @@
 .face .tal { display: flex; justify-content: space-between; gap: 0.5cqw; border: 0.15cqw solid #c9b896; border-radius: 1cqw; padding: 1.3cqw 1.2cqw; font-size: 2.3cqw; align-items: center; }
 .face .tal span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .face .tal b { font: 700 3.6cqw/1 Georgia, serif; }
-.face .cols { display: grid; grid-template-columns: 11cqw 1fr 1.35fr; gap: 2.4cqw; flex: 1; min-height: 0; }
+.face .cols { display: grid; grid-template-columns: 22.45cqw 1fr 1.35fr; /* first column = one skills column: (92.8cqw - 3 gaps) / 4 */ gap: 2.4cqw; flex: 1; min-height: 0; }
 .face .h2 { font: 700 2.4cqw/1.2 Georgia, serif; margin: 0 0 0.6cqw; border-bottom: 0.2cqw solid #1d1712; }
 .face .list { list-style: none; margin: 0; padding: 0; }
-.face .abil .prep { height: 3.6cqw; box-sizing: border-box; white-space: nowrap; }
+/* Ability buttons, each as tall as two prepared or equipped rows (Heph 2026-12-10), in two columns filled top to
+   bottom: Con Str Dex, then Int Wis Cha. */
+.face .abil-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 7.8cqw); grid-auto-flow: column; gap: 0.6cqw; }
+.face .abil .prep { height: 100%; margin: 0; box-sizing: border-box; white-space: nowrap; font-size: 2.3cqw; }
 .face .prep { display: flex; align-items: center; justify-content: center; text-align: center; gap: 0.8cqw; width: 100%; margin-bottom: 0.6cqw; padding: 0.4cqw 0.8cqw; border: 0.15cqw solid #c9b896; border-radius: 0.8cqw; font-size: 2cqw; line-height: 1.3; }
 .face .prep .act { flex: none; font-size: 1.6cqw; text-transform: uppercase; letter-spacing: 0.06em; color: #8a2e1f; font-weight: 700; }
 /* A label outside its button, to the left: circle or worn slot. */
