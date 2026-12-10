@@ -134,11 +134,10 @@
   .entry-card :global(.icon-svg svg) { display: block; width: 100%; height: 100%; }
   .card-art :global(svg) { display: block; width: 100%; height: 100%; }
   .on-card { position: absolute; inset: 0; }
-  /* A row of cards to pick from: swipe sideways, tap one. */
-  .cards.row { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0.5rem 1rem; }
-  .row .entry-card { flex: none; width: min(70vw, 300px); scroll-snap-align: center; }
+  /* Cards to pick from: tap one. */
+  .cards.row { flex-wrap: nowrap; padding: 0.5rem 1rem; }
+  .row .entry-card { flex: none; width: min(70vw, 300px, 50vh); }
   .pick { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; }
-  .pickable:first-child { outline: 3px solid var(--accent); }
   @media print {
     .cards { display: block; }
     .entry-card { width: var(--sheet-w); max-width: none; height: var(--sheet-h); box-shadow: none; break-after: page; }
