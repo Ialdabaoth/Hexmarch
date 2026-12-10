@@ -134,22 +134,31 @@ export function holdersOf(list: ResourceList, items: CarriedItem[]): CarriedItem
 
 // What the equipment files offer a list, with the ranks each entry can be had at, lowest first.
 export function catalogOf(rules: Ruleset, list: ResourceList) {
+  const { tags, except } = list.holds ?? {};
   return rules.equipment
     .magicOf(list.holds?.system)
+    .filter((m) => (!tags || tags.includes(m.tags?.[0] ?? '')) && !except?.includes(m.tags?.[0] ?? ''))
     .map((m) => ({ ...m, levels: magicLevels(m, rules.magicSystem(m.system)) }))
     .filter((m) => m.levels.length)
     .sort((a, b) => a.levels[0] - b.levels[0] || a.name.localeCompare(b.name));
 }
 
 // The tags a "prepares": "tag" pool can be prepared with: the first tag of each entry of its list, in book order.
-export function prepTags(rules: Ruleset, list: ResourceList): string[] {
+export function prepTags(rules: Ruleset, list: ResourceList, pool?: ResourcePool): string[] {
+  if (pool?.tags) return pool.tags;
   return [...new Set(catalogOf(rules, list).map((m) => m.tags?.[0]).filter((t): t is string => !!t))].sort();
 }
 
 // What a slot prepared with a tag can cast: entries of the list whose first tag is the slot's, at its rank or lower.
-export function castableWith(rules: Ruleset, list: ResourceList, slot: { tag?: string; circle: number }): BookEntry[] {
+// A pool's "borrow" lets entries of other first tags use the slot too (2E Beast glamours from any talisman).
+export function castableWith(rules: Ruleset, list: ResourceList, slot: { tag?: string; circle: number }, pool?: ResourcePool): BookEntry[] {
+  const fits = (first: string | undefined) => {
+    if (first === slot.tag) return true;
+    const b = first ? pool?.borrow?.[first] : undefined;
+    return b === '*' || (Array.isArray(b) && !!slot.tag && b.includes(slot.tag));
+  };
   return catalogOf(rules, list)
-    .filter((m) => m.tags?.[0] === slot.tag && m.levels[0] <= slot.circle)
+    .filter((m) => fits(m.tags?.[0]) && m.levels[0] <= slot.circle)
     .map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
 }
 

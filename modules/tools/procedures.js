@@ -154,6 +154,12 @@
         const r = rollOne(lib, value(s.roll, vars), ease(value(s.vs, vars), easier(s, vars), s.floor || 'easy'), vars.who, ctx, entry, depth);
         if (r && s.show && entry.rolls.length) entry.rolls[entry.rolls.length - 1].show = true;
         if (r && s.label && entry.rolls.length) entry.rolls[entry.rolls.length - 1].label = fill(s.label, vars);
+        // "need": a target number the dice must meet or beat ("{me.charm}", a character's threshold): the roll passes or fails
+        if (r && s.need !== undefined && !('pass' in r)) {
+          const need = Number(value(s.need, vars));
+          if (Number.isFinite(need)) { r.pass = r.total >= need; Object.assign(entry.rolls[entry.rolls.length - 1], { need, pass: r.pass }); }
+          else entry.warnings.push(`can't read "${s.need}" as a number to beat`);
+        }
         if (s.as) vars[s.as] = r;
         vars.roll = r ? r.total : '?'; say(s, vars, entry); continue;
       }

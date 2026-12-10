@@ -20,7 +20,7 @@
   // (the whole catalog for a list known whole).
   let choices = $derived(
     pool.prepares === 'tag'
-      ? prepTags(c.rules, prep.list).map((t, i) => ({ tag: t, magic: t, circle, i, ok: fits(circle) }))
+      ? prepTags(c.rules, prep.list, pool).map((t, i) => ({ tag: t, magic: t, circle, i, ok: fits(circle) }))
       : byCircle(listEntries(c.rules, prep.list, c.data)).map(({ entry: b, i }) => ({ ...b, tag: undefined, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) }))
   );
 

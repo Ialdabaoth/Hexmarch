@@ -7,6 +7,9 @@ export interface ProcedureRoll {
   roll: string;
   total: number;
   label?: string;
+  // A roll step with "need": the number to meet or beat, and whether it did.
+  need?: number;
+  pass?: boolean;
 }
 
 export interface ProcedureEntry {
@@ -31,7 +34,7 @@ export interface ProcedureLib {
 
 interface Runner {
   load(ruleset: string, rules: unknown[], mod: unknown): ProcedureLib;
-  run(lib: ProcedureLib, name: string, ctx: { rng: { die(sides: number): number } }): ProcedureEntry;
+  run(lib: ProcedureLib, name: string, ctx: { rng: { die(sides: number): number }; vars?: Record<string, unknown> }): ProcedureEntry;
 }
 
 const runner = (globalThis as unknown as { HexmarchProcedures: Runner }).HexmarchProcedures;
@@ -50,6 +53,7 @@ export function hasProcedure(lib: ProcedureLib, name: string): boolean {
 }
 
 // Runs one procedure, rolling each die with rollDie (1..sides).
-export function runProcedure(lib: ProcedureLib, name: string, rollDie: (sides: number) => number): ProcedureEntry {
-  return runner.run(lib, name, { rng: { die: rollDie } });
+// `vars` are what the procedure's steps can read ({circle}, {magic}).
+export function runProcedure(lib: ProcedureLib, name: string, rollDie: (sides: number) => number, vars: Record<string, unknown> = {}): ProcedureEntry {
+  return runner.run(lib, name, { rng: { die: rollDie }, vars });
 }
