@@ -21,7 +21,7 @@
 
   // The panoply as a tree: Gear (weapons, armor, other) and Magic, one list per system the rules name
   // (rules.json "magic"), each by circle or by rarity as the rules say.
-  interface Entry { key: string; ref: string; name: string; page?: number; summary?: string; note?: string; href?: string; card?: boolean }
+  interface Entry { key: string; ref: string; cardRef?: string; name: string; page?: number; summary?: string; note?: string; href?: string; card?: boolean }
   interface Node { label: string; entries?: Entry[]; children?: Node[]; href?: string | null }
 
   const byName = (a: Entry, b: Entry) => a.name.localeCompare(b.name);
@@ -29,7 +29,7 @@
     ({ key: x.ref, ref: x.ref, name: x.name, page: x.page, summary: x.summary, ...('system' in x ? { card: true } : {}), ...extra });
   // Print magic cards (3 × 5, Heph 2026-12-08) for these entries.
   const printCards = (refs: string[]) => (app.view = { name: 'cards', refs: [...new Set(refs)] });
-  const cardRefs = (n: Node) => (n.entries ?? []).filter((e) => e.card).map((e) => e.ref);
+  const cardRefs = (n: Node) => (n.entries ?? []).filter((e) => e.card).map((e) => e.cardRef ?? e.ref);
 
   let tree = $derived.by((): Node[] => {
     const items = catalog.items;
@@ -52,7 +52,7 @@
           label: g.label.replace('{rarity}', r.name),
           entries: at
             .filter((m) => (!g.forms || g.forms.includes(m.form ?? '')) && !g.except?.includes(m.form ?? ''))
-            .map((m) => entry(m, { key: `${m.ref}@${r.id}` }))
+            .map((m) => entry(m, { key: `${m.ref}@${r.id}`, cardRef: `${m.ref}@${r.id}` }))
             .sort(byName)
         }));
       });
@@ -118,7 +118,7 @@
               {#each n.entries as e (e.key)}
                 <li>
                   <strong>{e.name}</strong>
-                  {#if e.card}<button class="quiet small card-btn" onclick={() => printCards([e.ref])} title="Print it as a 3×5 card">Card</button>{/if}
+                  {#if e.card}<button class="quiet small card-btn" onclick={() => printCards([e.cardRef ?? e.ref])} title="Print it as a 3×5 card">Card</button>{/if}
                   <span class="small muted">{#if e.note}· {e.note}{/if}{#if e.page || e.href}{' · '}<PageRef page={e.page} href={e.href ?? wikiForEntry(e.ref)} />{/if}{e.ref.startsWith('local:') ? ' · custom' : ''}</span>
                   {#if e.summary}<div class="small">{e.summary}</div>{/if}
                 </li>

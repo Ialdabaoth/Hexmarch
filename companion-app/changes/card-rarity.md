@@ -1,0 +1,1 @@
+A dweomer's card shows the rarity it was opened at. From the Panoply's Uncommon list, Firearm reads "U" instead of "U-L", and "Print these N cards" prints each card at that list's rarity. A prepared dweomer's card reads the rarity that its slot's circle means. A craftbook's blueprint still shows its full range, because it can be made at any of them.
