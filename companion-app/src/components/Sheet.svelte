@@ -19,7 +19,6 @@
   import { exportSheet } from '../lib/campaign';
   import { PARTS, partsIn, type Part } from '../lib/sheet';
   import { isWebImageUrl } from '../lib/portraits';
-  import { originLabel } from '../rules/rules';
   import type { RollMod } from '../lib/roll-mods';
   import Followers from './Followers.svelte';
   import Magic from './Magic.svelte';
@@ -169,7 +168,7 @@
     <div class="grow">
       <input class="name" bind:value={c.data.name} onchange={save} aria-label="Character name" />
       <p class="muted small">
-        Level {c.level} {originLabel(c.rules, c.origin, c.data.subtype, c.data.form)} {cls.name} · Hit die {hitDieLabel(c)} · {cls.book ?? c.rules.name} <PageRef page={cls.page} href={wikiForClass(c.rules.id, c.classId.split('+')[0])} />
+        {c.rules.characterName(c.level, c.origin, c.classId, c.data.subtype, c.data.form)} · Hit die {hitDieLabel(c)} · {cls.book ?? c.rules.name} <PageRef page={cls.page} href={wikiForClass(c.rules.id, c.classId.split('+')[0])} />
       </p>
       <div class="row portrait-actions">
         {#if c.data.portrait}<button class="ghost small clear" onclick={() => app.setPortrait(c!.data, '')}>Remove portrait</button>{/if}

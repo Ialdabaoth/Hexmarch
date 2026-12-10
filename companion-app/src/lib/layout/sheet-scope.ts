@@ -8,6 +8,7 @@ import type { SheetView } from '../render';
 import { writeParts, type Preparation } from '../sheet';
 import { meOf } from '../character';
 import { originLabel } from '../../rules/rules';
+import { fillName } from '../../rules/names';
 import type { Scope } from './values';
 
 export interface FrameFlags {
@@ -134,7 +135,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     book: byCircle(book).map(({ entry: b }) => ({ circle: v.circle(b.circle), magic: b.magic })),
     followers: data.followers.map((f) => ({
       name: f.name,
-      kind: f.kind === 'beast' ? `${f.hitDice} HD beast` : f.classId && rules.hasClass(f.classId) ? `L${f.level} ${f.origin && rules.hasOrigin(f.origin) ? rules.getOrigin(f.origin).name + ' ' : ''}${rules.getClass(f.classId).name}` : `L${f.level}`,
+      kind: f.kind === 'beast' ? fillName(rules.names.beast, { hd: f.hitDice }) : rules.characterName(f.level, f.origin, f.classId, undefined, undefined, 'follower'),
       hpMax: f.hpMax,
       attitude: f.attitude,
       notes: [f.traits.join(', '), f.notes].filter(Boolean).join('. ')

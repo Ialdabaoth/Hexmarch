@@ -6,6 +6,7 @@
   import { BESTIARY, levelOf } from '../bestiary/bestiary';
   import { thresholdCheck } from '../lib/checks';
   import { loyaltyStep } from '../rules/rules';
+  import { fillName } from '../rules/names';
   import { holdRoll } from '../lib/hold.svelte';
   import { combine, stepMod, worst, type RollMod } from '../lib/roll-mods';
 
@@ -116,7 +117,7 @@
     <button class="head" onclick={() => (open = open === f.id ? null : f.id)}>
       <span class="grow">
         <strong>{f.name}</strong>
-        <span class="small muted">{f.kind === 'beast' ? `${f.hitDice} HD beast` : `Lvl ${f.level}`} · HP {f.hp}/{f.hpMax}</span>
+        <span class="small muted">{f.kind === 'beast' ? fillName(c.rules.names.beast, { hd: f.hitDice }) : c.rules.characterName(f.level, f.origin, f.classId, undefined, undefined, 'follower')} · HP {f.hp}/{f.hpMax}</span>
       </span>
       <span class="chip">{f.attitude}</span>
     </button>
