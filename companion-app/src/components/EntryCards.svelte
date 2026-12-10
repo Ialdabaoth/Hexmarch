@@ -127,7 +127,7 @@
   .cards { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
   /* The card's size is the layout's (layout.json sizes); values are placed by the layout in % of the card and sized
      in cqw (a hundredth of the card's printed width). */
-  .entry-card { position: relative; width: 100%; max-width: var(--sheet-w); aspect-ratio: var(--sheet-ar); background: #fff; color: #231f20; container-type: inline-size; overflow: hidden; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
+  .entry-card { position: relative; width: 100%; max-width: var(--sheet-w); aspect-ratio: var(--sheet-ar); background: #fff; color: #231f20; container-type: inline-size; overflow: hidden; border-radius: 6px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
   .card-face { position: absolute; inset: 0; }
   .card-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .entry-card :global(.icon-svg) { display: block; }
@@ -140,6 +140,6 @@
   .pick { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; }
   @media print {
     .cards { display: block; }
-    .entry-card { width: var(--sheet-w); max-width: none; height: var(--sheet-h); box-shadow: none; break-after: page; }
+    .entry-card { width: var(--sheet-w); max-width: none; height: var(--sheet-h); box-shadow: none; break-after: page; border-radius: 0; }
   }
 </style>

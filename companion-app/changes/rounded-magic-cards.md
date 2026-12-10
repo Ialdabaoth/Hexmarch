@@ -1,0 +1,1 @@
+- Magic cards on screen (the Use popup, card lists) have rounded corners like the character card; printed ones stay square.
