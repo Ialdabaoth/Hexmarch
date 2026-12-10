@@ -13,6 +13,7 @@
 // Errors mean the module can't be used; warnings are shown and the module still loads.
 import { FormulaError, formula, namedScope, parseFormula, type Node } from './formula';
 import type { AttributeGroup, RulesetOptions } from './rules';
+import { NAME_TOKENS, nameTokens } from './names';
 
 export interface Issue {
   // Where it is: "attributes › saves › death › formula".
@@ -145,7 +146,7 @@ function check(n: Node, env: Env, problems: string[]): Found {
   return { type, reads };
 }
 
-export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'> & Partial<Pick<RulesetOptions, 'hands' | 'load'>>): Validation {
+export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'> & Partial<Pick<RulesetOptions, 'hands' | 'load' | 'names'>>): Validation {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
   const groups = o.attributes ?? [];
@@ -252,6 +253,15 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
     const problems: string[] = [];
     check(n, { me, mechanics, groups, named }, problems);
     for (const p of problems) errors.push({ where, message: p });
+  }
+  // Name formats: only the tokens each one is given.
+  for (const [key, format] of Object.entries(o.names ?? {})) {
+    if (key.startsWith('_') || key === 'classes' || typeof format !== 'string') continue;
+    const known = NAME_TOKENS[key];
+    if (!known) { warnings.push({ where: `names › ${key}`, message: `the apps don't use a "${key}" name${didYouMean(key, Object.keys(NAME_TOKENS))}` }); continue; }
+    for (const t of nameTokens(format)) {
+      if (!known.includes(t)) errors.push({ where: `names › ${key}`, message: `no {${t}} here${didYouMean(t, known)}; it can use ${known.map((k) => `{${k}}`).join(' ')}` });
+    }
   }
   if (errors.length) return { errors, warnings };
 

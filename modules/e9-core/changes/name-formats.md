@@ -1,0 +1,1 @@
+New "names" block: the formats the apps use for the origin label ("{subtype|origin}[ ({form})]"), the class line ("Level {level} {origin} {class}"), followers ("L{level}[ {origin}][ {class}]"), beasts ("{hd} HD beast"), and " / " between the classes of a combined class.

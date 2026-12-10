@@ -12,6 +12,7 @@ import { hasProcedure, proceduresFor, runProcedure, type ProcedureLib } from './
 import { catalogFor, type Catalog } from '../equipment/equipment';
 import { formula, formulaNumber, namedScope } from './formula';
 import { validateRules } from './validate';
+import { fillName } from './names';
 
 // Ability and skill ids are the rules' own (rules.json "attributes"); the app knows none of them.
 export type AbilityId = string;
@@ -110,6 +111,19 @@ export interface DualClassRules {
   label?: string;
   about?: string;
 }
+
+// How the apps name things (rules.json "names"), as formats with {tokens} (rules/names.ts): origin {origin,
+// subtype, form}; character {level, origin, class}; follower {level, origin, class}; beast {hd}; classes = what
+// goes between the parts of a combined class's name.
+export interface NameRules {
+  origin?: string;
+  character?: string;
+  follower?: string;
+  beast?: string;
+  classes?: string;
+}
+// Without a module's formats: the names alone, no words.
+const PLAIN_NAMES: Required<NameRules> = { origin: '{subtype|origin}[ ({form})]', character: '{origin} {class}', follower: '[{origin} ]{class}', beast: '{hd}', classes: ' / ' };
 
 export interface CreationStep {
   step: string;
@@ -282,13 +296,13 @@ export function scheduledTraining(cls: CharacterClass, level: number): TalentId[
 
 // Several classes taken together, all leveling at once on one XP track. An origin
 // lists one as "fighter+dweomersmith" to make it that origin's only class.
-function combine(parts: CharacterClass[]): CharacterClass {
+function combine(parts: CharacterClass[], between: string): CharacterClass {
   const union = <T>(lists: (T[] | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []))];
   const gear = new Map<string, string>();
   for (const p of parts) for (const g of p.gear.split(/,\s*/)) gear.set(g.toLowerCase(), g);
   return {
     id: parts.map((p) => p.id).join('+'),
-    name: parts.map((p) => p.name).join(' / '),
+    name: parts.map((p) => p.name).join(between),
     kind: parts[0].kind,
     page: parts[0].page,
     book: parts[0].book,
@@ -592,6 +606,7 @@ export interface RulesetOptions {
   creation?: CreationStep[];
   levelup?: LevelStep[];
   dualclass?: DualClassRules;
+  names?: NameRules;
   // Named formulas the others use (E9 "throw": a save or attack target from x).
   formulas?: Record<string, string>;
   scores?: ScoreRow[];
@@ -646,6 +661,7 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     creation: bySteps(base.creation, add.creation),
     levelup: bySteps(base.levelup, add.levelup),
     dualclass: add.dualclass || base.dualclass ? { ...base.dualclass, ...add.dualclass } : undefined,
+    names: { ...base.names, ...add.names },
     load: add.load ?? base.load,
     damage: { ...base.damage, ...add.damage },
     attributes: extendAttributes(base.attributes, add.attributes),
@@ -774,6 +790,15 @@ export class Ruleset {
   // Whether a creation step applies to a character so far (its "when" formula on me).
   get levelup(): LevelStep[] { return this.options.levelup ?? []; }
   get dualclass(): DualClassRules | undefined { return this.options.dualclass; }
+  get names(): Required<NameRules> { return { ...PLAIN_NAMES, ...this.options.names }; }
+  // A character's or follower's line, e.g. "Level 3 Human Wizard" (rules.json "names").
+  characterName(level: number, origin: OriginId | undefined, classId: ClassId | undefined, subtype?: string, form?: string, as: 'character' | 'follower' = 'character'): string {
+    return fillName(this.names[as], {
+      level,
+      origin: origin && this.hasOrigin(origin) ? originLabel(this, origin, subtype, form) : '',
+      class: classId && this.hasClass(classId) ? this.getClass(classId).name : ''
+    });
+  }
   stepApplies(step: { when?: string }, me: Record<string, unknown>): boolean {
     return !step.when || !!formula(step.when, namedScope(this.formulas, me, this.mechanics));
   }
@@ -836,7 +861,7 @@ export class Ruleset {
   getClass(id: ClassId): CharacterClass {
     id = this.current(id);
     if (id.includes('+')) {
-      if (!this.combined.has(id)) this.combined.set(id, combine(id.split('+').map((part) => this.getClass(part))));
+      if (!this.combined.has(id)) this.combined.set(id, combine(id.split('+').map((part) => this.getClass(part)), this.names.classes));
       return this.combined.get(id)!;
     }
     const c = this.classes.find((x) => x.id === id);
@@ -1016,8 +1041,7 @@ export function rollDice(die: string, rollDie: (sides: number) => number): numbe
 // "Owl faun", "Arktoi (Bear)", or the origin's own name.
 export function originLabel(rules: Ruleset, origin: OriginId, subtype?: string, form?: string): string {
   const o = rules.getOrigin(origin);
-  const name = (subtype && o.subtypes?.find((s) => s.id === subtype)?.name) || subtype || o.name;
-  return form ? `${name} (${form})` : name;
+  return fillName(rules.names.origin, { origin: o.name, subtype: (subtype && o.subtypes?.find((s) => s.id === subtype)?.name) || subtype, form });
 }
 
 const E9 = e9Options as unknown as RulesetOptions;

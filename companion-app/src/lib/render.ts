@@ -5,7 +5,7 @@ import { Character, attackThresholds, classLevel, carrying, equipment, freshStat
 import type { SheetData } from './sheet';
 import type { DamagePart } from './checks';
 import type { RollMod } from './roll-mods';
-import { originLabel, type CheckDice } from '../rules/rules';
+import { type CheckDice } from '../rules/rules';
 import { checkPreparations, emptySlots, entriesOf, poolEffect, preparedOf, rankShort } from './resources';
 import { attributeGroups } from './attributes';
 
@@ -20,7 +20,7 @@ export function sheetView(data: SheetData, live?: LiveState) {
     c,
     live: !!live,
     cls,
-    title: `Level ${c.level} ${originLabel(c.rules, c.origin, c.data.subtype, c.data.form)} ${cls.name}`,
+    title: c.rules.characterName(c.level, c.origin, c.classId, c.data.subtype, c.data.form),
     xp: `${c.xp} / ${xpToNext(c)}`,
     hitDie: hitDieLabel(c),
     attacks: attackThresholds(c),
