@@ -7,6 +7,9 @@
   import { sheetScope } from '../lib/layout/sheet-scope';
   import type { Check } from '../lib/layout/parse';
   import LayoutNodes, { type LayoutFrame } from './layout/LayoutNodes.svelte';
+  import { entriesOf, rankShort, slotCasts } from '../lib/resources';
+  import { meOf } from '../lib/character';
+  import type { Preparation } from '../lib/sheet';
 
   // The index card's two faces. The Companion owns the card (its size, swiping, print); what goes on
   // each face comes from the ruleset's module layout (SHEET_LAYOUT.md: card-front and card-back).
@@ -29,8 +32,9 @@
     onportraitfile?: (file: File) => void;
     // A deep link on the card (hexmarch-go): the screen sheet at a panel or spot, or first the module's quick popup.
     ongo?: (to: string, quick: string | undefined, value: unknown) => void;
-    // Tapping a preparation calls this: use it, or prepare it again once spent.
-    onprep?: (index: number) => void;
+    // Tapping a preparation calls this: use it (as the cast chosen by holding, else its default), or prepare it
+    // again once spent.
+    onprep?: (index: number, cast?: string) => void;
   } = $props();
   let portrait = $derived(app.portraitSrc(v.c.data.portrait));
   let lay = $derived(layoutFor(v.c.rules.id));
@@ -52,10 +56,19 @@
     if (r) onroll!(r);
   }
 
+  function prepCasts(i: number): { id: string; label: string }[] {
+    const prep = v.prep;
+    const p = prep ? entriesOf<Preparation>(v.c.data.resources, prep.pool.id)[i] : undefined;
+    if (!prep || !p || p.spent) return [];
+    return slotCasts(v.c.rules, prep.list, prep.pool, p, meOf(v.c)).map((m) => ({ id: m.magic, label: `${m.magic} (${rankShort(v.c.rules, prep.pool.rank, m.circle)})` }));
+  }
+
   let frame: LayoutFrame = $derived({
     roll: onroll ? roll : undefined,
     modifiers: (check) => layoutMods(v.c.rules, check),
-    actions: { prep: onprep && ((i) => onprep(Number(i))) },
+    actions: { prep: onprep && ((i, cast) => onprep(Number(i), cast)) },
+    // Holding a preparation offers what it can be cast as (the pool's "casts"; nothing once spent).
+    choices: { prep: (i) => prepCasts(Number(i)) },
     go: ongo,
     portrait: portraitSlot
   });
