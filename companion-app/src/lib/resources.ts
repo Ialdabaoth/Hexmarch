@@ -4,7 +4,7 @@
 
 import type { CharacterClass, ClassResources, RankDef, ResourceList, ResourcePool, Ruleset } from '../rules/rules';
 import type { BookEntry, Preparation } from './sheet';
-import { magicLevels, resolveItem } from '../equipment/equipment';
+import { magicLevels, resolveItem, resolveMagic } from '../equipment/equipment';
 import type { CarriedItem } from './gear';
 
 // What a character holds of each list and pool, by its id (CHARACTER_MODEL 4.6): a list's entries, a slots pool's
@@ -159,6 +159,21 @@ export function castableWith(rules: Ruleset, list: ResourceList, slot: { tag?: s
   };
   return catalogOf(rules, list)
     .filter((m) => fits(m.tags?.[0]) && m.levels[0] <= slot.circle)
+    .map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
+}
+
+// What a slot holding an entry can be spent on besides it (pool "alsofor"): entries whose first tag is one of the
+// tags ("{me.domain}" read from the character), at the slot's rank or lower, unless the slot holds an entry of the
+// tag opposed to the character's own (2E priest: domain and Common miracles from any strip not of the opposing domain).
+export function alsoCastable(rules: Ruleset, list: ResourceList, pool: ResourcePool, slot: { ref?: string; circle: number }, me: Record<string, unknown>): BookEntry[] {
+  const a = pool.alsofor;
+  if (!a) return [];
+  const tags = a.tags.map((t) => t.replace(/\{me\.([\w-]+)\}/g, (_, k) => String(me[k] ?? ''))).filter(Boolean);
+  const opposed = tags[0] ? a.opposes?.[tags[0]] : undefined;
+  const heldTag = resolveMagic(slot.ref)?.tags?.[0];
+  if (opposed && heldTag === opposed) return [];
+  return catalogOf(rules, list)
+    .filter((m) => tags.includes(m.tags?.[0] ?? '') && m.levels[0] <= slot.circle && m.ref !== slot.ref)
     .map((m) => ({ ref: m.ref, magic: m.name, circle: m.levels[0] }));
 }
 

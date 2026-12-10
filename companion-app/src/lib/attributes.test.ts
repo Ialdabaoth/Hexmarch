@@ -12,7 +12,10 @@ describe('attributes from the rules', () => {
   const groups = attributeGroups(c);
 
   it('gives every group the rules list, in order, with values and the items they point at', () => {
-    expect(groups.map((g) => g.group)).toEqual(rulesFor('e9').attributes.map((g) => g.group));
+    // A group with a "when" only for the characters it holds for (a priest's faith, not this fighter's).
+    expect(groups.map((g) => g.group)).toEqual(rulesFor('e9').attributes.filter((g) => !g.when).map((g) => g.group));
+    const priest = new Character(createSheet({ rules: 'e9', name: 'P', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities), attributes: { domain: 'Life' } }), freshState());
+    expect(attributeGroups(priest).find((g) => g.group === 'faith')?.items[0]).toMatchObject({ id: 'domain', value: 'Life' });
     const con = groups[0].items.find((a) => a.id === 'con')!;
     expect(con).toMatchObject({ value: 2, shown: '+2', check: 'ability' });
     expect(con.ref.save).toMatchObject({ id: 'death', label: 'Death', value: 12, shown: '12+' });

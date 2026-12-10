@@ -34,7 +34,8 @@
       {"id": "bearing", "label": "Bearing", "ability": "cha", "hint": "Composure, manage followers, morale"},
       {"id": "charm", "label": "Charm", "ability": "cha", "hint": "Sway a creature's attitude toward you"},
       {"id": "wit", "label": "Wit", "ability": "cha", "hint": "Persuade, change behavior or beliefs"}
-    ]}
+    ]},
+    {"group": "faith", "label": "Faith", "type": "choice", "when": "me.class == 'priest'", "items": [{"id": "domain", "label": "Domain of faith", "options": ["Death", "Life", "Fate", "Freedom", "War", "Peace", "Truth", "Beauty", "Nature", "Artifice"]}]}
   ],
   "checks": {
     "ability": {"label": "check", "dice": "d6", "add": "value", "spectrum": {"easy": "2d6kh1", "hard": "2d6kl1"}},
@@ -47,6 +48,7 @@
     {"step": "abilities", "do": "roll", "label": "Abilities", "group": "abilities", "roll": {"dice": "3d6", "enhanced": "4d6kh3", "deficient": "4d6kl3"}, "enter": true, "swap": {"origins": ["human"], "label": "Swap one pair (if your referee allows it)"}},
     {"step": "skills", "do": "spread", "label": "Skills", "group": "skills", "spread": {"by": "ability", "base": 5, "up": 4, "down": 6, "max": 3}, "about": "Each point above or below +0 moves one linked skill to 4+ or 6+. At ±1 or ±2 one skill is the odd one out: tap a skill to make it the odd one out."},
     {"step": "class", "do": "class", "label": "Class"},
+    {"step": "domain", "do": "pick", "attribute": "domain", "label": "Domain of faith", "when": "me.class == 'priest'"},
     {"step": "training", "do": "train", "label": "Level 1 skill training", "when": "has(me.kinds, 'expert')"},
     {"step": "name", "do": "name", "label": "Name"}
   ],
@@ -378,7 +380,7 @@
       },
       "resources": {
         "lists": [{"id": "prayerbook", "label": "Miracles", "holds": {"system": "divine"}, "rank": "circle", "all": true}],
-        "pools": [{"id": "prepared", "label": "Prayer strip", "kind": "slots", "rank": "circle", "from": "prayerbook", "table": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]], "holds": "lower", "refresh": "rest"}]
+        "pools": [{"id": "prepared", "label": "Prayer strip", "kind": "slots", "rank": "circle", "from": "prayerbook", "alsofor": {"tags": ["{me.domain}", "Common"], "opposes": {"Death": "Life", "Life": "Death", "Fate": "Freedom", "Freedom": "Fate", "War": "Peace", "Peace": "War", "Truth": "Beauty", "Beauty": "Truth", "Nature": "Artifice", "Artifice": "Nature"}}, "table": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]], "holds": "lower", "refresh": "rest"}]
       },
       "features": [
         {

@@ -1,0 +1,1 @@
+- Priests choose a Domain of Faith when created (Death, Life, Fate, Freedom, War, Peace, Truth, Beauty, Nature, Artifice; Compendium 2E p. 110), shown in the Magic panel. A prayer strip can also perform any miracle of the priest's domain or a Common miracle of the same or lower circle, unless the strip holds a miracle of the opposing domain.

@@ -170,7 +170,8 @@ export function saveThreshold(c: Pick<Character, 'rules' | 'abilities' | 'level'
 export function meOf(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'level'> & { talents?: Record<string, number>; data?: SheetData }): Record<string, unknown> {
   // A dual-classed character's kinds each go by their own class's level (me.kindlevel.fighter).
   const kindlevel = c.data?.class.second ? kindLevels(c.rules, tracks(c.data)) : undefined;
-  return c.rules.me(c.classId, { ...c.abilities, ...c.talents }, c.level, kindlevel ? { kindlevel } : {});
+  // Picked and written attributes (a priest's domain) too: me.domain.
+  return c.rules.me(c.classId, { ...c.data?.attributes, ...c.abilities, ...c.talents }, c.level, kindlevel ? { kindlevel } : {});
 }
 
 // The level of the class a part belongs to: the character's level unless dual-classed.

@@ -53,6 +53,8 @@ export interface AttributeGroup {
   formula?: string;
   // Which of its items' fields point at another group ({"ability": "abilities"}); the validator checks them.
   fields?: Record<string, string>;
+  // Only characters this formula holds for have the group (a priest's domain of faith).
+  when?: string;
   items: AttributeItem[];
 }
 // How a roll on a group works (rules.json "checks", CHARACTER_MODEL.md section 2).
@@ -110,7 +112,9 @@ export interface DualClassRules {
 
 export interface CreationStep {
   step: string;
-  do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'feat' | 'name' | 'procedure';
+  do: 'origin' | 'roll' | 'spread' | 'class' | 'train' | 'feat' | 'name' | 'procedure' | 'pick';
+  // do "pick": the choice attribute the player picks (its item's "options"), recorded on the sheet.
+  attribute?: string;
   // do "procedure": the rules procedure to run (procedures/*.json), and the list id its gained entries go into
   // (a starting spellbook); a list kept in items is written into the first carried book.
   procedure?: string;
@@ -533,6 +537,10 @@ export interface ResourcePool {
   upto?: string;
   // What the rules say about it, shown under its heading (E9: preparations are physical objects you carry).
   about?: string;
+  // slots: entries a slot can be spent on besides what it holds, at its rank or lower: those whose first tag is one of
+  // "tags" ("{me.domain}" reads the character). "opposes" maps a tag to its opposite: a slot holding an entry of the
+  // tag opposed to the character's own (opposes[first of tags]) can't be (2E priest Domain of Faith).
+  alsofor?: { tags: string[]; opposes?: Record<string, string> };
   // The rules procedure that runs when an entry is used (procedures/*.json): it gets magic, ref, circle, tag, pool
   // and level, rolls and logs, and may answer {"spend": false} to keep the slot. Without one, using just spends.
   use?: string;

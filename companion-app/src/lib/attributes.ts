@@ -1,7 +1,7 @@
 // A character's attributes as the rules group them (rules.json "attributes", CHARACTER_MODEL.md): every group with
 // its items' values, for the sheet screen and layouts, and the roll a tap on one makes (rules.json "checks"). Nothing
 // here knows E9: the group ids the E9 engine still keeps its own numbers for come from rules.ts ENGINE.
-import { hasExpertise, saveThreshold, talentThreshold, type Character } from './character';
+import { hasExpertise, meOf, saveThreshold, talentThreshold, type Character } from './character';
 import { ENGINE, type AbilityId, type AttributeGroup, type CheckDef, type TalentId } from '../rules/rules';
 import type { RollRequest } from './render';
 import { diceAt, modName, PLAIN, type RollMod } from './roll-mods';
@@ -42,13 +42,15 @@ export function attributeGroups(c: Character): GroupView[] {
   const groups = rules.attributes;
   const me: Record<string, unknown> = { level: c.level, class: c.classId };
   const values = new Map<string, unknown>();
+  const meNow = meOf(c);
+  const shown = groups.filter((g) => rules.stepApplies(g, meNow));
   // Recorded values first (the E9 engine keeps abilities and skills), then derived ones in group order.
   for (const g of groups) {
     for (const it of g.items) {
       let v: unknown;
       if (g.group === ENGINE.abilities) v = c.abilities[it.id as AbilityId];
       else if (g.group === ENGINE.skills) v = talentThreshold(c, it.id as TalentId);
-      else if (!g.derived) v = (c.data as unknown as { attributes?: Record<string, unknown> }).attributes?.[it.id] ?? (g.range ? g.range[0] : 0);
+      else if (!g.derived) v = c.data.attributes?.[it.id] ?? (g.type === 'choice' || g.type === 'text' ? '' : g.range ? g.range[0] : 0);
       if (v !== undefined) { values.set(it.id, v); me[it.id] = v; }
     }
   }
@@ -60,7 +62,8 @@ export function attributeGroups(c: Character): GroupView[] {
     }
   }
   const itemOf = new Map(groups.flatMap((g) => g.items.map((it) => [it.id, { it, g }] as const)));
-  return groups.map((g, gi) => {
+  return shown.map((g) => {
+    const gi = groups.indexOf(g);
     const fields = g.fields ?? {};
     const by = Object.entries(fields).find(([, target]) => groups.findIndex((x) => x.group === target) < gi)?.[0];
     return {

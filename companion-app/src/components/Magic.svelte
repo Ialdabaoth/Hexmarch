@@ -3,7 +3,7 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import { classLevel, equipment, meOf, type Character } from '../lib/character';
-  import { byCircle, castableWith, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
+  import { alsoCastable, byCircle, castableWith, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
   import type { BookEntry, Preparation } from '../lib/sheet';
   import type { CarriedItem } from '../lib/gear';
   import { usePool } from '../lib/use';
@@ -108,14 +108,20 @@
     const p = prepared[i];
     if (!p) return;
     if (p.spent) { p.spent = false; save(); return; }
-    const castName = p.tag ? (casting[i] || castableWith(c.rules, list, p, pool)[0]?.magic) : '';
-    const cast = castName ? castableWith(c.rules, list, p, pool).find((m) => m.magic === castName) : undefined;
+    const options = castOptions(p);
+    const castName = p.tag ? (casting[i] || options[0]?.magic) : casting[i] && casting[i] !== p.magic ? casting[i] : '';
+    const cast = castName ? options.find((m) => m.magic === castName) : undefined;
     const r = usePool(c.rules, c.name, pool, { magic: cast?.magic ?? p.magic, ref: cast?.ref ?? p.ref, circle: cast?.circle ?? p.circle, tag: p.tag }, mLevel, meOf(c));
     if (r.spend) p.spent = true;
     save();
     if (r.log) await app.record(r.log);
     else app.notify(`${pool.label} used: ${p.magic || 'unnamed'}${castName ? ` (${castName})` : ''}`);
   }
+
+  // What a slot can be used for: a tag slot, any entry of its tag up to its rank; an entry slot, what it holds and
+  // what the pool's "alsofor" allows besides (a priest's domain and Common miracles).
+  const castOptions = (p: Preparation): BookEntry[] =>
+    p.tag ? castableWith(c.rules, list, p, pool) : pool.alsofor ? [{ ref: p.ref, magic: p.magic, circle: p.circle }, ...alsoCastable(c.rules, list, pool, p, meOf(c))] : [];
 
   // The pool's refresh event (E9: rest): every pool it brings back is made again.
   function renew() {
@@ -143,6 +149,11 @@
       <!-- A tag slot casts any entry of its tag up to its rank: pick which when using it. -->
       <select bind:value={casting[i]} aria-label="{p.tag}: what to cast" title="Any {p.tag} entry up to {circleName(p.circle)}">
         {#each castableWith(c.rules, list, p, pool) as m}<option value={m.magic}>{p.tag}: {m.magic} ({circleName(m.circle)})</option>{/each}
+      </select>
+    {:else if castOptions(p).length > 1}
+      <!-- The slot can be spent on other entries too: pick which when using it. -->
+      <select bind:value={casting[i]} aria-label="{p.magic}: what to use it for">
+        {#each castOptions(p) as m}<option value={m.magic}>{m.magic} ({circleName(m.circle)})</option>{/each}
       </select>
     {:else if p.ref}
       <span class="named">{p.magic}</span>

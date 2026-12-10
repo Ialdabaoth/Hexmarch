@@ -74,7 +74,11 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     checks: rules.checks,
     // Whether any skill is this class's expertise (the "*" note).
     expertise: v.groups.some((g) => g.items.some((a) => a.expert)),
-    groups: Object.fromEntries(v.groups.map((g) => [g.group, g.items.map((a) => ({ ...a, label: a.label + (a.expert ? '*' : '') }))])),
+    // A group whose "when" doesn't fit this character (the priest's faith) is there but empty.
+    groups: {
+      ...Object.fromEntries(rules.attributes.map((g) => [g.group, []])),
+      ...Object.fromEntries(v.groups.map((g) => [g.group, g.items.map((a) => ({ ...a, label: a.label + (a.expert ? '*' : '') }))])),
+    },
     columns: Object.fromEntries(
       v.groups.filter((g) => g.by).map((g) => {
         const by = g.by!;

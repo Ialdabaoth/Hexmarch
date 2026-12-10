@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULESETS, type ResourcePool } from '../rules/rules';
 import { usePool } from './use';
-import { castableWith, catalogOf, prepTags, preparedOf } from './resources';
+import { alsoCastable, castableWith, catalogOf, prepTags, preparedOf } from './resources';
 
 const mm = RULESETS.find((r) => r.id === 'mm')!;
 
@@ -34,5 +34,22 @@ describe('druid talismans (2E)', () => {
     const cast = castableWith(mm, prep.list, { tag: 'Stone', circle: 5 }, prep.pool).map((m) => m.magic);
     expect(cast).toContain('Earthquake');
     expect(cast.some((n) => mm.equipment.findMagic(n, 'primal')?.tags?.[0] === 'Beast')).toBe(true);
+  });
+});
+
+describe('priest Domain of Faith (pool "alsofor")', () => {
+  const prep = preparedOf(mm.getClass('priest'))!;
+  it('spends a strip on domain or Common miracles up to its circle, never from an opposing-domain strip', () => {
+    if (!prep.pool.alsofor) return;
+    const bless = mm.equipment.findMagic('Bless', 'divine')!; // Common
+    const heal = mm.equipment.magicOf('divine').find((m) => m.tags?.[0] === 'Life')!;
+    const fear = mm.equipment.magicOf('divine').find((m) => m.tags?.[0] === 'Death')!;
+    const strip = { ref: heal.ref, circle: 5 };
+    const names = alsoCastable(mm, prep.list, prep.pool, strip, { domain: 'Life' }).map((m) => m.magic);
+    expect(names).toContain(bless.name);
+    expect(names.some((n) => mm.equipment.findMagic(n, 'divine')?.tags?.[0] === 'Death')).toBe(false);
+    // A Death priest whose strip holds a Life miracle (the opposing domain) can't.
+    expect(alsoCastable(mm, prep.list, prep.pool, strip, { domain: 'Death' })).toEqual([]);
+    expect(alsoCastable(mm, prep.list, prep.pool, { ref: fear.ref, circle: 5 }, { domain: 'Death' }).length).toBeGreaterThan(0);
   });
 });
