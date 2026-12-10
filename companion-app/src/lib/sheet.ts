@@ -138,6 +138,8 @@ export interface SheetData {
     // Magic items worn, by slot: the id of the carried item. Missing when nothing is worn.
     equipped?: Partial<Record<WornSlot, string>>;
   };
+  // Attributes picked or written that the rules don't derive, by id (a priest's domain of faith: "Life").
+  attributes?: Record<string, string | number | boolean>;
   // What the character holds of each of its class's lists and pools (rules "resources"), by their ids: a
   // spellbook's entries, prepared spells, a counter's uses (CHARACTER_MODEL 4.6). Exported with the gear.
   resources: Holdings;
@@ -311,6 +313,8 @@ export interface DraftCharacter {
   firstFeat?: string;
   // From creation "procedure" steps: the entry ids each gained, by the list id they go into.
   gained?: Record<string, string[]>;
+  // From creation "pick" steps: attribute values by id.
+  attributes?: Record<string, string>;
 }
 
 export function createSheet(d: DraftCharacter): SheetData {
@@ -351,6 +355,7 @@ export function createSheet(d: DraftCharacter): SheetData {
       ...defaultLoadout(rules, kit.armor, kit.weapons)
     },
     resources: ensureHoldings(cls, {}),
+    ...(d.attributes && Object.keys(d.attributes).length ? { attributes: { ...d.attributes } } : {}),
     followers: [],
     knowledge: [],
     notes: ''
@@ -591,6 +596,13 @@ function readHoldings(rules: Ruleset, cls: CharacterClass, raw: unknown): Holdin
     if (v) out[id] = v;
   }
   return ensureHoldings(cls, out);
+}
+
+// Plain picked or written values by id; anything else is dropped.
+function readAttributes(v: unknown): Record<string, string | number | boolean> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out = Object.fromEntries(Object.entries(v).filter(([, x]) => ['string', 'number', 'boolean'].includes(typeof x)));
+  return Object.keys(out).length ? out : undefined;
 }
 
 // The catalog system a list holds, found on any class of the rules that has it.
@@ -837,6 +849,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
       equipped: readEquipped(inv.equipped)
     },
     resources: readHoldings(rules, cls, f.resources),
+    ...(readAttributes(f.attributes) ? { attributes: readAttributes(f.attributes) } : {}),
     followers: (Array.isArray(f.followers) ? f.followers : []).map((x: any) => {
       const base = blankFollowerFields(rules, x?.kind === 'beast' ? 'beast' : 'follower');
       return { ...base, ...x, kind: base.kind, id: typeof x?.id === 'string' ? x.id : base.id, abilities: { ...base.abilities, ...x?.abilities } };
@@ -925,6 +938,7 @@ function joinParts(raw: object, existing?: (id: string) => SheetData | undefined
     ...((have.includes('stats') ? stats.form : base.form) ? { form: have.includes('stats') ? stats.form : base.form } : {}),
     class: have.includes('stats') ? stats.class : base.class,
     abilities: have.includes('stats') ? stats.abilities : base.abilities,
+    attributes: have.includes('stats') ? stats.attributes : base.attributes,
     followers: have.includes('stats') ? stats.followers : base.followers,
     // The gear part carries resources beside the inventory (preparations are things you carry).
     inventory: have.includes('gear') ? withoutKey(f.gear, 'resources') : base.inventory,
@@ -945,7 +959,7 @@ export function writeParts(d: SheetData, parts: readonly Part[] = PARTS): Record
     ...(w.owner ? { owner: w.owner } : {})
   };
   if (parts.includes('flavor')) out.flavor = { name: w.name, portrait: w.portrait, notes: w.notes };
-  if (parts.includes('stats')) out.stats = { origin: w.origin, ...(w.subtype ? { subtype: w.subtype } : {}), ...(w.form ? { form: w.form } : {}), class: w.class, abilities: w.abilities, followers: w.followers };
+  if (parts.includes('stats')) out.stats = { origin: w.origin, ...(w.subtype ? { subtype: w.subtype } : {}), ...(w.form ? { form: w.form } : {}), class: w.class, abilities: w.abilities, ...(w.attributes ? { attributes: w.attributes } : {}), followers: w.followers };
   if (parts.includes('gear')) out.gear = { ...w.inventory, resources: w.resources };
   if (parts.includes('knowledge')) out.knowledge = w.knowledge;
   return out;

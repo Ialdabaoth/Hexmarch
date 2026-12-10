@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byCircle, castableWith, checkPreparations, costOf, listEntries, prepTags, counterMax, emptySlots, ensureHoldings, listLimit, poolEffect, refreshPools, usedOf, type Holdings } from './resources';
+import { byCircle, slotCasts, checkPreparations, costOf, listEntries, prepTags, counterMax, emptySlots, ensureHoldings, listLimit, poolEffect, refreshPools, usedOf, type Holdings } from './resources';
 import { RULESETS, type CharacterClass, type ClassResources, type ResourcePool } from '../rules/rules';
 
 const STD = [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]];
@@ -125,6 +125,6 @@ describe('lists known whole and pools prepared by tag (2E priests and druids)', 
   });
   it('offers each first tag, and casts any entry of the tag up to the slot circle', () => {
     expect(prepTags(mm, glamours)).toEqual(['Air', 'Beast', 'Dream', 'Flame', 'Song', 'Stone', 'Water', 'Wood', 'Wyrd']);
-    expect(castableWith(mm, glamours, { tag: 'Stone', circle: 2 }).map((e) => e.magic)).toEqual(['Iron Ward', 'Tremorsense']);
+    expect(slotCasts(mm, glamours, undefined, { tag: 'Stone', circle: 2 }).map((e) => e.magic)).toEqual(['Iron Ward', 'Tremorsense']);
   });
 });

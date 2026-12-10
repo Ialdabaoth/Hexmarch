@@ -51,6 +51,10 @@
   let firstFeat = $state('');
   // Creation "procedure" steps (a rolled starting spellbook): what each rolled, by step name.
   let procRuns = $state<Record<string, ProcedureEntry>>({});
+  // Creation "pick" steps: the value picked for each choice attribute, by attribute id.
+  let picks = $state<Record<string, string>>({});
+  const itemOf = (id: string | undefined) => rules.attributes.flatMap((g) => g.items).find((x) => x.id === id);
+  const optionsOf = (id: string | undefined) => ((itemOf(id)?.options as unknown[]) ?? []).map((o) => (typeof o === 'string' ? { id: o, label: o } : (o as { id: string; label?: string }))).map((o) => ({ id: o.id, label: o.label ?? o.id }));
   let swapA = $state<AbilityId>(startRules.abilities[0]?.id ?? '');
   let swapB = $state<AbilityId>(startRules.abilities[1]?.id ?? '');
   let swapped = $state(false);
@@ -58,11 +62,11 @@
   // The origin with its subtype's enhanced ability, when the subtype brings one (trolls).
   let o = $derived(rules.originFor(origin, subtype));
   let cls = $derived(rules.getClass(classId));
-  let me = $derived(rules.me(classId, abilities, 1));
+  let me = $derived(rules.me(classId, { ...picks, ...abilities }, 1));
   let steps = $derived(rules.creation.filter((st) => rules.stepApplies(st, me)));
   let training = $derived(steps.some((st) => st.do === 'train'));
   let featStep = $derived(steps.find((st) => st.do === 'feat'));
-  let ready = $derived((rolled || manual) && talentSpreadValid(abilities, talentBase, rules) && (!training || !!firstTraining) && (!featStep || !!firstFeat.trim()));
+  let ready = $derived((rolled || manual) && talentSpreadValid(abilities, talentBase, rules) && (!training || !!firstTraining) && (!featStep || !!firstFeat.trim()) && steps.every((st) => st.do !== 'pick' || !!picks[st.attribute ?? '']));
 
   // Switching rules starts the character over: origins and classes differ.
   function pickRules(id: string) {
@@ -180,7 +184,9 @@
     // Only the procedure steps that apply to this character, and were rolled.
     const gained: Record<string, string[]> = {};
     for (const st of steps) if (st.do === 'procedure' && st.into && procRuns[st.step]) (gained[st.into] ??= []).push(...procRuns[st.step].gains);
-    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, subtype, form, classId, abilities, talentBase, firstTraining, ...(featStep ? { firstFeat } : {}), gained });
+    // Only picks whose step applies to this character.
+    const attributes = Object.fromEntries(steps.filter((st) => st.do === 'pick' && st.attribute && picks[st.attribute]).map((st) => [st.attribute!, picks[st.attribute!]]));
+    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, subtype, form, classId, abilities, talentBase, firstTraining, ...(featStep ? { firstFeat } : {}), gained, attributes });
     await app.add(sheet);
     app.view = { name: 'sheet', id: sheet.id };
   }
@@ -321,6 +327,15 @@
         <p class="small muted">Rolled {run.rolls.map((r) => `${r.label ?? r.roll} ${r.total}`).join(', ')}.</p>
         {#each run.warnings as w}<p class="small failure">{w}</p>{/each}
       {/if}
+      {#if st.about}<p class="small muted">{st.about}</p>{/if}
+    </section>
+    {:else if st.do === 'pick' && st.attribute}
+    <section class="card">
+      <h3>{i + 1}. {st.label}</h3>
+      <select aria-label={st.label} bind:value={picks[st.attribute]}>
+        <option value={undefined}>Choose…</option>
+        {#each optionsOf(st.attribute) as o}<option value={o.id}>{o.label}</option>{/each}
+      </select>
       {#if st.about}<p class="small muted">{st.about}</p>{/if}
     </section>
     {:else if st.do === 'name'}
