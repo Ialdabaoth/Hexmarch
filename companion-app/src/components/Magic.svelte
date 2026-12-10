@@ -6,6 +6,7 @@
   import { byCircle, castableWith, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
   import type { BookEntry, Preparation } from '../lib/sheet';
   import type { CarriedItem } from '../lib/gear';
+  import { usePool } from '../lib/use';
   import { magicLevel, magicLevels, resolveMagic } from '../equipment/equipment';
 
   let { character: c }: { character: Character } = $props();
@@ -21,7 +22,7 @@
   let byTag = $derived(pool.prepares === 'tag');
   // The carried books a list kept in items is written in.
   let holders = $derived(holdersOf(list, c.data.inventory.items));
-  let tags = $derived(byTag ? prepTags(c.rules, list) : []);
+  let tags = $derived(byTag ? prepTags(c.rules, list, pool) : []);
   let tagPick = $state('');
   let tagCircle = $state(1);
   // What each tag slot will cast when used, by its index.
@@ -101,13 +102,19 @@
     save();
   }
 
-  function use(i: number) {
+  // Use a preparation: the pool's "use" procedure (rules) runs and logs its rolls, and says whether it is spent.
+  // Tapping a spent one makes it ready again.
+  async function use(i: number) {
     const p = prepared[i];
     if (!p) return;
-    p.spent = !p.spent;
+    if (p.spent) { p.spent = false; save(); return; }
+    const castName = p.tag ? (casting[i] || castableWith(c.rules, list, p, pool)[0]?.magic) : '';
+    const cast = castName ? castableWith(c.rules, list, p, pool).find((m) => m.magic === castName) : undefined;
+    const r = usePool(c.rules, c.name, pool, { magic: cast?.magic ?? p.magic, ref: cast?.ref ?? p.ref, circle: cast?.circle ?? p.circle, tag: p.tag }, mLevel);
+    if (r.spend) p.spent = true;
     save();
-    const cast = p.tag ? (casting[i] || castableWith(c.rules, list, p)[0]?.magic) : '';
-    if (p.spent) app.notify(`${pool.label} used: ${p.magic || 'unnamed'}${cast ? ` (${cast})` : ''}`);
+    if (r.log) await app.record(r.log);
+    else app.notify(`${pool.label} used: ${p.magic || 'unnamed'}${castName ? ` (${castName})` : ''}`);
   }
 
   // The pool's refresh event (E9: rest): every pool it brings back is made again.
@@ -135,7 +142,7 @@
     {#if p.tag}
       <!-- A tag slot casts any entry of its tag up to its rank: pick which when using it. -->
       <select bind:value={casting[i]} aria-label="{p.tag}: what to cast" title="Any {p.tag} entry up to {circleName(p.circle)}">
-        {#each castableWith(c.rules, list, p) as m}<option value={m.magic}>{p.tag}: {m.magic} ({circleName(m.circle)})</option>{/each}
+        {#each castableWith(c.rules, list, p, pool) as m}<option value={m.magic}>{p.tag}: {m.magic} ({circleName(m.circle)})</option>{/each}
       </select>
     {:else if p.ref}
       <span class="named">{p.magic}</span>

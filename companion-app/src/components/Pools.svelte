@@ -2,8 +2,10 @@
   // A class's counter and free pools (rules "resources", CHARACTER_MODEL 4.3): spell points, luck, at-will powers.
   // Names, sizes, costs and the event that refills them all come from the rules; slots pools are Magic.svelte's.
   import { app } from '../lib/app.svelte';
-  import { classLevel, equipment, type Character } from '../lib/character';
-  import { costOf, counterMax, entriesOf, poolEffect, rankShort, refreshPools, resourcesOf, setUsed, usedOf } from '../lib/resources';
+  import { classLevel, equipment, meOf, type Character } from '../lib/character';
+  import { costOf, counterMax, listEntries, poolEffect, rankShort, refreshPools, resourcesOf, setUsed, usedOf } from '../lib/resources';
+  import { usePool } from '../lib/use';
+  import type { BookEntry } from '../lib/sheet';
   import type { ResourcePool } from '../rules/rules';
 
   let { character: c }: { character: Character } = $props();
@@ -15,12 +17,22 @@
   const effectOf = (p: ResourcePool) => poolEffect(found?.res, p.id, { armor: gear.worn, held: [gear.main, gear.off].filter((h) => !!h) });
   const maxOf = (p: ResourcePool) => counterMax(p, level, effectOf(p).penalty[0] ?? 0);
   const leftOf = (p: ResourcePool) => Math.max(0, maxOf(p) - usedOf(c.data.resources, p.id));
-  const listLabel = (p: ResourcePool) => found?.res.lists?.find((l) => l.id === p.from)?.label ?? '';
+  const listOf = (p: ResourcePool) => found?.res.lists?.find((l) => l.id === p.from);
+  const listLabel = (p: ResourcePool) => listOf(p)?.label ?? '';
+  // The highest rank usable ("upto", a rules formula on the owning class's level), or no limit.
+  const uptoOf = (p: ResourcePool) => (p.upto ? c.rules.formula(p.upto, { ...meOf(c), level }) : Infinity);
+  // What a pool can use from its list, up to its rank limit.
+  const usable = (p: ResourcePool): BookEntry[] => {
+    const l = listOf(p);
+    return l ? listEntries(c.rules, l, c.data).filter((e) => e.circle <= uptoOf(p)) : [];
+  };
 
-  function spend(p: ResourcePool, n: number, what?: string) {
-    setUsed(c.data.resources, p.id, usedOf(c.data.resources, p.id) + n);
+  async function spend(p: ResourcePool, n: number, what?: BookEntry) {
+    const r = what ? usePool(c.rules, c.name, p, what, level) : { spend: true };
+    if (r.spend && p.kind === 'counter') setUsed(c.data.resources, p.id, usedOf(c.data.resources, p.id) + n);
     app.persist();
-    app.notify(`${p.label}: ${what ? `${what}, ` : ''}${leftOf(p)} left`);
+    if ('log' in r && r.log) await app.record(r.log);
+    else if (p.kind === 'counter') app.notify(`${p.label}: ${what ? `${what.magic}, ` : ''}${leftOf(p)} left`);
   }
   function giveBack(p: ResourcePool) {
     setUsed(c.data.resources, p.id, usedOf(c.data.resources, p.id) - 1);
@@ -46,19 +58,24 @@
         {#if p.refresh && usedOf(c.data.resources, p.id)}<button onclick={() => renew(p)}>{c.rules.events[p.refresh] ?? p.refresh}</button>{/if}
       </div>
       {#if p.from}
-        {#each entriesOf(c.data.resources, p.from) as e}
+        {#each usable(p) as e}
           {@const cost = costOf(c.rules, p, e.circle)}
           <div class="entry">
             <span class="level">{rankShort(c.rules, p.rank, e.circle)}</span>
             <span class="named">{e.magic || 'Unnamed'}</span>
-            <button onclick={() => spend(p, cost, e.magic)} disabled={!!blocked || leftOf(p) < cost} title="Costs {cost}">Use ({cost})</button>
+            <button onclick={() => spend(p, cost, e)} disabled={!!blocked || leftOf(p) < cost} title="Costs {cost}">Use ({cost})</button>
           </div>
         {/each}
       {/if}
     {:else}
-      <p class="small muted">No limit{p.from ? `: anything in your ${listLabel(p).toLowerCase()}` : ''}.</p>
+      <p class="small muted">At will{p.from ? `: your ${listLabel(p).toLowerCase()}` : ''}{p.upto && uptoOf(p) !== Infinity ? `, up to ${rankShort(c.rules, p.rank, uptoOf(p))}` : ''}.</p>
       {#if p.from}
-        {#each entriesOf(c.data.resources, p.from) as e}<div class="entry"><span class="level">{rankShort(c.rules, p.rank, e.circle)}</span><span class="named">{e.magic || 'Unnamed'}</span></div>{/each}
+        {#each usable(p) as e}
+          <div class="entry">
+            <span class="level">{rankShort(c.rules, p.rank, e.circle)}</span><span class="named">{e.magic || 'Unnamed'}</span>
+            <button onclick={() => spend(p, 0, e)} disabled={!!blocked}>Use</button>
+          </div>
+        {/each}
       {/if}
     {/if}
   </div>

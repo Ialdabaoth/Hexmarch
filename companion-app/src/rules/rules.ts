@@ -490,8 +490,9 @@ export interface RankDef {
 export interface ResourceList {
   id: string;
   label: string;
-  // What catalog entries may go in it; free text is always allowed too.
-  holds?: { system?: string };
+  // What catalog entries may go in it; free text is always allowed too. "tags": the entry's first tag must be one
+  // of these; "except": it must not be (2E druid glamours leave out Song, the bardsongs).
+  holds?: { system?: string; tags?: string[]; except?: string[] };
   rank?: string;
   // How many it may hold at each level from 1; null means any number.
   size?: (number | null)[];
@@ -523,6 +524,16 @@ export interface ResourcePool {
   max?: number | number[];
   // counter: what spending an entry of the "from" list costs, by its rank value; 1 when left out.
   cost?: { rank?: string; map: Record<string, number> };
+  // slots prepared by tag: the tags it may be prepared with (2E druid materia); all the list's first tags if left out.
+  tags?: string[];
+  // slots prepared by tag: entries of these first tags are cast from slots of other tags, "*" for any or a list
+  // (2E Beast glamours from any talisman).
+  borrow?: Record<string, '*' | string[]>;
+  // A formula for the highest rank usable (2E bardsongs: "ceil(me.level / 2)").
+  upto?: string;
+  // The rules procedure that runs when an entry is used (procedures/*.json): it gets magic, ref, circle, tag, pool
+  // and level, rolls and logs, and may answer {"spend": false} to keep the slot. Without one, using just spends.
+  use?: string;
 }
 export interface ResourceEffect {
   // less: slots taken off each rank of this pool (a counter: off its max, from the first number).
