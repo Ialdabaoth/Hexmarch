@@ -11,7 +11,12 @@
   // MIN of its size; past that the entry goes on over more cards ("Reincarnate (cont.)"), split between lines.
   // With onpick (a held slot's choices, Heph 2026-12-10 "can the popup have the spell cards?"): one front per entry in
   // a row, each a button that picks it; no backs, and long text only shrinks (no continuation cards).
-  let { rules, entries, onpick }: { rules: Ruleset; entries: MagicEntry[]; onpick?: (e: MagicEntry, i: number) => void } = $props();
+  // stack: how many more cards lie under this one, drawn as card edges peeking out (Heph 2026-12-10), at most 5.
+  let { rules, entries, onpick, stack = 0 }: { rules: Ruleset; entries: MagicEntry[]; onpick?: (e: MagicEntry, i: number) => void; stack?: number } = $props();
+  const STEP = 5;
+  let under = $derived(
+    Array.from({ length: Math.min(stack, 5) }, (_, k) => `${(k + 1) * STEP}px ${(k + 1) * STEP}px 0 -1px #fffdf8, ${(k + 1) * STEP}px ${(k + 1) * STEP}px 0 0 #a8977a`).join(', ')
+  );
   let lay = $derived(layoutFor(rules.id));
   // The layout's magic card (layout.json cards.magic): its front surface, maybe a back, and their sizes.
   let card = $derived(lay?.cards.magic);
@@ -98,13 +103,13 @@
       {@const frame = { actions: {}, portrait: slot } satisfies LayoutFrame}
       {@const backFrame = { actions: {}, portrait: backSlot } satisfies LayoutFrame}
       {@const look = `sys-${slug(c.e.system)} ${(c.e.tags ?? []).map((t) => `tag-${slug(t)}`).join(' ')}`}
-      <article class="entry-card {lay.scope}" class:pickable={!!onpick} data-key={c.key} style={sizeStyle(lay, F)}>
+      <article class="entry-card {lay.scope}" class:pickable={!!onpick} data-key={c.key} style="{sizeStyle(lay, F) ?? ''}{under ? `; box-shadow: ${under}` : ''}">
         <div class="card-face {look}">
           {#if lay.artSvg[F]}<div class="card-art">{@html ownIds(lay.artSvg[F], `c${i}-`)}</div>
           {:else if lay.art[F]}<img class="card-art" src={lay.art[F]} alt="" />{/if}
           <div class="on-card"><LayoutNodes nodes={lay.surfaces[F]!} scope={c.scope} {frame} /></div>
         </div>
-        {#if onpick}<button class="pick" aria-label={c.e.name} onclick={() => onpick(c.e, i)}></button>{/if}
+        {#if onpick}<button class="pick" aria-label={c.e.name} title="Tap to use {c.e.name}" onclick={() => onpick(c.e, i)}></button>{/if}
       </article>
       <!-- Its back, when the layout draws one (Heph 2026-12-08: the card's colours and its symbol, no text): printed
            as the next page, so a double-sided print puts it behind its front. -->
@@ -135,7 +140,7 @@
   .card-art :global(svg) { display: block; width: 100%; height: 100%; }
   .on-card { position: absolute; inset: 0; }
   /* Cards to pick from: tap one. */
-  .cards.row { flex-wrap: nowrap; padding: 0.5rem 1rem; }
+  .cards.row { flex-wrap: nowrap; padding: 0.5rem 1.5rem 2rem 1rem; }
   .row .entry-card { flex: none; width: min(70vw, 300px, 50vh); }
   .pick { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; }
   @media print {
