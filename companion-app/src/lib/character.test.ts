@@ -296,10 +296,7 @@ describe('checks', () => {
 describe('creation from the rules (rules.json "creation")', () => {
   it('lists the steps in order and skips one whose "when" fails', () => {
     const e9 = rulesFor('e9');
-    expect(e9.creation.map((s) => s.do)).toEqual(['origin', 'roll', 'spread', 'class', 'pick', 'train', 'name']);
-    const domain = e9.creation.find((s) => s.do === 'pick')!;
-    expect(e9.stepApplies(domain, e9.me('priest', {}, 1))).toBe(true);
-    expect(e9.stepApplies(domain, e9.me('wizard', {}, 1))).toBe(false);
+    expect(e9.creation.map((s) => s.do)).toEqual(['origin', 'roll', 'spread', 'class', 'train', 'name']);
     const train = e9.creation.find((s) => s.do === 'train')!;
     expect(e9.stepApplies(train, e9.me('expert', {}, 1))).toBe(true);
     expect(e9.stepApplies(train, e9.me('fighter', {}, 1))).toBe(false);

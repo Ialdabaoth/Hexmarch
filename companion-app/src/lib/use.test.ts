@@ -37,19 +37,20 @@ describe('druid talismans (2E)', () => {
   });
 });
 
-describe('priest Domain of Faith (pool "alsofor")', () => {
+describe('pool "alsofor" (e.g. a priest\'s domain and Common miracles)', () => {
+  // The tags and opposing pairs are the module's; this test gives its own.
   const prep = preparedOf(mm.getClass('priest'))!;
-  it('spends a strip on domain or Common miracles up to its circle, never from an opposing-domain strip', () => {
-    if (!prep.pool.alsofor) return;
-    const bless = mm.equipment.findMagic('Bless', 'divine')!; // Common
-    const heal = mm.equipment.magicOf('divine').find((m) => m.tags?.[0] === 'Life')!;
-    const fear = mm.equipment.magicOf('divine').find((m) => m.tags?.[0] === 'Death')!;
-    const strip = { ref: heal.ref, circle: 5 };
-    const names = alsoCastable(mm, prep.list, prep.pool, strip, { domain: 'Life' }).map((m) => m.magic);
-    expect(names).toContain(bless.name);
-    expect(names.some((n) => mm.equipment.findMagic(n, 'divine')?.tags?.[0] === 'Death')).toBe(false);
-    // A Death priest whose strip holds a Life miracle (the opposing domain) can't.
-    expect(alsoCastable(mm, prep.list, prep.pool, strip, { domain: 'Death' })).toEqual([]);
-    expect(alsoCastable(mm, prep.list, prep.pool, { ref: fear.ref, circle: 5 }, { domain: 'Death' }).length).toBeGreaterThan(0);
+  const divine = mm.equipment.magicOf('divine');
+  const [a, b] = [...new Set(divine.map((m) => m.tags?.[0]).filter(Boolean))] as string[];
+  const pool: ResourcePool = { ...prep.pool, alsofor: { tags: ['{me.creed}'], opposes: { [a]: b, [b]: a } } };
+  it('spends a slot on the listed tags up to its rank, never from a slot holding the opposing tag', () => {
+    const ofA = divine.find((m) => m.tags?.[0] === a)!;
+    const ofB = divine.find((m) => m.tags?.[0] === b)!;
+    const names = alsoCastable(mm, prep.list, pool, { ref: ofA.ref, circle: 9 }, { creed: a }).map((m) => m.magic);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).not.toContain(ofA.name); // the slot's own is cast as itself
+    expect(names.every((n) => mm.equipment.findMagic(n, 'divine')?.tags?.[0] === a)).toBe(true);
+    expect(alsoCastable(mm, prep.list, pool, { ref: ofA.ref, circle: 9 }, { creed: b })).toEqual([]);
+    expect(alsoCastable(mm, prep.list, pool, { ref: ofB.ref, circle: 9 }, { creed: b }).length).toBeGreaterThan(0);
   });
 });
