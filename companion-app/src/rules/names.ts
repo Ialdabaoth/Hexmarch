@@ -26,10 +26,11 @@ export function nameTokens(format: string): string[] {
   return [...format.matchAll(/\{([^{}]*)\}/g)].flatMap((m) => m[1].split('|').map((k) => k.trim()));
 }
 
-// The tokens each of rules.json "names" formats can use ("classes" is plain text between class names).
+// The tokens each of rules.json "names" formats can use ("classes" is plain text between class names). Character
+// and follower formats can also read {me.<id>}: any of the character's attributes, or level, class, origin.
 export const NAME_TOKENS: Record<string, string[]> = {
   origin: ['origin', 'subtype', 'form'],
-  character: ['level', 'origin', 'class'],
-  follower: ['level', 'origin', 'class'],
+  character: ['level', 'origin', 'originname', 'subtype', 'form', 'class'],
+  follower: ['level', 'origin', 'originname', 'subtype', 'form', 'class'],
   beast: ['hd']
 };

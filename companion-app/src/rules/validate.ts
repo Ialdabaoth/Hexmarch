@@ -28,7 +28,7 @@ export interface Validation {
 type T = 'number' | 'string' | 'bool' | 'any';
 
 // What the app puts in me for every character: its level, class id, the class's kinds (fighter, expert...) and hit die bonus.
-const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number', kindlevel: 'any', levelling: 'any', catchup: 'bool' };
+const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number', kindlevel: 'any', levelling: 'any', catchup: 'bool', origin: 'string' };
 const ARITY: Record<string, [number, number]> = {
   if: [3, 3], min: [1, 99], max: [1, 99], floor: [1, 1], ceil: [1, 1], round: [1, 1], abs: [1, 1],
   clamp: [3, 3], mod: [2, 2], lookup: [2, 99], sum: [1, 1], count: [1, 1], has: [2, 2], try: [2, 2]
@@ -255,13 +255,30 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
     for (const p of problems) errors.push({ where, message: p });
   }
   // Name formats: only the tokens each one is given.
-  for (const [key, format] of Object.entries(o.names ?? {})) {
-    if (key.startsWith('_') || key === 'classes' || typeof format !== 'string') continue;
+  for (const [key, choice] of Object.entries(o.names ?? {})) {
+    if (key.startsWith('_') || key === 'classes') continue;
     const known = NAME_TOKENS[key];
     if (!known) { warnings.push({ where: `names › ${key}`, message: `the apps don't use a "${key}" name${didYouMean(key, Object.keys(NAME_TOKENS))}` }); continue; }
-    for (const t of nameTokens(format)) {
-      if (!known.includes(t)) errors.push({ where: `names › ${key}`, message: `no {${t}} here${didYouMean(t, known)}; it can use ${known.map((k) => `{${k}}`).join(' ')}` });
-    }
+    const readsMe = key === 'character' || key === 'follower';
+    const list = typeof choice === 'string' ? [{ format: choice, when: undefined }] : Array.isArray(choice) && readsMe ? choice : undefined;
+    if (!list) { errors.push({ where: `names › ${key}`, message: readsMe ? 'is a format, or a list of {"when", "format"}' : 'is a format' }); continue; }
+    list.forEach((c, i) => {
+      const where = typeof choice === 'string' ? `names › ${key}` : `names › ${key} › ${i + 1}`;
+      if (typeof c?.format !== 'string') { errors.push({ where, message: 'has no "format"' }); return; }
+      if (c.when) {
+        try {
+          const problems: string[] = [];
+          check(parseFormula(c.when), { me, mechanics, groups, named }, problems);
+          for (const p of problems) errors.push({ where: `${where} › when`, message: p });
+        } catch (e) { errors.push({ where: `${where} › when`, message: (e as Error).message }); }
+      }
+      const meIds = [...ids.keys(), ...Object.keys(BUILT_IN_ME)];
+      for (const t of nameTokens(c.format)) {
+        if (readsMe && t.startsWith('me.')) {
+          if (!meIds.includes(t.slice(3))) errors.push({ where, message: `no me.${t.slice(3)}${didYouMean(t.slice(3), meIds)}` });
+        } else if (!known.includes(t)) errors.push({ where, message: `no {${t}} here${didYouMean(t, known)}; it can use ${known.map((k) => `{${k}}`).join(' ')}${readsMe ? ' or {me.<id>}' : ''}` });
+      }
+    });
   }
   if (errors.length) return { errors, warnings };
 

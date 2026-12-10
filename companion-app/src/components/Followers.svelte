@@ -117,7 +117,7 @@
     <button class="head" onclick={() => (open = open === f.id ? null : f.id)}>
       <span class="grow">
         <strong>{f.name}</strong>
-        <span class="small muted">{f.kind === 'beast' ? fillName(c.rules.names.beast, { hd: f.hitDice }) : c.rules.characterName(f.level, f.origin, f.classId, undefined, undefined, 'follower')} · HP {f.hp}/{f.hpMax}</span>
+        <span class="small muted">{f.kind === 'beast' ? fillName(c.rules.names.beast, { hd: f.hitDice }) : c.rules.characterName(c.rules.me(f.classId, {}, f.level, { origin: f.origin }), undefined, undefined, 'follower')} · HP {f.hp}/{f.hpMax}</span>
       </span>
       <span class="chip">{f.attitude}</span>
     </button>

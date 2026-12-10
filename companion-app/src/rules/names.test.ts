@@ -17,8 +17,8 @@ describe('name formats (rules.json "names")', () => {
     const e9 = rulesFor('e9');
     const origin = e9.origins[0];
     const cls = e9.classes[0];
-    expect(e9.characterName(3, origin.id, cls.id)).toBe(`Level 3 ${origin.name} ${cls.name}`);
-    expect(e9.characterName(2, undefined, undefined, undefined, undefined, 'follower')).toBe('L2');
+    expect(e9.characterName(e9.me(cls.id, {}, 3, { origin: origin.id }))).toBe(`Level 3 ${origin.name} ${cls.name}`);
+    expect(e9.characterName(e9.me(undefined, {}, 2), undefined, undefined, 'follower')).toBe('L2');
     const two = e9.classes.slice(0, 2);
     expect(e9.getClass(two.map((c) => c.id).join('+')).name).toBe(two.map((c) => c.name).join(' / '));
   });
@@ -27,11 +27,27 @@ describe('name formats (rules.json "names")', () => {
     const base = RULESETS.find((r) => r.id === 'e9')!;
     const r = registerRuleset({ ...base.options, id: 'names-test', name: 'Names test', names: { character: '{class} {level} ({origin})', classes: '-' } });
     const two = r.classes.slice(0, 2);
-    expect(r.characterName(4, r.origins[0].id, two.map((c) => c.id).join('+'))).toBe(`${two.map((c) => c.name).join('-')} 4 (${r.origins[0].name})`);
+    expect(r.characterName(r.me(two.map((c) => c.id).join('+'), {}, 4, { origin: r.origins[0].id }))).toBe(`${two.map((c) => c.name).join('-')} 4 (${r.origins[0].name})`);
+  });
+
+  it('a list of {when, format} picks the first that holds, and reads me.<id>', () => {
+    const base = RULESETS.find((r) => r.id === 'mm')!;
+    const r = registerRuleset({ ...base.options, id: 'names-when', name: 'Names when', names: { character: [
+      { when: "me.class == 'priest'", format: 'Level {level} {me.domain} {class}' },
+      { when: 'count(me.kinds) > 1', format: 'Level {level} {originname}' },
+      { format: 'Level {level} {origin} {class}' }
+    ] } });
+    const human = r.origins[0].id;
+    expect(r.characterName(r.me('priest', { domain: 'War' }, 3, { origin: human }))).toBe('Level 3 War Priest');
+    expect(r.characterName(r.me('fighter+expert', {}, 1, { origin: human }), 'x', 'Goat')).toBe(`Level 1 ${r.origins[0].name}`);
+    expect(r.characterName(r.me('fighter', {}, 2, { origin: human }))).toBe(`Level 2 ${r.origins[0].name} Fighter`);
   });
 
   it('refuses a token a format is not given', () => {
     const { errors } = validateRules({ ...RULESETS[1].options, names: { character: '{levle} {class}' } });
     expect(errors.map((e) => e.message).join()).toMatch(/did you mean "level"/);
+    const bad = validateRules({ ...RULESETS[1].options, names: { character: [{ when: 'me.levle > 1', format: '{me.nope}' }] } });
+    expect(bad.errors.map((e) => e.where).join()).toMatch(/names › character › 1 › when/);
+    expect(bad.errors.map((e) => e.message).join()).toMatch(/no me\.nope/);
   });
 });
