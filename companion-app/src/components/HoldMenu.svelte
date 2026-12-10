@@ -3,7 +3,7 @@
   import EntryCards from './EntryCards.svelte';
   // Every choice has a card (a magic entry): show the module's cards to pick from.
   const cards = $derived(holdMenu.choices.length && holdMenu.choices.every((c) => c.card) ? holdMenu.choices.map((c) => c.card!) : null);
-  // One card at a time (Heph 2026-12-10), the default first; < and > beside the ✕ turn to the others.
+  // One card at a time (Heph 2026-12-10), the default first; ◀ and ▶ beside the card turn to the others.
   let at = $state(0);
   $effect(() => {
     void holdMenu.choices;
@@ -61,16 +61,16 @@
     </div>
   </div>
 {:else if holdMenu.open === 'choose' && cards}
-  <!-- The choices as the module's cards: swipe sideways, tap one. -->
-  <div class="choose-cards no-print" role="dialog" bind:this={panel}>
+  <!-- The choices as the module's cards, one at a time with ◀ ▶ beside it (Heph 2026-12-10); a tap anywhere but the
+       card or the arrows closes it. -->
+  <div class="choose-cards no-print" role="dialog" tabindex="-1" bind:this={panel}
+    onclick={(e) => { if (!(e.target as Element).closest('.entry-card, .pager')) holdMenu.close(); }}
+    onkeydown={(e) => e.key === 'Escape' && holdMenu.close()}>
+    {#if cards.length > 1}<button class="ghost pager" onclick={() => (at = (at + cards.length - 1) % cards.length)} aria-label="Previous">◀︎</button>{/if}
     {#key at}
       <EntryCards rules={cards[at].rules} entries={[cards[at].entry]} stack={cards.length - 1} onpick={() => holdMenu.choose(holdMenu.choices[at].id)} />
     {/key}
-    <div class="turn">
-      {#if cards.length > 1}<button class="ghost" onclick={() => (at = (at + cards.length - 1) % cards.length)} aria-label="Previous">◀︎</button>{/if}
-      <button class="ghost" onclick={() => holdMenu.close()} aria-label="Cancel">✕</button>
-      {#if cards.length > 1}<button class="ghost" onclick={() => (at = (at + 1) % cards.length)} aria-label="Next">▶︎</button>{/if}
-    </div>
+    {#if cards.length > 1}<button class="ghost pager" onclick={() => (at = (at + 1) % cards.length)} aria-label="Next">▶︎</button>{/if}
   </div>
 {:else if holdMenu.open === 'choose'}
   <!-- What a held action can be done as: tap one. -->
@@ -132,10 +132,10 @@
     padding: 0.6rem;
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
   }
-  .choose-cards { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 50; display: grid; gap: 0.5rem; justify-items: center; padding: 0.5rem 0; background: rgb(0 0 0 / 0.6); }
-  .choose-cards :global(.cards.row) { width: 100%; }
-  .choose-cards .turn { display: flex; gap: 1rem; }
-  .choose-cards .turn button { background: var(--bg, #fff); min-width: 3rem; font-size: 1.2rem; }
+  .choose-cards { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding: 0 0.25rem; background: transparent; }
+  .choose-cards :global(.cards.row) { flex: 0 1 auto; padding: 0.5rem 0.4rem 1.5rem 0; }
+  /* The same look as the easy/hard bubbles, so they stand out over the screen. */
+  .choose-cards .pager { flex: none; min-width: 2.6rem; height: 3.4rem; padding: 0; font-size: 1.1rem; background: #111; color: #fff; border: 2px solid #111; box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
   .picks label { display: flex; gap: 0.5rem; align-items: center; justify-content: flex-start; margin: 0; font-size: 1rem; }
   .picks input { width: 1.1rem; height: 1.1rem; flex: none; margin: 0; }
 </style>

@@ -119,7 +119,7 @@ describe('the E9 layout', () => {
     const e9 = LAYOUTS['e9-core'];
     expect(e9.problems).toEqual([]);
     expect(layoutFor('mm')?.problems).toEqual([]);
-    expect(Object.keys(e9.surfaces).sort()).toEqual(['card-back', 'card-front', 'creature-back', 'page-1', 'page-2', 'page-3', 'quick-armor', 'quick-hp', 'quick-main', 'quick-off', 'quick-prep', 'quick-worn', 'quick-xp', 'screen']);
+    expect(Object.keys(e9.surfaces).sort()).toEqual(['card-back', 'card-front', 'creature-back', 'page-1', 'page-2', 'page-3', 'quick-armor', 'quick-features', 'quick-hp', 'quick-main', 'quick-off', 'quick-prep', 'quick-worn', 'quick-xp', 'screen']);
     expect(pagesOf(e9)).toEqual(['page-1', 'page-2', 'page-3']);
     expect(e9.sizes['card-front']).toEqual({ width: 5, height: 3 });
     expect(e9.cards).toEqual({});

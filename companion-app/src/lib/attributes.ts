@@ -35,7 +35,7 @@ export interface GroupView {
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 export const shownAs = (type: AttributeGroup['type'], v: unknown): string =>
-  typeof v === 'number' ? (type === 'target' ? `${v}+` : type === 'score' ? signed(v) : String(v)) : typeof v === 'boolean' ? (v ? '✓' : '') : String(v ?? '');
+  typeof v === 'number' ? (type === 'target' ? `${v}+` : type === 'score' ? (v === 0 ? '+0' : signed(v)) : String(v)) : typeof v === 'boolean' ? (v ? '✓' : '') : String(v ?? '');
 
 export function attributeGroups(c: Character): GroupView[] {
   const rules = c.rules;

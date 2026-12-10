@@ -1,0 +1,1 @@
+- A score of zero shows as +0 (Dex +0).
