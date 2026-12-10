@@ -531,6 +531,8 @@ export interface ResourcePool {
   borrow?: Record<string, '*' | string[]>;
   // A formula for the highest rank usable (2E bardsongs: "ceil(me.level / 2)").
   upto?: string;
+  // What the rules say about it, shown under its heading (E9: preparations are physical objects you carry).
+  about?: string;
   // The rules procedure that runs when an entry is used (procedures/*.json): it gets magic, ref, circle, tag, pool
   // and level, rolls and logs, and may answer {"spend": false} to keep the slot. Without one, using just spends.
   use?: string;

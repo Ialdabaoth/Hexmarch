@@ -125,7 +125,7 @@
   }
 </script>
 
-<p class="small muted">{pool.label}s are physical items you carry; they go in the exported gear.</p>
+{#if pool.about}<p class="small muted">{pool.about}</p>{/if}
 
 <h3>{pool.label}s</h3>
 <p class="small muted">Level {mLevel}: {allowedText || 'none'}{effect.lessened ? ` (fewer while wearing ${gear.worn?.name ?? 'armor'})` : ''}.{pool.holds !== 'same' ? ' Lower ones can go in higher slots.' : ''}</p>
