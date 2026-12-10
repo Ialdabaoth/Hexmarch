@@ -1,5 +1,14 @@
 <script lang="ts">
   import { holdMenu } from '../lib/hold.svelte';
+  import EntryCards from './EntryCards.svelte';
+  // Every choice has a card (a magic entry): show the module's cards to pick from.
+  const cards = $derived(holdMenu.choices.length && holdMenu.choices.every((c) => c.card) ? holdMenu.choices.map((c) => c.card!) : null);
+  // One card at a time (Heph 2026-12-10), the default first; < and > beside the ✕ turn to the others.
+  let at = $state(0);
+  $effect(() => {
+    void holdMenu.choices;
+    at = 0;
+  });
 
   // Each choice copies the held button's frame so it reads as a choice about that button.
   const frame = $derived(`width:${holdMenu.w}px; height:${holdMenu.h}px; border-radius:${holdMenu.radius}`);
@@ -49,6 +58,19 @@
     <div class="row">
       <button class="primary grow" onclick={() => holdMenu.roll()}>Roll</button>
       <button class="ghost" onclick={() => holdMenu.close()} aria-label="Cancel">✕</button>
+    </div>
+  </div>
+{:else if holdMenu.open === 'choose' && cards}
+  <!-- The choices as the module's cards: swipe sideways, tap one. -->
+  <div class="choose-cards no-print" role="dialog" bind:this={panel}>
+    <p class="hint">{cards.length > 1 ? `${at + 1} of ${cards.length}${at === 0 ? ' (default)' : ''}: tap the card to use it` : 'Tap the card to use it'}</p>
+    {#key at}
+      <EntryCards rules={cards[at].rules} entries={[cards[at].entry]} onpick={() => holdMenu.choose(holdMenu.choices[at].id)} />
+    {/key}
+    <div class="turn">
+      {#if cards.length > 1}<button class="ghost" onclick={() => (at = (at + cards.length - 1) % cards.length)} aria-label="Previous">&lt;</button>{/if}
+      <button class="ghost" onclick={() => holdMenu.close()} aria-label="Cancel">✕</button>
+      {#if cards.length > 1}<button class="ghost" onclick={() => (at = (at + 1) % cards.length)} aria-label="Next">&gt;</button>{/if}
     </div>
   </div>
 {:else if holdMenu.open === 'choose'}
@@ -111,6 +133,11 @@
     padding: 0.6rem;
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
   }
+  .choose-cards { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 50; display: grid; gap: 0.5rem; justify-items: center; padding: 0.5rem 0; background: rgb(0 0 0 / 0.6); }
+  .choose-cards :global(.cards.row) { width: 100%; }
+  .choose-cards .hint { margin: 0; color: #fff; font-size: 0.9rem; }
+  .choose-cards .turn { display: flex; gap: 1rem; }
+  .choose-cards .turn button { background: var(--bg, #fff); min-width: 3rem; font-size: 1.2rem; }
   .picks label { display: flex; gap: 0.5rem; align-items: center; justify-content: flex-start; margin: 0; font-size: 1rem; }
   .picks input { width: 1.1rem; height: 1.1rem; flex: none; margin: 0; }
 </style>

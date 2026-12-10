@@ -10,6 +10,8 @@
   import { entriesOf, rankShort, slotCasts } from '../lib/resources';
   import { meOf } from '../lib/character';
   import type { Preparation } from '../lib/sheet';
+  import type { Choice } from '../lib/hold.svelte';
+  import { resolveMagic } from '../equipment/equipment';
 
   // The index card's two faces. The Companion owns the card (its size, swiping, print); what goes on
   // each face comes from the ruleset's module layout (SHEET_LAYOUT.md: card-front and card-back).
@@ -56,11 +58,14 @@
     if (r) onroll!(r);
   }
 
-  function prepCasts(i: number): { id: string; label: string }[] {
+  function prepCasts(i: number): Choice[] {
     const prep = v.prep;
     const p = prep ? entriesOf<Preparation>(v.c.data.resources, prep.pool.id)[i] : undefined;
     if (!prep || !p || p.spent) return [];
-    return slotCasts(v.c.rules, prep.list, prep.pool, p, meOf(v.c)).map((m) => ({ id: m.magic, label: `${m.magic} (${rankShort(v.c.rules, prep.pool.rank, m.circle)})` }));
+    return slotCasts(v.c.rules, prep.list, prep.pool, p, meOf(v.c)).map((m) => {
+      const entry = m.ref ? resolveMagic(m.ref) : undefined;
+      return { id: m.magic, label: `${m.magic} (${rankShort(v.c.rules, prep.pool.rank, m.circle)})`, ...(entry ? { card: { rules: v.c.rules, entry } } : {}) };
+    });
   }
 
   let frame: LayoutFrame = $derived({

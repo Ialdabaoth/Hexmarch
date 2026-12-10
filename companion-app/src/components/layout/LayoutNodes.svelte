@@ -4,6 +4,7 @@
   import type { Scope } from '../../lib/layout/values';
   import type { RollMod } from '../../lib/roll-mods';
   import type { RollModifiers } from '../../rules/rules';
+  import type { Choice } from '../../lib/hold.svelte';
 
   // What the surface around a layout wires in: rolls, the Companion's own editors, the portrait.
   export interface LayoutFrame {
@@ -14,7 +15,7 @@
     // An action's handler gets the tapped value and, when one was chosen by holding, the choice's id.
     actions: Partial<Record<Action, (value: unknown, choice?: string) => void>>;
     // What holding an action offers (a prepared slot's casts, the default first); left out, holding is a tap.
-    choices?: Partial<Record<Action, (value: unknown) => { id: string; label: string }[]>>;
+    choices?: Partial<Record<Action, (value: unknown) => Choice[]>>;
     portrait?: Snippet<[string]>;
     // The Companion's own editors a screen layout places (hexmarch-widget); left out, they show nothing.
     widgets?: Partial<Record<Widget, Snippet<[unknown]>>>;

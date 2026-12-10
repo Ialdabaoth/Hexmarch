@@ -2,6 +2,7 @@
   import { wikiForEntry } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
+  import { openChoose } from '../lib/hold.svelte';
   import { classLevel, equipment, meOf, type Character } from '../lib/character';
   import { byCircle, slotCasts, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
   import type { BookEntry, Preparation } from '../lib/sheet';
@@ -104,18 +105,31 @@
 
   // Use a preparation: the pool's "use" procedure (rules) runs and logs its rolls, and says whether it is spent.
   // Tapping a spent one makes it ready again.
-  async function use(i: number) {
+  async function use(i: number, picked?: string) {
     const p = prepared[i];
     if (!p) return;
     if (p.spent) { p.spent = false; save(); return; }
     const options = castOptions(p);
-    const castName = p.tag ? (casting[i] || options[0]?.magic) : casting[i] && casting[i] !== p.magic ? casting[i] : '';
+    const castName = picked ?? (p.tag ? (casting[i] || options[0]?.magic) : casting[i] && casting[i] !== p.magic ? casting[i] : '');
     const cast = castName ? options.find((m) => m.magic === castName) : undefined;
     const r = usePool(c.rules, c.name, pool, { magic: cast?.magic ?? p.magic, ref: cast?.ref ?? p.ref, circle: cast?.circle ?? p.circle, tag: p.tag }, mLevel, meOf(c));
     if (r.spend) p.spent = true;
     save();
     if (r.log) await app.record(r.log);
     else app.notify(`${pool.label} used: ${p.magic || 'unnamed'}${castName ? ` (${castName})` : ''}`);
+  }
+
+  // Use opens the cards of what the slot can be cast as, the one picked in its dropdown first, so the player can read
+  // it (Heph 2026-12-10); tapping a card uses the slot as that. Without cards (no entries), Use uses it straight away.
+  function useCard(node: HTMLElement, i: number) {
+    const p = prepared[i];
+    if (!p) return;
+    const options = p.spent ? [] : castOptions(p);
+    const first = casting[i] || options[0]?.magic;
+    const ordered = [...options.filter((m) => m.magic === first), ...options.filter((m) => m.magic !== first)];
+    const choices = ordered.flatMap((m) => { const entry = m.ref ? resolveMagic(m.ref) : undefined; return entry ? [{ id: m.magic, label: m.magic, card: { rules: c.rules, entry } }] : []; });
+    if (choices.length && choices.length === ordered.length) openChoose(node, choices, (id) => void use(i, id));
+    else void use(i);
   }
 
   // What a slot can be cast as, the first being the default (the pool's "casts" formula; slotCasts).
@@ -158,7 +172,7 @@
     {:else}
       <input bind:value={p.magic} onchange={save} placeholder="What it holds" aria-label="Prepared magic" />
     {/if}
-    <button onclick={() => use(i)} disabled={!p.spent && !!effect.blockedBy}>{p.spent ? 'Spent' : 'Use'}</button>
+    <button onclick={(e) => useCard(e.currentTarget, i)} disabled={!p.spent && !!effect.blockedBy}>{p.spent ? 'Spent' : 'Use'}</button>
     <button class="ghost" aria-label="Remove" onclick={() => { prepared.splice(i, 1); save(); }}>✕</button>
   </div>
 {/each}
