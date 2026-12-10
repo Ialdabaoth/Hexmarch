@@ -28,7 +28,7 @@
   };
 
   async function spend(p: ResourcePool, n: number, what?: BookEntry) {
-    const r = what ? usePool(c.rules, c.name, p, what, level) : { spend: true };
+    const r = what ? usePool(c.rules, c.name, p, what, level, meOf(c)) : { spend: true };
     if (r.spend && p.kind === 'counter') setUsed(c.data.resources, p.id, usedOf(c.data.resources, p.id) + n);
     app.persist();
     if ('log' in r && r.log) await app.record(r.log);

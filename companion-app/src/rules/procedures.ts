@@ -7,6 +7,9 @@ export interface ProcedureRoll {
   roll: string;
   total: number;
   label?: string;
+  // A roll step with "need": the number to meet or beat, and whether it did.
+  need?: number;
+  pass?: boolean;
 }
 
 export interface ProcedureEntry {

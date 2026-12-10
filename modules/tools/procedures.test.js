@@ -224,3 +224,9 @@ test('keep lowest/highest dice, repeat, gain and roll again (starting spellbook)
   const l = P.run(lib, 'loop', {});
   assert.match(l.warnings[0], /rolled again/);
 });
+
+test('a roll with "need" passes on the character threshold it reads', () => {
+  const lib = P.load('mm', [{ rules: ['mm'], procedures: { song: { steps: [{ repeat: '{circle}', do: [{ roll: '1d6', need: '{me.charm}', label: 'Charm check' }] }] } } }], null);
+  const e = P.run(lib, 'song', { rng: seq(0.9, 0.0), vars: { circle: 2, me: { charm: 4 } } });  // 6 then 1
+  assert.deepStrictEqual(e.rolls.map((r) => [r.total, r.need, r.pass]), [[6, 4, true], [1, 4, false]]);
+});

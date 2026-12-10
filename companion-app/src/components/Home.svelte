@@ -1,7 +1,7 @@
 <script lang="ts">
   import { entriesOf, preparedOf } from '../lib/resources';
   import { usePool } from '../lib/use';
-  import { classLevel } from '../lib/character';
+  import { classLevel, meOf } from '../lib/character';
   import type { Preparation } from '../lib/sheet';
   import { app } from '../lib/app.svelte';
   import { rollEntry } from '../lib/layout/roll';
@@ -38,7 +38,7 @@
       return;
     }
     // The pool's "use" procedure (rules) rolls and says whether it is spent.
-    const r = usePool(active.rules, active.name, prep.pool, { magic: p.magic, ref: p.ref, circle: p.circle, tag: p.tag }, classLevel(active, prep.owner));
+    const r = usePool(active.rules, active.name, prep.pool, { magic: p.magic, ref: p.ref, circle: p.circle, tag: p.tag }, classLevel(active, prep.owner), meOf(active));
     if (r.spend) p.spent = true;
     app.persist();
     if (r.log) void app.record(r.log);

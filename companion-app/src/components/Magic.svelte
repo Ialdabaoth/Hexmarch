@@ -2,7 +2,7 @@
   import { wikiForEntry } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
-  import { classLevel, equipment, type Character } from '../lib/character';
+  import { classLevel, equipment, meOf, type Character } from '../lib/character';
   import { byCircle, castableWith, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
   import type { BookEntry, Preparation } from '../lib/sheet';
   import type { CarriedItem } from '../lib/gear';
@@ -110,7 +110,7 @@
     if (p.spent) { p.spent = false; save(); return; }
     const castName = p.tag ? (casting[i] || castableWith(c.rules, list, p, pool)[0]?.magic) : '';
     const cast = castName ? castableWith(c.rules, list, p, pool).find((m) => m.magic === castName) : undefined;
-    const r = usePool(c.rules, c.name, pool, { magic: cast?.magic ?? p.magic, ref: cast?.ref ?? p.ref, circle: cast?.circle ?? p.circle, tag: p.tag }, mLevel);
+    const r = usePool(c.rules, c.name, pool, { magic: cast?.magic ?? p.magic, ref: cast?.ref ?? p.ref, circle: cast?.circle ?? p.circle, tag: p.tag }, mLevel, meOf(c));
     if (r.spend) p.spent = true;
     save();
     if (r.log) await app.record(r.log);

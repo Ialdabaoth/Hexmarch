@@ -18,7 +18,7 @@ describe('using from a pool (rules "use" procedures)', () => {
   it('runs the druid bardsong procedure with the circle, when the rules have one', () => {
     const songs = (mm.getClass('druid').resources?.pools ?? []).find((p) => p.use);
     if (!songs) return; // mm-core without bardsongs
-    const r = usePool(mm, 'A', songs, { magic: 'Song', circle: 3 }, 5, () => 4);
+    const r = usePool(mm, 'A', songs, { magic: 'Song', circle: 3 }, 5, { charm: 4 }, () => 4);
     expect(r.run?.rolls.filter((x) => x.label === 'Charm check').length).toBe(3);
     expect(r.log?.label).toBe(`${songs.label}: Song`);
   });
