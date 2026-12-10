@@ -1,2 +1,3 @@
 - Magic cards on screen (the Use popup, card lists) have rounded corners like the character card; printed ones stay square.
 - The Use popup shows the other choices as a stack of cards under the current one instead of "2 of 3" (no text above the card; the card's tooltip says tapping uses it).
+- The Use popup's < and > are triangles (◀ ▶).

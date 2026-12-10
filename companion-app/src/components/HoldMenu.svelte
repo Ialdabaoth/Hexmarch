@@ -67,9 +67,9 @@
       <EntryCards rules={cards[at].rules} entries={[cards[at].entry]} stack={cards.length - 1} onpick={() => holdMenu.choose(holdMenu.choices[at].id)} />
     {/key}
     <div class="turn">
-      {#if cards.length > 1}<button class="ghost" onclick={() => (at = (at + cards.length - 1) % cards.length)} aria-label="Previous">&lt;</button>{/if}
+      {#if cards.length > 1}<button class="ghost" onclick={() => (at = (at + cards.length - 1) % cards.length)} aria-label="Previous">◀︎</button>{/if}
       <button class="ghost" onclick={() => holdMenu.close()} aria-label="Cancel">✕</button>
-      {#if cards.length > 1}<button class="ghost" onclick={() => (at = (at + 1) % cards.length)} aria-label="Next">&gt;</button>{/if}
+      {#if cards.length > 1}<button class="ghost" onclick={() => (at = (at + 1) % cards.length)} aria-label="Next">▶︎</button>{/if}
     </div>
   </div>
 {:else if holdMenu.open === 'choose'}
