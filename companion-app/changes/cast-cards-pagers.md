@@ -1,0 +1,1 @@
+- The Use popup has no ✕ or dark backdrop: ◀ and ▶ sit either side of the card, and a tap anywhere but the card or the arrows closes it.
