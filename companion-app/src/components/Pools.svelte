@@ -2,6 +2,8 @@
   // A class's counter and free pools (rules "resources", CHARACTER_MODEL 4.3): spell points, luck, at-will powers.
   // Names, sizes, costs and the event that refills them all come from the rules; slots pools are Magic.svelte's.
   import { app } from '../lib/app.svelte';
+  import { resolveMagic } from '../equipment/equipment';
+  import { openChoose } from '../lib/hold.svelte';
   import { classLevel, equipment, meOf, type Character } from '../lib/character';
   import { costOf, counterMax, listEntries, poolEffect, rankShort, refreshPools, resourcesOf, setUsed, usedOf } from '../lib/resources';
   import { usePool } from '../lib/use';
@@ -33,6 +35,12 @@
     app.persist();
     if ('log' in r && r.log) await app.record(r.log);
     else if (p.kind === 'counter') app.notify(`${p.label}: ${what ? `${what.magic}, ` : ''}${leftOf(p)} left`);
+  }
+  // Use shows the entry's card first, so the player can read it (Heph 2026-12-10); tapping it uses it.
+  function useCard(node: HTMLElement, p: ResourcePool, e: BookEntry) {
+    const entry = e.ref ? resolveMagic(e.ref) : undefined;
+    if (entry) openChoose(node, [{ id: e.magic, label: e.magic, card: { rules: c.rules, entry } }], () => void spend(p, 0, e));
+    else void spend(p, 0, e);
   }
   function giveBack(p: ResourcePool) {
     setUsed(c.data.resources, p.id, usedOf(c.data.resources, p.id) - 1);
@@ -73,7 +81,7 @@
         {#each usable(p) as e}
           <div class="entry">
             <span class="level">{rankShort(c.rules, p.rank, e.circle)}</span><span class="named">{e.magic || 'Unnamed'}</span>
-            <button onclick={() => spend(p, 0, e)} disabled={!!blocked}>Use</button>
+            <button onclick={(ev) => useCard(ev.currentTarget, p, e)} disabled={!!blocked}>Use</button>
           </div>
         {/each}
       {/if}

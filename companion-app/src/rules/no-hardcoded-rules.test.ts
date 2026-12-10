@@ -54,7 +54,8 @@ function rulesWords(): Set<string> {
   return w;
 }
 
-const code = (src: string) => src.replace(/\/\*[^]*?\*\//g, '').replace(/<!--[^]*?-->/g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+// Import lines name files, not things a player reads ('../lib/hold.svelte' isn't the Hold spell).
+const code = (src: string) => src.replace(/^\s*import [^\n]*$/gm, '').replace(/\/\*[^]*?\*\//g, '').replace(/<!--[^]*?-->/g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 describe('no rules hard-coded in the app', () => {

@@ -9,7 +9,9 @@
   // Index cards, one entry each (Heph 2026-12-08), at the layout's size with a back when it has one, on the ruleset's module art
   // (layout/card-magic.svg) with its values on top (card-magic.html). Text too long for its box is shrunk, down to
   // MIN of its size; past that the entry goes on over more cards ("Reincarnate (cont.)"), split between lines.
-  let { rules, entries }: { rules: Ruleset; entries: MagicEntry[] } = $props();
+  // With onpick (a held slot's choices, Heph 2026-12-10 "can the popup have the spell cards?"): one front per entry in
+  // a row, each a button that picks it; no backs, and long text only shrinks (no continuation cards).
+  let { rules, entries, onpick }: { rules: Ruleset; entries: MagicEntry[]; onpick?: (e: MagicEntry, i: number) => void } = $props();
   let lay = $derived(layoutFor(rules.id));
   // The layout's magic card (layout.json cards.magic): its front surface, maybe a back, and their sizes.
   let card = $derived(lay?.cards.magic);
@@ -59,7 +61,7 @@
           size *= 0.95;
           el.style.fontSize = `${size}px`;
         }
-        if (!over() || !el.classList.contains('fit')) continue;
+        if (!over() || !el.classList.contains('fit') || onpick) continue;
         if (!c || c.to - c.from < 2) continue;
         // the share of the lines that fit, by length, a little short so the next try fits
         const lines = linesOf(c.e).slice(c.from, c.to), total = lines.reduce((n, l) => n + l.length + 1, 0);
@@ -89,23 +91,24 @@
 <svelte:head>{#if lay?.css}{@html `<style data-layout="${lay.module}">${lay.css}</style>`}{/if}</svelte:head>
 
 {#if lay && card && lay.surfaces[F] && lay.sizes[F]}
-  <div class="cards" bind:this={box}>
+  <div class="cards" class:row={!!onpick} bind:this={box}>
     {#each cards as c, i (c.key)}
       {#snippet slot(cls: string)}{#if magicIconSvg(c.e, lay.modules, undefined, rules.magicSystem(c.e.system)?.iconTags)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules, undefined, rules.magicSystem(c.e.system)?.iconTags), `i${i}-`)}</span>{/if}{/snippet}
       {#snippet backSlot(cls: string)}{#if magicIconSvg(c.e, lay.modules, undefined, rules.magicSystem(c.e.system)?.iconTags)}<span class="{cls} icon-svg">{@html ownIds(magicIconSvg(c.e, lay.modules, undefined, rules.magicSystem(c.e.system)?.iconTags), `j${i}-`)}</span>{/if}{/snippet}
       {@const frame = { actions: {}, portrait: slot } satisfies LayoutFrame}
       {@const backFrame = { actions: {}, portrait: backSlot } satisfies LayoutFrame}
       {@const look = `sys-${slug(c.e.system)} ${(c.e.tags ?? []).map((t) => `tag-${slug(t)}`).join(' ')}`}
-      <article class="entry-card {lay.scope}" data-key={c.key} style={sizeStyle(lay, F)}>
+      <article class="entry-card {lay.scope}" class:pickable={!!onpick} data-key={c.key} style={sizeStyle(lay, F)}>
         <div class="card-face {look}">
           {#if lay.artSvg[F]}<div class="card-art">{@html ownIds(lay.artSvg[F], `c${i}-`)}</div>
           {:else if lay.art[F]}<img class="card-art" src={lay.art[F]} alt="" />{/if}
           <div class="on-card"><LayoutNodes nodes={lay.surfaces[F]!} scope={c.scope} {frame} /></div>
         </div>
+        {#if onpick}<button class="pick" aria-label={c.e.name} onclick={() => onpick(c.e, i)}></button>{/if}
       </article>
       <!-- Its back, when the layout draws one (Heph 2026-12-08: the card's colours and its symbol, no text): printed
            as the next page, so a double-sided print puts it behind its front. -->
-      {#if B && (lay.surfaces[B] || lay.artSvg[B] || lay.art[B])}
+      {#if B && !onpick && (lay.surfaces[B] || lay.artSvg[B] || lay.art[B])}
         <article class="entry-card back {lay.scope}" aria-label="{c.e.name}, back" style={sizeStyle(lay, B) ?? sizeStyle(lay, F)}>
           <div class="card-face {look}">
             {#if lay.artSvg[B]}<div class="card-art">{@html ownIds(lay.artSvg[B], `b${i}-`)}</div>
@@ -131,6 +134,11 @@
   .entry-card :global(.icon-svg svg) { display: block; width: 100%; height: 100%; }
   .card-art :global(svg) { display: block; width: 100%; height: 100%; }
   .on-card { position: absolute; inset: 0; }
+  /* A row of cards to pick from: swipe sideways, tap one. */
+  .cards.row { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0.5rem 1rem; }
+  .row .entry-card { flex: none; width: min(70vw, 300px); scroll-snap-align: center; }
+  .pick { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; }
+  .pickable:first-child { outline: 3px solid var(--accent); }
   @media print {
     .cards { display: block; }
     .entry-card { width: var(--sheet-w); max-width: none; height: var(--sheet-h); box-shadow: none; break-after: page; }

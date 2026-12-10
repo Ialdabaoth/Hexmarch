@@ -6,7 +6,8 @@
 // - "pick": a panel of checkboxes that stays open after letting go; tick any and press Roll.
 // Rules that offer nothing make holding the same as tapping. Keyboard users get a plain roll from Enter or Space.
 
-import type { RollModifiers } from '../rules/rules';
+import type { RollModifiers, Ruleset } from '../rules/rules';
+import type { MagicEntry } from '../equipment/equipment';
 import { offset, picksMod, PLAIN, stepMod, type RollMod } from './roll-mods';
 
 const HOLD_MS = 350;
@@ -22,6 +23,13 @@ export interface HoldStep {
   dy: number;
 }
 
+// A choice a held action offers; with a card (its rules and magic entry), the panel shows the module's card for it.
+export interface Choice {
+  id: string;
+  label: string;
+  card?: { rules: Ruleset; entry: MagicEntry };
+}
+
 // The open menu, drawn by HoldMenu.svelte. x and y are the held button's centre; w, h and radius copy its frame.
 export const holdMenu = $state({
   open: false as false | 'slide' | 'pick' | 'choose',
@@ -35,7 +43,7 @@ export const holdMenu = $state({
   picks: [] as { id: string; label: string; about?: string }[],
   ticked: [] as string[],
   // "choose": what a held action can be done as (a prepared slot's casts); tapping one does it.
-  choices: [] as { id: string; label: string }[],
+  choices: [] as Choice[],
   choose: (_id: string) => {},
   // Rolls the ticked picks and closes the panel.
   roll: () => {},
@@ -214,9 +222,33 @@ export function holdRoll(node: HTMLElement, args: HoldArgs) {
 // work like the easy/hard options on the rollers"). Tap does the default; press and hold opens a panel of the
 // choices, which stays open after letting go: tap one to do it. With one choice or none, holding is a tap.
 export interface ChooseArgs {
-  choices: () => { id: string; label: string }[];
+  choices: () => Choice[];
   onpick: (id?: string) => void;
 }
+
+// Opens the choose panel over a button: the module's cards when every choice has one, else a list.
+export function openChoose(node: HTMLElement, list: Choice[], onpick: (id: string) => void) {
+  const box = node.getBoundingClientRect();
+  Object.assign(holdMenu, {
+    open: 'choose',
+    x: box.left + box.width / 2,
+    y: box.top + box.height / 2,
+    w: box.width,
+    h: box.height,
+    choices: list,
+    choose: (id: string) => {
+      holdMenu.open = false;
+      onpick(id);
+    },
+    close: () => {
+      holdMenu.open = false;
+    }
+  });
+}
+
+// Choices shown as cards are opened by a tap too, even one alone (Heph 2026-12-10: "even when there aren't multiple
+// options, clicking 'use' should make the spell card popup so the player can read it").
+const asCards = (list: Choice[]) => list.length > 0 && list.every((c) => c.card);
 
 export function holdChoose(node: HTMLElement, args: ChooseArgs) {
   let a = args;
@@ -235,22 +267,7 @@ export function holdChoose(node: HTMLElement, args: ChooseArgs) {
     start = { x: e.clientX, y: e.clientY };
     timer = setTimeout(() => {
       swallowClick = true;
-      const box = node.getBoundingClientRect();
-      Object.assign(holdMenu, {
-        open: 'choose',
-        x: box.left + box.width / 2,
-        y: box.top + box.height / 2,
-        w: box.width,
-        h: box.height,
-        choices: list,
-        choose: (id: string) => {
-          holdMenu.open = false;
-          a.onpick(id);
-        },
-        close: () => {
-          holdMenu.open = false;
-        }
-      });
+      openChoose(node, list, (id) => a.onpick(id));
       node.classList.add('held');
       window.getSelection()?.removeAllRanges();
       navigator.vibrate?.(10);
@@ -266,7 +283,9 @@ export function holdChoose(node: HTMLElement, args: ChooseArgs) {
       swallowClick = false;
       return;
     }
-    a.onpick();
+    const list = a.choices();
+    if (asCards(list)) openChoose(node, list, (id) => a.onpick(id));
+    else a.onpick();
   };
   const contextmenu = (e: Event) => e.preventDefault();
   const selectstart = (e: Event) => e.preventDefault();
