@@ -134,7 +134,8 @@
   }
   .choose-cards { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding: 0 0.25rem; background: transparent; }
   .choose-cards :global(.cards.row) { flex: 0 1 auto; padding: 0.5rem 0.4rem 1.5rem 0; }
-  .choose-cards .pager { flex: none; background: var(--bg, #fff); min-width: 2.4rem; height: 3.2rem; padding: 0; font-size: 1.1rem; }
+  /* The same look as the easy/hard bubbles, so they stand out over the screen. */
+  .choose-cards .pager { flex: none; min-width: 2.6rem; height: 3.4rem; padding: 0; font-size: 1.1rem; background: #111; color: #fff; border: 2px solid #111; box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
   .picks label { display: flex; gap: 0.5rem; align-items: center; justify-content: flex-start; margin: 0; font-size: 1rem; }
   .picks input { width: 1.1rem; height: 1.1rem; flex: none; margin: 0; }
 </style>
