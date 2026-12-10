@@ -1,9 +1,35 @@
-<!-- Quick popup: the class features (Heph 2026-12-10: off the card's back, shown by tapping the class line). Opened by
+<!-- Quick popup: page 3 of the full sheet (Heph 2026-12-10: "the tooltip that pops up when you click on your character
+     class can be the whole thing, basically the 3rd page of the full sheet printout"): class features word for word,
+     level history, and what didn't fit on the other pages. Keep in step with page-3.html. Opened by
      <hexmarch-go quick="features">; the popup adds a link to the full editor. -->
 <div class="quick-features">
-  <h2><hexmarch-value key="d.title"></hexmarch-value></h2>
-  <ul>
-    <hexmarch-each list="d.features" as="f"><li><strong><hexmarch-value key="f.name"></hexmarch-value>.</strong> <hexmarch-value key="f.summary"></hexmarch-value></li></hexmarch-each>
+<section class="pg sec">
+  <h2 class="h2"><hexmarch-value key="d.cls.name"></hexmarch-value> <small><hexmarch-value key="d.cls.book"></hexmarch-value> p. <hexmarch-value key="d.cls.page"></hexmarch-value></small></h2>
+  <ul class="list features">
+    <hexmarch-each list="d.features" as="f"><li><b><hexmarch-value key="f.name"></hexmarch-value>.</b> <hexmarch-value key="f.text"></hexmarch-value></li></hexmarch-each>
   </ul>
-  <hexmarch-each list="d.feats" as="l"><p class="small">Level <hexmarch-value key="l.level"></hexmarch-value>: <hexmarch-value key="l.feat"></hexmarch-value></p></hexmarch-each>
+  <hexmarch-if key="d.cls.martial"><p class="small"><hexmarch-value key="d.cls.martial"></hexmarch-value>.</p></hexmarch-if>
+</section>
+<hexmarch-if key="d.levels">
+  <section class="pg sec"><h2 class="h2">Level history</h2>
+    <table class="tbl"><tbody>
+      <hexmarch-each list="d.levels" as="l"><tr><th>Level <hexmarch-value key="l.level"></hexmarch-value></th><td>+<hexmarch-value key="l.hp"></hexmarch-value> HP</td><td><hexmarch-value key="l.trained"></hexmarch-value></td><td class="use"><hexmarch-value key="l.feat"></hexmarch-value></td></tr></hexmarch-each>
+    </tbody></table>
+  </section>
+</hexmarch-if>
+<hexmarch-if key="d.items" over="34">
+  <section class="pg sec"><h2 class="h2">Backpack <small>(continued)</small></h2>
+    <ul class="list items"><hexmarch-each list="d.items" as="i" from="34"><li><hexmarch-value key="i.label"></hexmarch-value></li></hexmarch-each></ul>
+  </section>
+</hexmarch-if>
+<hexmarch-if key="d.book" over="17">
+  <section class="pg sec"><h2 class="h2">Spellbook <small>(continued)</small></h2>
+    <ul class="list"><hexmarch-each list="d.book" as="b" from="17"><li><hexmarch-value key="b.circle"></hexmarch-value> <hexmarch-value key="b.magic"></hexmarch-value></li></hexmarch-each></ul>
+  </section>
+</hexmarch-if>
+<hexmarch-if key="d.followers" over="6">
+  <section class="pg sec"><h2 class="h2">Hirelings <small>(continued)</small></h2>
+    <ul class="list"><hexmarch-each list="d.followers" as="f" from="6"><li><b><hexmarch-value key="f.name"></hexmarch-value></b>, <hexmarch-value key="f.kind"></hexmarch-value>, HP <hexmarch-value key="f.hpMax"></hexmarch-value><hexmarch-if key="f.attitude">, <hexmarch-value key="f.attitude"></hexmarch-value></hexmarch-if><hexmarch-if key="f.notes">. <hexmarch-value key="f.notes"></hexmarch-value></hexmarch-if></li></hexmarch-each></ul>
+  </section>
+</hexmarch-if>
 </div>

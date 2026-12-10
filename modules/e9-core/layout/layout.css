@@ -24,8 +24,12 @@
 .face .sub { font-size: 2.3cqw; color: #5b4a36; margin-top: 0.4cqw; }
 /* The class line opens the class features: a plain line of text, not a button look. */
 .face button.sub { display: block; padding: 0; border: 0; background: none; font: inherit; font-size: 2.3cqw; text-align: left; text-decoration: underline dotted; cursor: pointer; }
-.quick-features ul { margin: 0; padding-left: 1.1rem; }
-.quick-features li { margin: 0.35rem 0; }
+.quick-features .pg { border: 0; padding: 0; margin: 0; box-shadow: none; background: none; }
+.quick-features .sec + .sec { margin-top: 1rem; }
+.quick-features .list { padding-left: 1.1rem; }
+.quick-features .features li { margin: 0.4rem 0; white-space: pre-line; }
+.quick-features .tbl { width: 100%; border-collapse: collapse; }
+.quick-features .tbl th, .quick-features .tbl td { text-align: left; padding: 0.15rem 0.4rem 0.15rem 0; }
 .face .xp { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3cqw; min-width: 15cqw; padding: 1cqw 1.6cqw; border: 0.15cqw solid #c9b896; border-radius: 1cqw; text-align: center; }
 .face .xp span { font-size: 1.7cqw; text-transform: uppercase; letter-spacing: 0.06em; color: #5b4a36; }
 .face .xp b { font: 700 3.6cqw/1.1 Georgia, serif; white-space: nowrap; }
