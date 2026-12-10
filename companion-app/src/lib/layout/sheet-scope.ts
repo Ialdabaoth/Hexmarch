@@ -74,6 +74,9 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     checks: rules.checks,
     // Whether any skill is this class's expertise (the "*" note).
     expertise: v.groups.some((g) => g.items.some((a) => a.expert)),
+    // Every choice the character made (choice-type groups that fit it: a module's domain or creed), for a layout
+    // that shows them without naming the module's groups.
+    choices: v.groups.filter((g) => g.type === 'choice').flatMap((g) => g.items),
     // A group whose "when" doesn't fit this character (the priest's faith) is there but empty.
     groups: {
       ...Object.fromEntries(rules.attributes.map((g) => [g.group, []])),

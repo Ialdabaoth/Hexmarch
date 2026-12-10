@@ -38,12 +38,12 @@ const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.svelte', '!../*
 function rulesWords(): Set<string> {
   const w = new Set<string>(['Materia Mundi', 'fey beast', 'fair folk']);
   for (const r of Object.values(rules)) {
-    for (const g of r.attributes ?? []) for (const a of g.items ?? []) w.add(a.label);
-    for (const x of [...(r.classes ?? []), ...(r.origins ?? []), ...(r.attitudes?.table ?? [])]) w.add(x.name);
+    for (const g of r.attributes ?? []) for (const a of g.items ?? []) if (a.label) w.add(a.label);
+    for (const x of [...(r.classes ?? []), ...(r.origins ?? []), ...(r.attitudes?.table ?? [])]) if (x.name) w.add(x.name);
     for (const s of r.magic?.systems ?? []) for (const x of [s.name, s.noun, s.heading]) if (x) w.add(x);
     for (const t of r.damage?.types ?? []) w.add(t);
     // Resources: what a class's lists and pools are called, rank names, refresh buttons ("_" keys are notes).
-    for (const c of r.classes ?? []) for (const x of [...(c.resources?.lists ?? []), ...(c.resources?.pools ?? [])]) w.add(x.label);
+    for (const c of r.classes ?? []) for (const x of [...(c.resources?.lists ?? []), ...(c.resources?.pools ?? [])]) if (x.label) w.add(x.label);
     for (const [k, rank] of Object.entries(r.ranks ?? {})) if (!k.startsWith('_') && typeof rank === 'object') for (const n of rank.names ?? []) w.add(n);
     for (const [k, e] of Object.entries(r.events ?? {})) if (!k.startsWith('_')) w.add(e);
     // Roll modifiers, all but the spectrum's plain middle (a word like "Normal" means too much else).

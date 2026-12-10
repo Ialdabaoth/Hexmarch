@@ -61,6 +61,9 @@
 
   <hexmarch-panel name="features">
     <h2>Class features</h2>
+    <hexmarch-each list="d.choices" as="ch">
+      <p class="small"><strong><hexmarch-value key="ch.label"></hexmarch-value>:</strong> <hexmarch-value key="ch.shown"></hexmarch-value></p>
+    </hexmarch-each>
     <hexmarch-widget name="features"></hexmarch-widget>
   </hexmarch-panel>
 
