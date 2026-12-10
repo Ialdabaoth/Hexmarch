@@ -86,3 +86,23 @@ describe('magic cards', () => {
     expect(magicIconSvg(spell, l.modules, undefined, only)).toBe(magicIconSvg({ ...spell, tags: ['Conjuration'] }, l.modules));
   });
 });
+
+describe('a card at one rarity', () => {
+  it('reads that rarity\'s letter, not the range', async () => {
+    const { atRarity, atCircle } = await import('../../equipment/equipment');
+    const { rulesFor } = await import('../../rules/rules');
+    const mm = rulesFor('mm');
+    const many = mm.equipment.magic.find((m) => mm.magicSystem(m.system)?.by === 'rarity' && (m.rarities?.length ?? 0) > 1);
+    if (!many) return;
+    expect(magicNumber(many, mm)).toContain('-');
+    const r = many.rarities![1];
+    const letter = mm.magic.rarities.find((x) => x.id === r)!;
+    expect(magicNumber(atRarity(many, r), mm)).toBe(letter.letter ?? letter.name.charAt(0));
+    expect(atRarity(many, 'nope')).toBe(many);
+    const sys = mm.magicSystem(many.system);
+    const { rarityCircle } = await import('../../equipment/equipment');
+    const circle = rarityCircle(many, r, sys);
+    const same = many.rarities!.filter((x) => rarityCircle(many, x, sys) === circle);
+    if (circle && same.length === 1) expect(atCircle(many, circle, sys).rarity).toBe(r);
+  });
+});

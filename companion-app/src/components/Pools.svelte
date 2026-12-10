@@ -2,7 +2,7 @@
   // A class's counter and free pools (rules "resources", CHARACTER_MODEL 4.3): spell points, luck, at-will powers.
   // Names, sizes, costs and the event that refills them all come from the rules; slots pools are Magic.svelte's.
   import { app } from '../lib/app.svelte';
-  import { resolveMagic } from '../equipment/equipment';
+  import { atCircle, resolveMagic } from '../equipment/equipment';
   import { openChoose } from '../lib/hold.svelte';
   import { classLevel, equipment, meOf, type Character } from '../lib/character';
   import { costOf, counterMax, listEntries, poolEffect, rankShort, refreshPools, resourcesOf, setUsed, usedOf } from '../lib/resources';
@@ -38,7 +38,8 @@
   }
   // Use shows the entry's card first, so the player can read it (Heph 2026-12-10); tapping it uses it.
   function useCard(node: HTMLElement, p: ResourcePool, e: BookEntry) {
-    const entry = e.ref ? resolveMagic(e.ref) : undefined;
+    const found = e.ref ? resolveMagic(e.ref) : undefined;
+    const entry = found && atCircle(found, e.circle, c.rules.magicSystem(found.system));
     if (entry) openChoose(node, [{ id: e.magic, label: e.magic, card: { rules: c.rules, entry } }], () => void spend(p, 0, e));
     else void spend(p, 0, e);
   }

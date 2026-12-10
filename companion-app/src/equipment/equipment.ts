@@ -146,6 +146,20 @@ export function fixedRarity(e: MagicEntry): boolean {
 // Entries of a system the rules list by rarity (Materia Mundi dweomers) take their circle from the rarity.
 const byRarity = (e: MagicEntry, sys?: MagicSystemDef) => sys?.by === 'rarity' && sys.id === e.system;
 
+// The entry at one of its rarities (a card from the Panoply's Uncommon list reads "U", not "U-L"); as it is
+// when it can't be made at that rarity.
+export function atRarity(e: MagicEntry, r: string | undefined): MagicEntry {
+  return r && (entryRarities(e) as string[]).includes(r) ? { ...e, rarity: r as Rarity, rarities: undefined } : e;
+}
+
+// The entry at the rarity a preparation of this circle means (a prepared dweomer's card). As it is when its
+// system isn't listed by rarity, or no single rarity gives that circle.
+export function atCircle(e: MagicEntry, circle: number | undefined, sys?: MagicSystemDef): MagicEntry {
+  if (!circle || !byRarity(e, sys) || fixedRarity(e)) return e;
+  const at = entryRarities(e).filter((r) => rarityCircle(e, r, sys) === circle);
+  return at.length === 1 ? atRarity(e, at[0]) : e;
+}
+
 // Its preparation circle, when it has exactly one. sys = the entry's magic system from the rules.
 export function magicLevel(e: MagicEntry, sys?: MagicSystemDef): number | undefined {
   if (!byRarity(e, sys)) return e.circle;

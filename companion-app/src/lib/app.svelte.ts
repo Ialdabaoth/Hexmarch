@@ -47,7 +47,7 @@ export type View =
   | { name: 'settings'; invite?: string }
   | { name: 'equipment' }
   | { name: 'render'; id: string; mode: RenderMode }
-  // Magic cards from the Rules tab's Panoply: equipment refs ("mm:fireball").
+  // Magic cards from the Rules tab's Panoply: equipment refs ("mm:fireball"), or "mm:firearm@uncommon" at a rarity.
   | { name: 'cards'; refs: string[] }
   | { name: 'creature'; refs: string[] };
 

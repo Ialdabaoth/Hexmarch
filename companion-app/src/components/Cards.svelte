@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
-  import { resolve, type MagicEntry } from '../equipment/equipment';
+  import { atRarity, resolve, type MagicEntry } from '../equipment/equipment';
   import { settingsRules } from '../rules/rules';
   import EntryCards from './EntryCards.svelte';
   import { layoutFor, pageRule, sizeLabel } from '../lib/layout/layouts';
@@ -10,7 +10,12 @@
   let rules = $derived(settingsRules(app.settings.rules));
   let lay = $derived(layoutFor(rules.id));
   let front = $derived(lay?.cards.magic?.front ?? '');
-  let entries = $derived(refs.map((r) => resolve(r)).filter((e): e is MagicEntry => !!e && 'system' in e));
+  // A ref may end "@<rarity>": the card at that rarity (the Panoply list it was printed from).
+  let entries = $derived(refs.flatMap((r) => {
+    const [ref, rarity] = r.split('@');
+    const e = resolve(ref);
+    return e && 'system' in e ? [atRarity(e, rarity)] : [];
+  }));
 
   function savePdf() {
     const before = document.title;

@@ -8,7 +8,7 @@
   import type { BookEntry, Preparation } from '../lib/sheet';
   import type { CarriedItem } from '../lib/gear';
   import { usePool } from '../lib/use';
-  import { magicLevel, magicLevels, resolveMagic } from '../equipment/equipment';
+  import { atCircle, magicLevel, magicLevels, resolveMagic } from '../equipment/equipment';
 
   let { character: c }: { character: Character } = $props();
 
@@ -127,7 +127,7 @@
     const options = p.spent ? [] : castOptions(p);
     const first = casting[i] || options[0]?.magic;
     const ordered = [...options.filter((m) => m.magic === first), ...options.filter((m) => m.magic !== first)];
-    const choices = ordered.flatMap((m) => { const entry = m.ref ? resolveMagic(m.ref) : undefined; return entry ? [{ id: m.magic, label: m.magic, card: { rules: c.rules, entry } }] : []; });
+    const choices = ordered.flatMap((m) => { const found = m.ref ? resolveMagic(m.ref) : undefined; const entry = found && atCircle(found, m.circle, c.rules.magicSystem(found.system)); return entry ? [{ id: m.magic, label: m.magic, card: { rules: c.rules, entry } }] : []; });
     if (choices.length && choices.length === ordered.length) openChoose(node, choices, (id) => void use(i, id));
     else void use(i);
   }
