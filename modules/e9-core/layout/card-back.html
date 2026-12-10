@@ -14,6 +14,7 @@
   <div class="cols">
     <!-- Raw ability checks (Heph 2026-12-10): one button per ability, the check's dice + the score. -->
     <div class="abil">
+      <h2 class="h2">Abilities</h2>
       <hexmarch-each group="abilities" as="a">
         <hexmarch-roll check="ability" key="a.id" class="prep" hexmarch-title="a.label"><hexmarch-value key="a.short"></hexmarch-value> <hexmarch-value key="a.shown"></hexmarch-value></hexmarch-roll>
       </hexmarch-each>
