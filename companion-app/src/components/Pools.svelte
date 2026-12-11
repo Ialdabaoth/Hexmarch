@@ -16,7 +16,7 @@
   let pools = $derived((found?.res.pools ?? []).filter((p) => p.kind === 'counter' || p.kind === 'free'));
   let level = $derived(found ? classLevel(c, found.owner) : c.level);
   let gear = $derived(equipment(c));
-  const effectOf = (p: ResourcePool) => poolEffect(found?.res, p.id, { armor: gear.worn, held: [gear.main, gear.off].filter((h) => !!h) });
+  const effectOf = (p: ResourcePool) => poolEffect(c.rules, found?.res, p.id, meOf(c));
   const maxOf = (p: ResourcePool) => counterMax(p, level, effectOf(p).penalty[0] ?? 0);
   const leftOf = (p: ResourcePool) => Math.max(0, maxOf(p) - usedOf(c.data.resources, p.id));
   const listOf = (p: ResourcePool) => found?.res.lists?.find((l) => l.id === p.from);

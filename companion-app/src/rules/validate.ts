@@ -31,7 +31,7 @@ export interface Validation {
 type T = 'number' | 'string' | 'bool' | 'any';
 
 // What the app puts in me for every character: its level, class id, the class's kinds (fighter, expert...) and hit die bonus.
-const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number', kindlevel: 'any', levelling: 'any', catchup: 'bool', origin: 'string', slots: 'any' };
+const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number', kindlevel: 'any', levelling: 'any', catchup: 'bool', origin: 'string', slots: 'any', pools: 'any' };
 const ARITY: Record<string, [number, number]> = {
   if: [3, 3], min: [1, 99], max: [1, 99], floor: [1, 1], ceil: [1, 1], round: [1, 1], abs: [1, 1],
   clamp: [3, 3], mod: [2, 2], lookup: [2, 99], sum: [1, 1], count: [1, 1], has: [2, 2], try: [2, 2]
@@ -149,7 +149,7 @@ function check(n: Node, env: Env, problems: string[]): Found {
   return { type, reads };
 }
 
-export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'> & Partial<Pick<RulesetOptions, 'hands' | 'load' | 'names' | 'slots' | 'slotKinds' | 'attacks'>>): Validation {
+export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'> & Partial<Pick<RulesetOptions, 'hands' | 'load' | 'names' | 'slots' | 'slotKinds' | 'attacks' | 'classes'>>): Validation {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
   const groups = o.attributes ?? [];
@@ -279,6 +279,21 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
       check(parseFormula(src), { me, mechanics, groups, named, extra }, problems);
       for (const p of problems) errors.push({ where, message: p });
     } catch (e) { errors.push({ where, message: (e as Error).message }); }
+  }
+  // Class resource effects: their "if" and "by" read me (slots included).
+  for (const cls of o.classes ?? []) {
+    for (const [i, e] of (cls.resources?.effects ?? []).entries()) {
+      for (const k of ['if', 'by'] as const) {
+        const src = e[k];
+        if (!src) continue;
+        const where = `classes › ${cls.id} › resources › effects › ${i + 1} › ${k}`;
+        try {
+          const problems: string[] = [];
+          check(parseFormula(src), { me, mechanics, groups, named }, problems);
+          for (const p of problems) errors.push({ where, message: p });
+        } catch (e) { errors.push({ where, message: (e as Error).message }); }
+      }
+    }
   }
   // Slot kinds: each slot's kind is one the rules name, from a source the app knows.
   for (const [k, kind] of Object.entries(o.slotKinds ?? {})) {

@@ -16,7 +16,7 @@ import type { Grip } from '../rules/rules';
 import { grantedWeapons } from './grants';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
 import { dualXpToNext, kindLevels, partLevel, tracks } from './dualclass';
-import { CharacterSheet, blankFollower, newId, skillSpec, zeroAbilities, type Abilities, type Follower, type SheetData } from './sheet';
+import { CharacterSheet, blankFollower, newId, skillSpec, zeroAbilities, type Abilities, type Follower, type Preparation, type SheetData } from './sheet';
 import { levelOf, rollHp, type Monster, type WithRef } from '../bestiary/bestiary';
 
 export { newId, zeroAbilities, blankFollower, type Abilities, type Follower };
@@ -177,7 +177,21 @@ export function meOf(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'lev
   // Picked and written attributes (a priest's domain) too: me.domain.
   // What fills each slot: me.slots.main.reach (false when empty).
   const slots = c.data ? slotContents(c.rules, c.data.inventory, [...c.data.inventory.weapons, ...grantedWeapons(c.rules, c.rules.getClass(c.classId), c.data)]) : undefined;
-  return c.rules.me(c.classId, { ...c.data?.attributes, ...c.abilities, ...c.talents }, c.level, { ...(kindlevel ? { kindlevel } : {}), origin: c.origin, ...(slots ? { slots } : {}) });
+  // What each pool holds: me.pools.prepared.spent (a slots pool's prepared and spent counts), me.pools.song.used.
+  const pools = c.data ? poolsOf(c.data) : undefined;
+  return c.rules.me(c.classId, { ...c.data?.attributes, ...c.abilities, ...c.talents }, c.level, { ...(kindlevel ? { kindlevel } : {}), origin: c.origin, ...(slots ? { slots } : {}), ...(pools ? { pools } : {}) });
+}
+
+// A sheet's pools as formulas read them: a slots pool's prepared and spent counts, a counter's used.
+function poolsOf(data: SheetData): Record<string, unknown> {
+  const cls = data.resources ?? {};
+  return Object.fromEntries(Object.entries(cls).map(([id, h]) => {
+    if (Array.isArray(h)) {
+      const preps = (h as unknown[]).filter((x): x is Preparation => typeof x === 'object' && x !== null && 'spent' in x);
+      return [id, { prepared: preps.length, spent: preps.filter((x) => x.spent).length, entries: h.length }];
+    }
+    return [id, { used: (h as { used?: number }).used ?? 0 }];
+  }));
 }
 
 // The level of the class a part belongs to: the character's level unless dual-classed.

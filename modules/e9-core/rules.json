@@ -373,8 +373,8 @@
         "lists": [{"id": "spellbook", "label": "Spellbook", "holds": {"system": "arcane"}, "rank": "circle", "in": "item"}],
         "pools": [{"id": "prepared", "label": "Prepared spell", "kind": "slots", "rank": "circle", "from": "spellbook", "table": [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]], "holds": "lower", "refresh": "rest"}],
         "effects": [
-          {"pool": "prepared", "less": [1, 1], "when": {"armor": ["light"]}},
-          {"block": "prepared", "when": {"armor": ["medium", "heavy", "shield"]}}
+          {"pool": "prepared", "less": [1, 1], "if": "me.slots.armor and me.slots.armor.type == 'light'"},
+          {"block": "prepared", "if": "me.slots.armor and has(['medium', 'heavy'], me.slots.armor.type) or me.slots.off and me.slots.off.shield", "by": "if(me.slots.off and me.slots.off.shield, me.slots.off.name, me.slots.armor.name)"}
         ]
       },
       "features": [

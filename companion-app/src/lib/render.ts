@@ -15,7 +15,7 @@ export function sheetView(data: SheetData, live?: LiveState) {
   const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
   const gear = equipment(c);
   const prep = preparedOf(cls);
-  const effect = poolEffect(prep?.res, prep?.pool.id ?? '', { armor: gear.worn, held: [gear.main, gear.off].filter((h) => !!h) });
+  const effect = poolEffect(c.rules, prep?.res, prep?.pool.id ?? '', meOf(c));
   return {
     c,
     live: !!live,

@@ -626,8 +626,11 @@ export interface ResourceEffect {
   less?: number[];
   // This pool can't be spent while the condition holds.
   block?: string;
-  // armor: worn armor types, or "shield" for a held shield.
-  when?: { armor?: string[] };
+  // The condition: a formula over me, slots included (E9: "me.slots.armor and me.slots.armor.type == 'light'").
+  // Without one the effect always applies.
+  if?: string;
+  // What to name as the cause (a formula: "me.slots.armor.name"); the pool's own name when left out.
+  by?: string;
 }
 export interface ClassResources {
   lists?: ResourceList[];
@@ -1038,7 +1041,7 @@ export class Ruleset {
   // kindlevel: each class kind at its class's level (all at the character's level unless dual-classed);
   // levelling: the kinds gaining a level in a level-up step; catchup: a second class catching up (no hit die).
   // slots: what fills each of the rules' slots, by id (me.slots.main.reach), false when empty.
-  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number, more: { kindlevel?: Record<string, number>; levelling?: string[]; catchup?: boolean; origin?: string; slots?: Record<string, unknown> } = {}): Record<string, unknown> {
+  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number, more: { kindlevel?: Record<string, number>; levelling?: string[]; catchup?: boolean; origin?: string; slots?: Record<string, unknown>; pools?: Record<string, unknown> } = {}): Record<string, unknown> {
     const cls = classId && this.hasClass(classId) ? this.getClass(classId) : undefined;
     const kinds = cls ? (cls.parts ?? [cls]).map((p) => p.kind) : [];
     return {
@@ -1051,7 +1054,8 @@ export class Ruleset {
       kindlevel: more.kindlevel ?? Object.fromEntries(kinds.map((k) => [k, level])),
       levelling: more.levelling ?? kinds,
       catchup: more.catchup ?? false,
-      slots: more.slots ?? Object.fromEntries(this.slots.map((x) => [x.id, false]))
+      slots: more.slots ?? Object.fromEntries(this.slots.map((x) => [x.id, false])),
+      pools: more.pools ?? {}
     };
   }
 
