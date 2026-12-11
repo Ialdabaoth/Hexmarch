@@ -57,7 +57,7 @@ describe('magic item effects', () => {
     const robes = newArmor(mm, 'light', 'Robes');
     robes.enchantment = { ref: 'mm:mage-robes', name: 'Mage Robes', rarity: 'legendary' };
     robed.inventory.armor = [robes];
-    robed.inventory.worn = robes.id;
+    robed.inventory.equipped.armor = robes.id;
     // 2E Mage Robes: Armor 2 at any rarity.
     expect(equipment(live(robed)).defense).toBe(2);
   });
@@ -66,14 +66,14 @@ describe('magic item effects', () => {
     const s = warrior();
     s.inventory.items.push({ id: itemId(), name: 'Golem leg', qty: 1, enchantment: { ref: 'mm:golem-prosthesis-leg', name: 'Golem Prosthesis (leg)', rarity: 'rare' } });
     expect(equipment(live(s)).defense).toBe(3);
-    s.inventory.worn = '';
+    s.inventory.equipped.armor = '';
     expect(equipment(live(s)).defense).toBe(2);
 
     const archer = warrior();
     const bow = newWeapon(mm, 'Longbow');
     bow.enchantment = { ref: 'mm:windbow', name: 'Windbow', rarity: 'uncommon' };
     archer.inventory.weapons.push(bow);
-    archer.inventory.wielded = [bow.id, bow.id];
+    archer.inventory.equipped.main = bow.id; archer.inventory.equipped.off = bow.id;
     const c = live(archer);
     expect(attackThresholds(c)).toEqual(attackThresholds(live(warrior())));
     // 2E Windbow: +20 paces and easier attacks, no damage bonus.
@@ -93,11 +93,11 @@ describe('magic item effects', () => {
     const bow = newWeapon(mm, 'Shortbow');
     bow.bonus = 1;
     s.inventory.weapons.push(bow);
-    s.inventory.wielded = [bow.id, ''];
+    s.inventory.equipped.main = bow.id; s.inventory.equipped.off = '';
     expect(equipment(live(s)).damage).toBe('d6+1');
     const sword = s.inventory.weapons.find((w) => w.type === 'Longsword')!;
     sword.enchantment = { ref: 'mm:aetheric-blade', name: 'Aetheric Blade' };
-    s.inventory.wielded = [sword.id, ''];
+    s.inventory.equipped.main = sword.id; s.inventory.equipped.off = '';
     expect(equipment(live(s)).damage).toBe('d6+3');
   });
 
@@ -106,7 +106,7 @@ describe('magic item effects', () => {
     const gun = newWeapon(mm, 'Crossbow');
     gun.enchantment = { ref: 'mm:firearm', name: 'Firearm', rarity: 'uncommon' };
     s.inventory.weapons.push(gun);
-    s.inventory.wielded = [gun.id, gun.id];
+    s.inventory.equipped.main = gun.id; s.inventory.equipped.off = gun.id;
     const g = equipment(live(s));
     expect(g.damage).toBe('d6+2d6');
     expect(g.damageTypes).toBe('piercing, 2d6 thunder');
@@ -120,7 +120,7 @@ describe('magic item effects', () => {
   it('gives a magic weapon its fixed rarity\'s dice (2E)', () => {
     const s = createSheet({ rules: 'mm', name: 'D', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
     const sword = s.inventory.weapons.find((w) => w.type === 'Longsword')!;
-    s.inventory.wielded = [sword.id, ''];
+    s.inventory.equipped.main = sword.id; s.inventory.equipped.off = '';
     // A sheet that still names a rarity gets the file's fixed one back.
     sword.enchantment = { ref: 'mm:flametongue', name: 'Flametongue', rarity: 'legendary' };
     const back = readSheet(JSON.parse(JSON.stringify(s)));
@@ -134,7 +134,7 @@ describe('magic item effects', () => {
     const s = warrior();
     const spear = newWeapon(rulesFor('mm'), 'Spear');
     s.inventory.weapons = [spear];
-    s.inventory.wielded = [spear.id, spear.id];
+    s.inventory.equipped.main = spear.id; s.inventory.equipped.off = spear.id;
     s.inventory.weapons[0].enchantment = { ref: 'mm:aetheric-blade', name: 'Aetheric Blade' };
     expect(equipment(live(s)).damageTypes).toBe('piercing or aetheric');
   });

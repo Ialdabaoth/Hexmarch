@@ -33,13 +33,13 @@ Every file starts with the same header (`format`, `version`, `id`, `rules`, and 
 
 - **Export JSON** on a sheet writes the whole character. Below it, **Export one part only** writes a file with the header and that one part (Stats, Gear, Knowledge, or Name, portrait and notes). A gear file carries the custom equipment it uses.
 - **Load a part** on a sheet, or Import on the Party tab, reads any of these files. The parts in the file replace the same parts of the character with that `id`; the parts it leaves out stay as they are. A file without `stats` needs the character to be on the device already.
-- **Export all** writes `{ "format": "hexmarch-characters", "version": 5, "characters": [ ... ] }`, each one a whole character. Import accepts any of these, so sheets can also be written or edited by hand.
+- **Export all** writes `{ "format": "hexmarch-characters", "version": 6, "characters": [ ... ] }`, each one a whole character. Import accepts any of these, so sheets can also be written or edited by hand.
 - Older files, with every field at the top level (version 3 and before), still import. The device keeps its own copy in that flat layout.
 
 ```json
 {
   "format": "hexmarch-character",
-  "version": 5,
+  "version": 6,
   "id": "c0ffee00-0000-4000-8000-000000000001",
   "rules": "mm",
   "flavor": {
@@ -76,8 +76,7 @@ Every file starts with the same header (`format`, `version`, `id`, `rules`, and 
       { "id": "w2", "ref": "mm:dagger", "name": "Dagger" },
       { "id": "w3", "ref": "mm:dagger", "name": "Grandmother's dagger", "bonus": 1 }
     ],
-    "worn": "a1",
-    "wielded": ["w3", "w2"],
+    "equipped": { "armor": "a1", "main": "w3", "off": "w2" },
     "items": [
       { "id": "i1", "ref": "mm:lockpicking-tools", "name": "Lockpicking tools" },
       { "id": "i2", "ref": "mm:dungeoneers-kit", "name": "Dungeoneer's kit" },
@@ -169,10 +168,12 @@ Field names below are the ones inside each part (`inventory.armor` is `gear.armo
     "prepared": [{ "ref": "mm:bless", "magic": "Bless", "spent": false }]
   }
   ```
-- `inventory.armor`, `inventory.weapons` and `inventory.items` are items. `worn` is the `id` of the armor
-  being worn and `wielded` holds the `id`s of the weapons in the main and off hands
-  (`""` for an empty hand; the same `id` twice for a medium weapon held two-handed).
-  See below.
+- `inventory.armor`, `inventory.weapons` and `inventory.items` are items. `equipped` maps each slot the
+  rules define (rules.json `"slots"`: e9-core has `main`, `off`, `armor`, `crown`,
+  `amulet`, `ringL`, `ringR`, `belt`, `boots`) to the `id` of the item in it. An empty
+  slot is left out; a weapon held in both hands has its `id` in both hand slots.
+  Version 5 sheets, with `worn` (armor id) and `wielded` (main and off hand ids), are
+  read into `equipped` once. See below.
 - `id` is optional; importing a sheet with the same `id` updates that character
   instead of adding a copy.
 - `campaign`: the id of the campaign the character was made for; left out for
@@ -228,7 +229,7 @@ ruleset's equipment file and adds the reference.
 
 The off hand can hold a shield or a light melee weapon (which adds its d6 to the main
 hand's damage), as long as the main hand isn't using both hands. A medium weapon held
-two-handed has its `id` in both places in `wielded`.
+two-handed has its `id` in both hand slots of `equipped`.
 
 Version 2 sheets, which copied every number into the sheet and listed other equipment
 as plain names, still import: items whose numbers match the equipment file get a

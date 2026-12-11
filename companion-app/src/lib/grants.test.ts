@@ -26,20 +26,20 @@ describe('weapons granted by prepared magic', () => {
     const c = wizard();
     slots(c).push({ ref: missile.ref, magic: missile.name, circle: missile.circle ?? 1, spent: false });
     slots(c).push({ ref: missile.ref, magic: missile.name, circle: missile.circle ?? 1, spent: false });
-    const g = grantedWeapons(c.rules.getClass(c.classId), c.data);
+    const g = grantedWeapons(c.rules, c.rules.getClass(c.classId), c.data);
     expect(g.length).toBe(2);
     expect(g[0].ranged).toBe(true);
     expect(g[0].name).toMatch(/^Magic Missile \(/);
     expect(new Set(g.map((w) => w.id)).size).toBe(2);
     slots(c)[1].spent = true;
-    expect(grantedWeapons(c.rules.getClass(c.classId), c.data).length).toBe(1);
+    expect(grantedWeapons(c.rules, c.rules.getClass(c.classId), c.data).length).toBe(1);
   });
 
   it('a choice sets the damage, and is kept on the sheet', () => {
     const c = wizard();
     const pick = ray.choices![ray.choices!.length - 1];
     slots(c).push({ ref: ray.ref, magic: ray.name, circle: ray.circle ?? 1, spent: false, choice: pick.id });
-    const [w] = grantedWeapons(c.rules.getClass(c.classId), c.data);
+    const [w] = grantedWeapons(c.rules, c.rules.getClass(c.classId), c.data);
     expect(w.damage).toBe(pick.damage);
     expect(preparedName(ray.name, ray, pick.id)).toBe(`${ray.name} (${pick.name})`);
     const back = readSheet(JSON.parse(JSON.stringify(writeSheet(c.data))));
@@ -50,11 +50,11 @@ describe('weapons granted by prepared magic', () => {
     const c = wizard();
     slots(c).push({ ref: missile.ref, magic: missile.name, circle: missile.circle ?? 1, spent: false });
     const w = heldWeapons(c).find((x) => x.id.startsWith('grant:'))!;
-    c.data.inventory.wielded = [w.id, ''];
+    c.data.inventory.equipped.main = w.id;
     const g = equipment(c);
     expect(g.main?.id).toBe(w.id);
     expect(g.damageTypes.toLowerCase()).toContain(String(missile.grants![0].damage).toLowerCase());
-    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(c.data)))).inventory.wielded[0]).toBe(w.id);
+    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(c.data)))).inventory.equipped.main).toBe(w.id);
     slots(c)[0].spent = true;
     expect(equipment(c).main).toBeUndefined();
   });

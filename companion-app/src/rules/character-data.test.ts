@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import e9 from '../../../modules/e9-core/rules.json';
 import { ABILITIES, ATTITUDES, NPC_TRAITS, Ruleset, TALENTS, abilityFromRoll, attitudeFromRoll, loyaltyStep, rulesFor } from './rules';
-import { WORN_SLOTS } from '../lib/gear';
 import { DAMAGE_TYPES } from '../equipment/equipment';
 
 // Heph 2026-12-08: nothing hard-coded. Abilities, skills, scores, attitudes, NPC traits and worn slots come from
@@ -14,7 +13,7 @@ describe('character data from rules.json', () => {
     expect(TALENTS).toHaveLength(12);
     expect(ATTITUDES).toEqual(['Hostile', 'Unfriendly', 'Indifferent', 'Friendly', 'Helpful']);
     expect(NPC_TRAITS).toHaveLength(6);
-    expect(WORN_SLOTS.map((s) => s.id)).toEqual(['crown', 'amulet', 'ringL', 'ringR', 'belt', 'boots']);
+    expect(rulesFor('e9').itemSlots.map((s) => s.id)).toEqual(['crown', 'amulet', 'ringL', 'ringR', 'belt', 'boots']);
     expect([3, 8, 12, 18].map((t) => abilityFromRoll(t))).toEqual([-3, -1, 0, 3]);
     expect([2, 7, 12].map((t) => attitudeFromRoll(t))).toEqual(['Hostile', 'Indifferent', 'Helpful']);
     expect(['Helpful', 'Friendly', 'Hostile'].map((a) => loyaltyStep(a))).toEqual(['easy', 'normal', undefined]);

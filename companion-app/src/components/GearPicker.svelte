@@ -2,63 +2,72 @@
   import { app } from '../lib/app.svelte';
   import { heldWeapons, type Character } from '../lib/character';
   import { isGranted } from '../lib/grants';
-  import { defense, eitherGrip, fitsMainHand, fitsOffHand, twoHandsOnly, type WeaponItem } from '../lib/gear';
+  import { armorWornOf, defense, eitherGrip, fitsMainHand, fitsOffHand, handsOf, setArmorWorn, setHands, twoHandsOnly, type WeaponItem } from '../lib/gear';
+  import { fillName } from '../rules/names';
 
-  // Choose what to wear, or what goes in each hand, from what the character carries.
-  // With a medium weapon in the main hand, leaving the off hand empty means holding the
-  // weapon two-handed, so the off hand offers that instead of "Empty hand".
-  let { character: c, slot, onclose, inline = false }: { character: Character; slot: 'armor' | 'main' | 'off'; onclose: () => void; inline?: boolean } = $props();
+  // Fill one of the rules' slots (rules.json "slots") that holds a weapon (a hand) or armor, from what the character
+  // carries (and, for a hand, what its magic grants). The slot names itself, its empty choice and why an item can't
+  // go in it. With a weapon in the first hand that can be held one- or two-handed, the second hand offers holding it
+  // in both (the slot's "together") instead of being empty.
+  let { character: c, slot, onclose, inline = false }: { character: Character; slot: string; onclose: () => void; inline?: boolean } = $props();
 
   type Choice = { id: string; name: string; detail: string; ok: boolean; on: boolean };
 
   let inv = $derived(c.data.inventory);
+  let def = $derived(c.rules.slot(slot));
+  let isArmor = $derived(def?.holds === 'armor');
+  let hand = $derived(c.rules.handSlots.findIndex((s) => s.id === slot));
+  let hands = $derived(handsOf(c.rules, inv.equipped));
   // Carried weapons, then those prepared magic or magic items grant (Magic Missile).
   let weapons = $derived(heldWeapons(c));
-  let main = $derived(weapons.find((w) => w.id === inv.wielded[0]));
+  let main = $derived(weapons.find((w) => w.id === hands[0]));
   // A main weapon that can be held one- or two-handed: an empty off hand means both hands on it.
   let mediumMain = $derived(!!main && !main.shield && eitherGrip(c.rules, main));
-  // The rules' hand slots (rules.json "slots": E9's main hand, then off hand) name themselves and their choices.
-  let def = $derived(slot === 'armor' ? undefined : c.rules.handSlots[slot === 'main' ? 0 : 1]);
-  let title = $derived(slot === 'armor' ? 'Wear armor' : def?.label ?? slot);
-  let current = $derived(slot === 'armor' ? inv.worn : slot === 'main' ? inv.wielded[0] : inv.wielded[1]);
-  let noneLabel = $derived(slot === 'armor' ? 'No armor' : slot === 'off' && mediumMain && def?.together ? def.together : def?.empty ?? '—');
-  let noneOn = $derived(!current || (slot === 'off' && mediumMain && current === main?.id));
+  let title = $derived(def?.label ?? slot);
+  let current = $derived(isArmor ? armorWornOf(c.rules, inv.equipped) : hands[hand] ?? '');
+  let noneLabel = $derived(hand === 1 && mediumMain && def?.together ? def.together : def?.empty ?? '—');
+  let noneOn = $derived(!current || (hand === 1 && mediumMain && current === main?.id));
+  let words = $derived(c.rules.hands.words ?? {});
 
   let choices = $derived.by((): Choice[] => {
-    if (slot === 'armor') {
-      return inv.armor.map((a) => ({ id: a.id, name: a.name, detail: `${a.type}, defense ${defense(c.rules, a)}`, ok: true, on: a.id === inv.worn }));
+    if (isArmor) {
+      return inv.armor.map((a) => ({ id: a.id, name: a.name, detail: fillName(def?.detail ?? '{type}', { type: a.type, defense: defense(c.rules, a) }), ok: true, on: a.id === current }));
     }
     // The main-hand weapon isn't offered for the off hand.
-    return weapons.filter((w) => slot === 'main' || w.id !== main?.id).map((w) => ({
+    return weapons.filter((w) => hand === 0 || w.id !== main?.id).map((w) => ({
       id: w.id,
       name: w.name,
       detail: describe(w),
-      ok: slot === 'main' ? fitsMainHand(c.rules, w) : fitsOffHand(c.rules, main, [inv.wielded[0], ''], w),
+      ok: hand === 0 ? fitsMainHand(c.rules, w) : fitsOffHand(c.rules, main, [hands[0], ''], w),
       on: w.id === current
     }));
   });
 
+  // The slot's "detail" format: {shield}, {size}, {attack}, {grip}, {bonus} and {granted}, in the rules' words.
   function describe(w: WeaponItem) {
-    if (w.shield) return 'shield';
-    const parts: string[] = [w.size, w.ranged ? 'ranged' : 'melee'];
-    if (isGranted(w.id)) parts.push('from magic');
-    if (twoHandsOnly(c.rules, w)) parts.push('two hands');
-    if (w.bonus) parts.push(`+${w.bonus}`);
-    return parts.join(', ');
+    return fillName(def?.detail ?? '{size}', {
+      shield: w.shield ? words.shield : '',
+      size: w.shield ? '' : w.size,
+      attack: w.shield ? '' : w.ranged ? words.ranged : words.melee,
+      grip: twoHandsOnly(c.rules, w) ? words.two : '',
+      bonus: w.bonus ? `+${w.bonus}` : '',
+      granted: isGranted(w.id) ? words.granted : ''
+    });
   }
 
   function choose(id = '') {
-    if (slot === 'armor') {
-      inv.worn = id;
-    } else if (slot === 'main') {
+    const e = inv.equipped;
+    if (isArmor) {
+      setArmorWorn(c.rules, e, id);
+    } else if (hand === 0) {
       const next = weapons.find((w) => w.id === id);
       // Keep the off-hand item if it still fits; otherwise a weapon that can go two-handed does.
-      const off = weapons.find((w) => w.id === inv.wielded[1] && w.id !== inv.wielded[0]);
+      const off = weapons.find((w) => w.id === hands[1] && w.id !== hands[0]);
       const keepOff = off && off.id !== id && fitsOffHand(c.rules, next, [id, ''], off);
-      inv.wielded = [id, keepOff ? off.id : next && !next.shield && eitherGrip(c.rules, next) ? id : ''];
+      setHands(c.rules, e, [id, keepOff ? off.id : next && !next.shield && eitherGrip(c.rules, next) ? id : '']);
     } else {
       // "Empty" with a main weapon that can go two-handed means both hands on it.
-      inv.wielded = [inv.wielded[0], id || (mediumMain ? inv.wielded[0] : '')];
+      setHands(c.rules, e, [hands[0], id || (mediumMain ? hands[0] : '')]);
     }
     app.persist();
     onclose();
@@ -73,7 +82,7 @@
 <!-- inline: inside a module's quick popup (layout/quick-*.html), which brings its own frame. -->
 <div class="scrim no-print" class:inline role="presentation" onclick={() => !inline && onclose()}>
   <div class="box" class:card={!inline} class:inline role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true} aria-label={title} tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
-    <div class="small muted">{c.name} · {title.toLowerCase()}</div>
+    <div class="small muted">{c.name} · {title}</div>
     <div class="list">
       {#each choices as g}
         <button class="choice" class:on={g.on} disabled={!g.ok} onclick={() => choose(g.id)}>
@@ -84,7 +93,7 @@
         <span>{noneLabel}</span>
       </button>
     </div>
-    {#if !choices.length}<p class="small muted">Nothing to {slot === 'armor' ? 'wear' : 'wield'} yet.</p>{/if}
+    {#if !choices.length && def?.none}<p class="small muted">{def.none}</p>{/if}
     <div class="row">
       <button class="ghost grow" onclick={editGear}>Add or edit gear</button>
       <button class="primary grow" onclick={onclose}>Done</button>

@@ -3,7 +3,7 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import type { Character } from '../lib/character';
-  import { armorStats, defense, grips, itemId, newArmor, newItem, newWeapon, weaponStats, type ArmorItem, type WeaponItem } from '../lib/gear';
+  import { armorStats, armorWornOf, defense, grips, handsOf, itemId, setArmorWorn, setHands, newArmor, newItem, newWeapon, weaponStats, type ArmorItem, type WeaponItem } from '../lib/gear';
   import { entryRarities, fixedRarity, RARITIES, resolveItem, type EquipmentItem } from '../equipment/equipment';
   import EnchantmentField from './EnchantmentField.svelte';
   import type { ArmorType } from '../rules/rules';
@@ -47,7 +47,7 @@
     if (!addArmorType) return;
     const item = newArmor(c.rules, addArmorType as ArmorType);
     inv.armor.push(item);
-    if (!inv.worn) inv.worn = item.id;
+    if (!armorWornOf(c.rules, inv.equipped)) setArmorWorn(c.rules, inv.equipped, item.id);
     addArmorType = '';
     save();
   }
@@ -88,13 +88,14 @@
 
   function removeArmor(id: string) {
     inv.armor = inv.armor.filter((a) => a.id !== id);
-    if (inv.worn === id) inv.worn = '';
+    if (armorWornOf(c.rules, inv.equipped) === id) setArmorWorn(c.rules, inv.equipped, '');
     save();
   }
 
   function removeWeapon(id: string) {
     inv.weapons = inv.weapons.filter((w) => w.id !== id);
-    inv.wielded = [inv.wielded[0] === id ? '' : inv.wielded[0], inv.wielded[1] === id ? '' : inv.wielded[1]];
+    const h = handsOf(c.rules, inv.equipped);
+    setHands(c.rules, inv.equipped, [h[0] === id ? '' : h[0], h[1] === id ? '' : h[1]]);
     save();
   }
 
@@ -103,13 +104,14 @@
     save();
   }
 
-  const held = (id: string) => (inv.wielded[0] === id ? c.rules.handSlots[0]?.label.toLowerCase() ?? '' : inv.wielded[1] === id ? c.rules.handSlots[1]?.label.toLowerCase() ?? '' : '');
-  const hands = (w: WeaponItem) => (grips(c.rules, w).length > 1 ? 'one or two hands' : grips(c.rules, w)[0] === 'two' ? 'two hands' : 'one hand');
-  const weaponLabel = (k: EquipmentItem) => `${k.name} (${k.shield ? 'shield' : `${k.size}${k.ranged ? ' ranged' : ''}`})`;
+  const held = (id: string) => { const h = handsOf(c.rules, inv.equipped); return h[0] === id ? c.rules.handSlots[0]?.label.toLowerCase() ?? '' : h[1] === id ? c.rules.handSlots[1]?.label.toLowerCase() ?? '' : ''; };
+  const words = $derived(c.rules.hands.words ?? {});
+  const hands = (w: WeaponItem) => (grips(c.rules, w).length > 1 ? words.either : grips(c.rules, w)[0] === 'two' ? words.two : words.one) ?? '';
+  const weaponLabel = (k: EquipmentItem) => `${k.name} (${k.shield ? words.shield : `${k.size}${k.ranged ? ` ${words.ranged}` : ''}`})`;
   const cost = (k: EquipmentItem) => (k.cost !== undefined ? ` · ${k.cost} ${file.currency ?? ''}`.trimEnd() : '');
 
   function weaponLine(w: WeaponItem): string {
-    const parts: string[] = [w.shield ? 'shield' : `${w.size}${w.ranged ? ' ranged' : ''}`, hands(w)];
+    const parts: string[] = [w.shield ? words.shield : `${w.size}${w.ranged ? ` ${words.ranged}` : ''}`, hands(w)];
     if (w.reach) parts.push(`reach ${w.reach}`);
     if (w.range) parts.push(`${w.ranged ? 'range' : 'thrown'} ${w.range}`);
     parts.push(`enc. ${w.encumbrance}`);
@@ -122,7 +124,7 @@
   <div class="item card">
     <div class="row top">
       <input class="name" bind:value={a.name} onchange={save} aria-label="Armor name" />
-      {#if inv.worn === a.id}<span class="tag">worn</span>{/if}
+      {#if armorWornOf(c.rules, inv.equipped) === a.id}<span class="tag">worn</span>{/if}
       <button class="ghost" aria-label="Remove armor" onclick={() => removeArmor(a.id)}>✕</button>
     </div>
     {#if linked(a.ref)}

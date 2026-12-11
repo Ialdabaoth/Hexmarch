@@ -8,7 +8,7 @@ import {
   RARITIES, resolveMagic,
   type Amount, type DamageKind, type DamageType, type EffectTarget, type MagicEffect, type MagicEntry
 } from '../equipment/equipment';
-import type { Enchantment, WeaponItem } from './gear';
+import { armorWornOf, handsOf, type Enchantment, type WeaponItem } from './gear';
 import type { SheetData } from './sheet';
 
 export type Slot = 'armor' | 'main' | 'off' | 'carried';
@@ -60,10 +60,11 @@ function effectsOf(item: { name: string; enchantment?: Enchantment }, slot: Slot
 }
 
 // Everything in effect: worn armor, what's in hand, and the rest of the pack.
-export function activeEffects(inv: SheetData['inventory']): ActiveEffect[] {
-  const worn = inv.armor.find((a) => a.id === inv.worn);
-  const main = inv.weapons.find((w) => w.id === inv.wielded[0]);
-  const off = inv.weapons.find((w) => w.id === inv.wielded[1] && w.id !== main?.id);
+export function activeEffects(rules: Ruleset, inv: SheetData['inventory']): ActiveEffect[] {
+  const [mainId, offId] = handsOf(rules, inv.equipped);
+  const worn = inv.armor.find((a) => a.id === armorWornOf(rules, inv.equipped));
+  const main = inv.weapons.find((w) => w.id === mainId);
+  const off = inv.weapons.find((w) => w.id === offId && w.id !== main?.id);
   return [
     ...(worn ? effectsOf(worn, 'armor') : []),
     ...(main ? effectsOf(main, 'main') : []),
@@ -102,10 +103,10 @@ export class Magic {
     readonly main?: WeaponItem
   ) {}
 
-  static of(inv: SheetData['inventory']) {
-    const worn = inv.armor.find((a) => a.id === inv.worn);
-    const main = inv.weapons.find((w) => w.id === inv.wielded[0]);
-    return new Magic(activeEffects(inv), { armor: worn?.type ?? 'none' }, main);
+  static of(rules: Ruleset, inv: SheetData['inventory']) {
+    const worn = inv.armor.find((a) => a.id === armorWornOf(rules, inv.equipped));
+    const main = inv.weapons.find((w) => w.id === handsOf(rules, inv.equipped)[0]);
+    return new Magic(activeEffects(rules, inv), { armor: worn?.type ?? 'none' }, main);
   }
 
   // The highest bonus and the worst penalty to one thing, from effects without a condition.

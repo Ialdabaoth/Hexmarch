@@ -123,7 +123,7 @@
     save();
   }
 
-  let pickingGear = $state<'armor' | 'main' | 'off' | null>(null);
+  let pickingGear = $state<string | null>(null);
 
   async function remove() {
     await app.remove(id);
@@ -196,7 +196,7 @@
           <button onclick={() => adjustHp(1)} aria-label="Heal 1 HP">+</button>
         </div>
       </div>
-      <button class="pickbox" onclick={() => (pickingGear = 'armor')}>
+      <button class="pickbox" onclick={() => (pickingGear = c!.rules.armorSlot?.id ?? null)}>
         <span class="small muted">Armor</span>
         <strong>{gear.defense || '—'}</strong>
         <span class="small">{gear.worn?.name ?? 'None worn'}</span>
@@ -213,11 +213,11 @@
 
   {#snippet hands(_value?: unknown)}
   <div class="grid2 hands">
-    <button class="pickbox" onclick={() => (pickingGear = 'main')}>
+    <button class="pickbox" onclick={() => (pickingGear = c!.rules.handSlots[0]?.id ?? null)}>
       <span class="small muted">{c!.rules.handSlots[0]?.label}</span>
       <strong>{gear.main?.name ?? c!.rules.handSlots[0]?.empty}</strong>
     </button>
-    <button class="pickbox" disabled={twoHandsOnly(c!.rules, gear.main)} onclick={() => (pickingGear = 'off')}>
+    <button class="pickbox" disabled={twoHandsOnly(c!.rules, gear.main)} onclick={() => (pickingGear = c!.rules.handSlots[1]?.id ?? null)}>
       <span class="small muted">{c!.rules.handSlots[1]?.label}</span>
       <strong>{gear.bothHands ? c!.rules.handSlots[1]?.both : gear.off?.name ?? c!.rules.handSlots[1]?.empty}</strong>
     </button>

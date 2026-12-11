@@ -166,7 +166,7 @@ describe('equipment references (format version 3)', () => {
     const sword = s.inventory.weapons.find((x) => x.type === 'Longsword')!;
     sword.bonus = 1;
     const saved = writeSheet(s) as any;
-    expect(saved.version).toBe(5);
+    expect(saved.version).toBe(6);
     expect(saved.inventory.weapons.find((x: { id: string }) => x.id === sword.id)).toEqual({ id: sword.id, ref: 'mm:longsword', name: 'Longsword', bonus: 1 });
     expect(saved.inventory.armor[0]).toEqual({ id: s.inventory.armor[0].id, ref: 'mm:heavy-armor', name: 'Plate armor' });
     expect(JSON.stringify(saved.inventory)).not.toMatch(/"size"|"encumbrance"|"properties"/);

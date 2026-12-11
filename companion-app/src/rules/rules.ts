@@ -421,6 +421,9 @@ export interface HandsRules {
   // With nothing in the main hand.
   unarmed?: { dice: string; add?: string; offhand?: boolean };
   offhandDice?: string;
+  // The words the hand pickers use: shield, melee, ranged, two (a two-handed weapon), granted (from magic), and the
+  // full editor's one/two/either hands.
+  words?: Record<string, string>;
 }
 // Where the character holds or wears things (rules.json "slots", Heph 2026-12-11: the module decides). A slot
 // "holds" weapons (the hands), and "accepts" what its formula allows, reading the item as item.size, item.ranged,
@@ -430,7 +433,8 @@ export interface HandsRules {
 export interface SlotDef {
   id: string;
   label: string;
-  holds?: 'weapon';
+  // weapon = a hand (weapons and shields), armor = armor worn, item = a carried item worn (item.form: ring, ...).
+  holds?: 'weapon' | 'armor' | 'item';
   group?: string;
   accepts?: string;
   empty?: string;
@@ -441,6 +445,10 @@ export interface SlotDef {
   // A short word for it in lists ("main"), and for an item filling the whole group ("both hands").
   short?: string;
   twohanded?: string;
+  // How a choice in its picker is described, with {tokens} (rules/names.ts): a hand's {shield} {size} {attack} {grip}
+  // {bonus} {granted}, armor's {type} {defense}. "none": shown when nothing carried can go in it.
+  detail?: string;
+  none?: string;
 }
 
 // How heavy a load gets: each state starts past its formula (encumbered past half your capacity).
@@ -634,7 +642,6 @@ export interface RulesetOptions {
   attitudes?: AttitudeRules;
   retinue?: RetinueRules;
   npcTraits?: string[][];
-  wornSlots?: { id: string; label: string; form: string }[];
   // Damage types and the elements an elemental item can take (layered key by key).
   damage?: { types?: string[]; elements?: string[] };
   // The game's name on a printed sheet, when it isn't the ruleset's name.
@@ -808,6 +815,10 @@ export class Ruleset {
   get slots(): SlotDef[] { return this.options.slots ?? []; }
   // The slots that hold weapons, in order: E9's main hand, then off hand.
   get handSlots(): SlotDef[] { return this.slots.filter((s) => s.holds === 'weapon'); }
+  // Where armor is worn (E9: one suit), and where worn magic items go (crown, amulet, rings ...).
+  get armorSlot(): SlotDef | undefined { return this.slots.find((s) => s.holds === 'armor'); }
+  get itemSlots(): SlotDef[] { return this.slots.filter((s) => s.holds === 'item'); }
+  slot(id: string): SlotDef | undefined { return this.slots.find((s) => s.id === id); }
   // Whether a slot's "accepts" formula lets the item in (no formula: anything).
   accepts(slot: SlotDef | undefined, item: Record<string, unknown>): boolean {
     if (!slot) return false;

@@ -2,7 +2,7 @@
 // (stats, gear, knowledge, flavor, as in CHARACTER_FORMAT.md version 4) and the root's derived values
 // under d.*. E9 and Materia Mundi keep their own rules engine (rules.ts), so d.* is that engine's
 // results as plain data; a root with only derive.json fills d.* from its tables instead.
-import { WORN_SLOTS, damage as dice, grips, itemLabel, twoHandsOnly, type WeaponItem } from '../gear';
+import { damage as dice, grips, handsOf, itemLabel, twoHandsOnly, type WeaponItem } from '../gear';
 import { byCircle, entriesOf, listEntries, resourcesOf } from '../resources';
 import type { SheetView } from '../render';
 import { writeParts, type Preparation } from '../sheet';
@@ -44,7 +44,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const blocked = !!v.magicBlockedBy;
 
   const [mainSlot, offSlot] = v.c.rules.handSlots;
-  const held = (w: WeaponItem) => (inv.wielded[0] === w.id ? (inv.wielded[1] === w.id || twoHandsOnly(v.c.rules, w) ? mainSlot?.twohanded ?? '' : mainSlot?.short ?? '') : inv.wielded[1] === w.id ? offSlot?.short ?? '' : '');
+  const hands = handsOf(v.c.rules, inv.equipped);
+  const held = (w: WeaponItem) => (hands[0] === w.id ? (hands[1] === w.id || twoHandsOnly(v.c.rules, w) ? mainSlot?.twohanded ?? '' : mainSlot?.short ?? '') : hands[1] === w.id ? offSlot?.short ?? '' : '');
   const weaponDamage = (w: WeaponItem) => (w.shield ? 'shield' : grips(rules, w).map((x) => dice(rules, w, undefined, x === 'two', (f) => rules.formula(f, meOf(v.c)))).filter((d, i, all) => all.indexOf(d) === i).join(' / '));
   const reach = (w: WeaponItem) => (w.ranged ? `range ${w.range}` : [w.reach ? `reach ${w.reach}` : '', w.range ? `thrown ${w.range}` : ''].filter(Boolean).join(', '));
   const rules = v.c.rules;
@@ -128,8 +129,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     cardItems: inv.items.slice(0, 5).map((i) => ({ label: itemLabel(i) })),
     cardItemsMore: inv.items.length > 5 ? `+${inv.items.length - 5} more` : '',
     // What each worn slot holds, by slot id (d.worn.ringR).
-    worn: Object.fromEntries(WORN_SLOTS.map((s) => [s.id, inv.items.find((i) => i.id === inv.equipped?.[s.id])?.name ?? ''])),
-    equipped: WORN_SLOTS.map((s) => ({ id: s.id, label: s.label, name: inv.items.find((i) => i.id === inv.equipped?.[s.id])?.name ?? '' })),
+    worn: Object.fromEntries(v.c.rules.itemSlots.map((s) => [s.id, inv.items.find((i) => i.id === inv.equipped[s.id])?.name ?? ''])),
+    equipped: v.c.rules.itemSlots.map((s) => ({ id: s.id, label: s.label, name: inv.items.find((i) => i.id === inv.equipped[s.id])?.name ?? '' })),
     weapons: inv.weapons.map((w) => ({
       label: w.name + (held(w) ? ` (${held(w)})` : ''),
       damage: weaponDamage(w),
