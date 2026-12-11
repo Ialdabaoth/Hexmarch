@@ -52,7 +52,7 @@ footer { margin-top: 24px; text-align: center; }
   </section>
 
   <section id="table">
-    <h2><span class="tip" tabindex="0" title="Your own small server: a free Cloudflare Worker under your own account, set up once for all your campaigns. It publishes to GitHub for Scribe without a pasted key, runs your Discord bot, and reads what was posted while your apps were closed. Its address and app secret stay on this device.">Your table server</span> <span class="small muted">(for referees)</span></h2>
+    <h2><span class="tip" tabindex="0" title="Your own small server: a free Cloudflare Worker under your own account, set up once for all your campaigns. It hosts your campaigns for your players (no GitHub needed), runs your Discord bot, and reads what was posted while your apps were closed. Its address and app secret stay on this device.">Your table server</span> <span class="small muted">(for referees)</span></h2>
     <div id="table-none">
       <ol class="small">
         <li><a href="https://deploy.workers.cloudflare.com/?url=https://github.com/Ialdabaoth/hexmarch-worker" target="_blank" rel="noopener">Deploy your table server</a> on Cloudflare: sign in or make a free account, keep the name, and press
@@ -60,7 +60,7 @@ footer { margin-top: 24px; text-align: center; }
         <li>When it's done, press <span class="tip" tabindex="0" title="On the Worker's page in Cloudflare. If its page says nothing is there yet, open Settings › Domains &amp; Routes and Enable workers.dev, then try again.">Visit</span> from this device: the first browser to open it claims it. Press <b>Open Hexmarch</b> there to come back here.</li>
       </ol>
       <details class="small"><summary>Already have one?</summary>
-        <input id="table-url" type="url" placeholder="https://hexmarch-table.you.workers.dev" autocomplete="off" aria-label="Table server address" style="width:100%;font:inherit;padding:4px">
+        <input id="table-url" type="url" placeholder="https://hexmarch-worker.you.workers.dev" autocomplete="off" aria-label="Table server address" style="width:100%;font:inherit;padding:4px">
         <a id="table-open" class="button quiet" target="_blank" rel="noopener" hidden title="Its page hands the address and app secret back to this page">Open its setup page</a>
       </details>
     </div>

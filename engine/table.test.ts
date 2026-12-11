@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { githubStore } from './adapters';
+import { githubStore, servicesFor, tableStore, upload } from './adapters';
 import { readTableHash, tableChannels, tableCheck, tablePublishKey, tableServer, tableSetupLink, tableUrl, tableWebhook } from './table';
 
 const SECRET = 'hxt_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
@@ -64,5 +64,25 @@ describe('table server', () => {
     expect(await tableWebhook(SERVER, ch.id, 'Kells', b.f)).toBe('https://discord.com/api/webhooks/9/tk');
     expect(b.asked[0].body).toEqual({ action: 'discord-webhook', channel: ch.id, name: 'Kells', secret: SECRET });
     await expect(tableWebhook(SERVER, ch.id, 'K', answering({ ok: false, error: 'Manage Webhooks' }).f)).rejects.toThrow(/Manage Webhooks/);
+  });
+});
+
+describe('campaigns hosted on the table server', () => {
+  it('reads from <url>/c/<campaign>/', () => {
+    const sv = servicesFor(tableStore('https://hexmarch-worker.me.workers.dev/', 'kells-1422'));
+    expect(sv.pointer).toBe('https://hexmarch-worker.me.workers.dev/c/kells-1422/campaign.json');
+    expect(sv.read).toBe('https://hexmarch-worker.me.workers.dev/c/kells-1422/snapshot.json');
+    expect(() => tableStore('nope', 'k')).toThrow();
+    expect(() => tableStore(SERVER.url, '../k')).toThrow();
+  });
+  it('publishes both files with the app secret', async () => {
+    const { f, asked } = answering({ ok: true });
+    await upload(tableStore(SERVER.url, 'kells'), SECRET, { 'campaign.json': { a: 1 }, 'snapshot.json': { b: 2 } }, 'x', f);
+    expect(asked[0].url).toBe(SERVER.url + '/api');
+    expect(asked[0].body).toEqual({ action: 'publish', campaign: 'kells', files: { 'campaign.json': { a: 1 }, 'snapshot.json': { b: 2 } }, secret: SECRET });
+  });
+  it('says when the server is too old', async () => {
+    const { f } = answering({ ok: false, error: 'unknown action "publish"' });
+    await expect(upload(tableStore(SERVER.url, 'kells'), SECRET, { 'campaign.json': {}, 'snapshot.json': {} }, 'x', f)).rejects.toThrow(/older/);
   });
 });

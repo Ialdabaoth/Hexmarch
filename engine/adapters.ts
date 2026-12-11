@@ -7,6 +7,8 @@
 //   gitlab       the same on GitLab (Heph 2026-11-17: a GitLab-specific adapter, not git over a proxy that would see the
 //                key): a public project written through the Files API with a fine-grained personal access token;
 //                players read through the API's raw-file address, which other sites may read (gitlab.com's /-/raw/ may not)
+//   table        the referee's own table server (table.ts, Heph 2026-12-11: "having the worker distribute to the
+//                players feels ideal"): it keeps the files and serves them at <worker>/c/<campaign>/<file>; no GitHub
 //   apps-script  the referee's own Google Apps Script web app (script below), which keeps the files in a Drive folder
 //                of theirs and serves them back; no Google Cloud project or OAuth client (WORKFLOWS.md, Heph 2026-11-08)
 //
@@ -14,8 +16,9 @@
 // kept apart from the campaign record (key "publish-secret:<id>") so it never travels in links between apps.
 
 import { PublishError, type Services } from './publish';
+import { tablePublish, tableUrl } from './table';
 
-export type StoreKind = 'manual' | 'github' | 'gitlab' | 'apps-script';
+export type StoreKind = 'table' | 'manual' | 'github' | 'gitlab' | 'apps-script';
 
 export interface GithubStore {
   kind: 'github';
@@ -42,11 +45,17 @@ export interface AppsScriptStore {
   // The web app's /exec address.
   url: string;
 }
+export interface TableStore {
+  kind: 'table';
+  // The table server's address, without a trailing slash; the app secret stays on the device (TABLE_SERVER).
+  url: string;
+  campaign: string;
+}
 export interface ManualStore {
   kind: 'manual';
   folder: string;
 }
-export type Store = ManualStore | GithubStore | GitlabStore | AppsScriptStore;
+export type Store = TableStore | ManualStore | GithubStore | GitlabStore | AppsScriptStore;
 
 const FILES = ['campaign.json', 'snapshot.json'] as const;
 export type FileName = (typeof FILES)[number];
@@ -89,6 +98,13 @@ export function gitlabStore(project: string, dir = '', branch = 'main', host = '
 const glPath = (store: GitlabStore, name: string) => `${store.dir ? store.dir + '/' : ''}${name}`;
 const glApi = (store: GitlabStore) => `${store.host}/api/v4/projects/${encodeURIComponent(store.project)}`;
 
+export function tableStore(url: string, campaign: string): TableStore {
+  const u = tableUrl(url);
+  if (!u) throw new PublishError('Set up your table server first.');
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(campaign) || campaign.includes('..')) throw new PublishError("This campaign's id won't work as an address on your table server.");
+  return { kind: 'table', url: u, campaign };
+}
+
 export function appsScriptStore(url: string): AppsScriptStore {
   let u: URL;
   try {
@@ -104,6 +120,8 @@ export function appsScriptStore(url: string): AppsScriptStore {
 // Where players read each file.
 export function fileUrl(store: Store, name: FileName): string {
   switch (store.kind) {
+    case 'table':
+      return `${store.url}/c/${encodeURIComponent(store.campaign)}/${name}`;
     case 'manual':
       return new URL(name, store.folder.replace(/\/?$/, '/')).href;
     case 'github':
@@ -288,6 +306,11 @@ async function appsScriptPut(store: AppsScriptStore, key: string, files: Record<
 // Puts both files where players read them. Returns false for the Manual adapter, whose files the referee uploads.
 export async function upload(store: Store, secret: string, files: Record<FileName, unknown>, message = 'Publish campaign', f: typeof fetch = fetch): Promise<boolean> {
   if (store.kind === 'manual') return false;
+  if (store.kind === 'table') {
+    if (!secret.trim()) throw new PublishError('Set up your table server in Hexmarch from this device first.');
+    await tablePublish({ url: store.url, secret }, store.campaign, files, f);
+    return true;
+  }
   if (!secret.trim()) throw new PublishError(store.kind === 'github' ? 'Paste your GitHub key first.' : store.kind === 'gitlab' ? 'Paste your GitLab key first.' : "Paste your script's key first.");
   if (store.kind === 'github') await githubPut(store, secret, files, message, f);
   else if (store.kind === 'gitlab') await gitlabPut(store, secret, files, message, f);
