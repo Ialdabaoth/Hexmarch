@@ -4,7 +4,7 @@
   // Scribe builds the campaign and saves it on this device, and this page publishes it.
   import { untrack } from 'svelte';
   import {
-    BACKLOG_SCRIPT, BACKLOG_URLS, BOT_TOKENS, TABLE_SERVER, appsScriptCode, appsScriptStore, backlogUrls, botAppId, botTokens, githubStore, gitlabStore,
+    BACKLOG_SCRIPT, BACKLOG_URLS, BOT_TOKENS, TABLE_SERVER, appsScriptCode, appsScriptStore, backlogUrls, botAppId, botTokens, githubStore, gitlabStore, tableStore,
     idbGet, idbSet, inviteLink as botInviteLink, isBacklogUrl, isWebhook, newKey, pingChoice, pingFrom, publishOnDevice, publishSecret, readBacklog,
     readTableHash, savePublishSecret, savedCampaign, secretFor, servicesFor, staticServices, tableChannels, tableCheck, tableServer, tableSetupLink,
     tableWebhook, testBot, testPost, testUpload, upload, webhookInfo, withBacklogUrl, withBotToken,
@@ -123,9 +123,9 @@
   });
   // Where Publish puts the files (Scribe 0.6: adapters): the referee's own GitHub repo (preferred, Heph 2026-11-10),
   // Google Drive through their own Apps Script, or by hand as before.
-  let storeKind = $state<StoreKind>('github');
+  let storeKind = $state<StoreKind>('table');
   // The tooltip on Where to host explains the choice picked (Heph 2026-11-15: one dropdown instead of radio buttons).
-  const STORE_TIPS: Record<StoreKind, string> = {"github": "GitHub is a free, open-source repository that anyone can use. It is unaffiliated with Hexmarch, so your files will always be yours. Hexmarch will provide step-by-step instructions for setting up your campaign.", "gitlab": "GitLab is a free alternative to GitHub that works the same way. It is unaffiliated with Hexmarch, so your files will always be yours. Hexmarch will provide step-by-step instructions for setting up your campaign.", "apps-script": "Google Drive is a popular file storage service that comes with any GMail account. Hexmarch will walk you through setting up an Apps Script, which will give Hexmarch limited access to the files on your Drive that Hexmarch will use to share your campaign with players and co-referees.", "manual": "If you have your own website or server, Hexmarch can simply hand you the campaign files and let you place them somewhere that your players and co-referees can access them."};
+  const STORE_TIPS: Record<StoreKind, string> = {"table": "Your own table server keeps the campaign files and hands them to your players. Nothing else to sign up for. Pick GitHub instead for a campaign several referees share.", "github": "GitHub is a free, open-source repository that anyone can use. It is unaffiliated with Hexmarch, so your files will always be yours. Hexmarch will provide step-by-step instructions for setting up your campaign.", "gitlab": "GitLab is a free alternative to GitHub that works the same way. It is unaffiliated with Hexmarch, so your files will always be yours. Hexmarch will provide step-by-step instructions for setting up your campaign.", "apps-script": "Google Drive is a popular file storage service that comes with any GMail account. Hexmarch will walk you through setting up an Apps Script, which will give Hexmarch limited access to the files on your Drive that Hexmarch will use to share your campaign with players and co-referees.", "manual": "If you have your own website or server, Hexmarch can simply hand you the campaign files and let you place them somewhere that your players and co-referees can access them."};
   let scriptUrl = $state('');
   // Repository = the referee's GitHub username / the repository name (step 2 suggests one from the campaign name).
   let ghUser = $state('');
@@ -222,13 +222,13 @@
     const post = postKind === 'none' ? '' : postUrl;
     if (postKind === 'discord' && post.trim() && !isWebhook(post)) throw new Error("That isn't a whole Discord webhook address. Copy it again with Copy Webhook URL.");
     const sv = storeKind === 'manual' ? staticServices(folder, post) : servicesFor(
-          storeKind === 'github' ? githubStore(ghRepo, ghDir, ghBranch, ghVia === 'table' ? 'table' : undefined) : storeKind === 'gitlab' ? gitlabStore(glProject, glDir, glBranch, glSite) : appsScriptStore(scriptUrl),
+          storeKind === 'table' ? tableStore(table?.url ?? '', campaignKey) : storeKind === 'github' ? githubStore(ghRepo, ghDir, ghBranch, ghVia === 'table' ? 'table' : undefined) : storeKind === 'gitlab' ? gitlabStore(glProject, glDir, glBranch, glSite) : appsScriptStore(scriptUrl),
           post
         );
     if (ping === null) throw new Error("That isn't a Discord user or role ID. With Developer Mode on, right-click or long-press the person or role and Copy User ID or Copy Role ID.");
     return ping && post ? { ...sv, ping } : sv;
   }
-  const storeReady = $derived(storeKind === 'manual' ? !!folder : storeKind === 'github' ? !!ghRepo && (ghVia === 'table' ? !!tableGithub?.ready : !!secret) : storeKind === 'gitlab' ? !!glProject && !!secret : !!scriptUrl && !!secret);
+  const storeReady = $derived(storeKind === 'table' ? !!table : storeKind === 'manual' ? !!folder : storeKind === 'github' ? !!ghRepo && (ghVia === 'table' ? !!tableGithub?.ready : !!secret) : storeKind === 'gitlab' ? !!glProject && !!secret : !!scriptUrl && !!secret);
   async function copyScript() {
     try {
       await navigator.clipboard.writeText(appsScriptCode(scriptKey));
@@ -277,7 +277,7 @@
     justPublished = false;
     try {
       const sv = services();
-      const viaTable = sv.store?.kind === 'github' && sv.store.via === 'table';
+      const viaTable = sv.store?.kind === 'table' || (sv.store?.kind === 'github' && sv.store.via === 'table');
       if (sv.store && sv.store.kind !== 'manual' && !viaTable) await savePublishSecret(campaignKey, secret);
       publishing = true;
       const key = sv.store ? await secretFor(campaignKey, sv.store) : '';
@@ -331,11 +331,19 @@
       {:else}
         <div class="field"><button type="button" class="tip" data-tip={STORE_TIPS[storeKind]}>Where to host</button>
           <select bind:value={storeKind} aria-label="Where to host">
-            <option value="github">GitHub (preferred)</option>
+            <option value="table">My table server (recommended)</option>
+            <option value="github">GitHub (for shared campaigns)</option>
             <option value="gitlab">GitLab</option>
             <option value="apps-script">Google Drive</option>
             <option value="manual">My Own Host</option>
           </select></div>
+        {#if storeKind === 'table'}
+          <p class="small">
+            {#if !table}Set up your <button type="button" class="tip" data-tip="Your own free Cloudflare Worker, set up once for all your campaigns. This page sees it as soon as it is set up on this device.">table server</button> <a href="#table">below</a> first.
+            {:else if tableError}<span class="bad">{tableError}</span>
+            {:else}Your table server keeps the campaign files; players read them from <code>{table.url}/c/{campaignKey}/</code>.{/if}
+          </p>
+        {/if}
         {#if storeKind === 'github'}
           <ol class="small gh">
             <li>

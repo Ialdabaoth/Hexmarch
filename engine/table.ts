@@ -122,3 +122,11 @@ export async function tablePublishKey(server: TableServer, owner: string, repo: 
   if (!r.ok || !r.token) throw new PublishError(`Your table server couldn't get a publish key: ${r.error ?? 'no answer'}`);
   return r.token;
 }
+
+// A campaign's files kept on the table server itself (Heph 2026-12-11): players read them at <url>/c/<campaign>/<file>.
+export async function tablePublish(server: TableServer, campaign: string, files: Record<string, unknown>, f: typeof fetch = fetch): Promise<void> {
+  const r = await call<{ files?: string[] }>(server, { action: 'publish', campaign, files }, f);
+  if (r.auth === false) throw new PublishError(REFUSED);
+  if (r.error && /unknown action/.test(r.error)) throw new PublishError('Your table server is older than campaign hosting. In Cloudflare, open the Worker\'s repository on GitHub and sync it with the template, or deploy a new one.');
+  if (!r.ok) throw new PublishError(`Your table server couldn't keep the files: ${r.error ?? 'no answer'}`);
+}

@@ -230,12 +230,13 @@ export async function publishSecret(id: string): Promise<string> {
 }
 export const savePublishSecret = (id: string, secret: string) => idbSet(secretKey(id), secret.trim());
 
-// The key to publish with: a fresh 1-hour key from the referee's table server when the GitHub store says so, else
+// The key to publish with: the table server's app secret for a campaign it hosts, a fresh 1-hour key from the referee's table server when the GitHub store says so, else
 // the pasted one kept on this device.
 export async function secretFor(id: string, store: Store, f: typeof fetch = fetch): Promise<string> {
-  if (store.kind !== 'github' || store.via !== 'table') return publishSecret(id);
+  if (store.kind !== 'table' && (store.kind !== 'github' || store.via !== 'table')) return publishSecret(id);
   const server = tableServer(await idbGet(TABLE_SERVER));
   if (!server) throw new PublishError("This device doesn't know your table server yet. Set it up in Hexmarch, the apps' front page, from this device.");
+  if (store.kind === 'table') return server.secret;
   return tablePublishKey(server, store.owner, store.repo, f);
 }
 
