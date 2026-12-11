@@ -58,4 +58,5 @@ label.opt.greyed { cursor: not-allowed; } label.opt.greyed > input, label.opt.gr
 .tip-body.lines > span { display: block; }
 .tip-body .met { color: var(--met); } .tip-body .met::before { content: "✓ "; }
 .tip-body .unmet { color: var(--unmet); } .tip-body .unmet::before { content: "✗ "; }
-ol.history { margin: 6px 0 0; padding-left: 1.4em; } ol.history li { margin: 6px 0; }
+ul.history { margin: 0; padding: 8px 0 8px 1.2em; border-bottom: 1px dashed var(--line); } ul.history li { margin: 3px 0; } ul.history .when { font-size: .8em; margin-left: 6px; }
+.row.note { margin-top: 8px; }
