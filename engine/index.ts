@@ -13,3 +13,5 @@ export * from './handoff';
 export * from './gateway';
 export * from './backlog';
 export * from './table';
+export * from './device';
+export * from './webhook';

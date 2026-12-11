@@ -1,4 +1,4 @@
-// Discord as the campaign's mailbox, set up from Scribe (Heph 2026-11-12: "creating a discord bot" needs a very
+// Discord as the campaign's mailbox (moved from Scribe to the engine for Hexmarch, 2026-12-11), set up first in Scribe (Heph 2026-11-12: "creating a discord bot" needs a very
 // straightforward flow-through). A channel webhook is all players need: their Companions post requests to it,
 // mentioning the campaign's ping so Discord itself notifies the referee (engine readPing, Hexmarch #64). The referee's
 // own bot, which hears those posts live while the Companion is open, is set up here too (engine/gateway.ts).

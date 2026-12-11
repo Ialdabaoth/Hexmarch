@@ -1,0 +1,46 @@
+/* Scribe's styles for the Hosting and Communication steps, kept to the Deploy section (it came over from Scribe). */
+#deploy {
+  --met: #8fd18f; --unmet: #ff9c8a;
+  @media (prefers-color-scheme: dark) { --met: #2e7d32; --unmet: #9b2c1c; }
+  h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+  .small { font-size: .875rem; }
+  .muted { color: var(--muted); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 0 0 14px; }
+  label.opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  label.opt:first-of-type { border-top: 0; }
+  label.opt input { margin-top: .3rem; }
+  input[type=text], input[type=url], input[type=password], input[type=number], select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 10px; margin-top: 8px; }
+  button, a.button { font: inherit; color: var(--bg); background: var(--accent); border: 0; border-radius: 6px; padding: 7px 12px; cursor: pointer; text-decoration: none; display: inline-block; margin: 4px 6px 0 0; }
+  button.quiet, a.button.quiet { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  .bad { color: var(--bad); }
+  ul.problems { margin: .3rem 0 0; padding-left: 1.2rem; }
+  details summary { cursor: pointer; }
+  h3 { font-size: 1rem; margin: 14px 0 4px; }
+  button:disabled { opacity: .5; cursor: default; }
+  label.field, div.field { display: block; margin: 8px 0; }
+  ul.test { margin: 6px 0 0; padding-left: 1.2em; } ul.test .ok { color: var(--ink); } ul.test .ok::marker { content: "✓ "; } ul.test .bad::marker { content: "✗ "; }
+  /* Tooltips (Heph 2026-11-10: explanations move into tooltips). Hover on a computer, tap on a phone (focus). */
+  .tip { position: relative; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; outline: none; }
+  .tip::after, .tip > .tip-body { position: absolute; left: 0; top: calc(100% + 6px); z-index: 10; width: max-content; max-width: min(320px, 70vw); padding: 8px 10px; border-radius: 6px; background: var(--ink); color: var(--card); font-size: .85rem; font-weight: normal; line-height: 1.4; white-space: normal; text-decoration: none; box-shadow: 0 2px 8px rgb(0 0 0 / .25); opacity: 0; visibility: hidden; transition: opacity .12s; pointer-events: none; }
+  button.tip { all: unset; position: relative; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+  button.tip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .tip::after { content: attr(data-tip); }
+  /* A tooltip with formatting (e.g. a bold button name) is a .tip-body span inside the .tip instead of data-tip. */
+  .tip > .tip-body { display: block; text-align: left; }
+  .tip:hover::after, .tip:focus::after, summary:focus .tip::after, .tip:hover > .tip-body, .tip:focus > .tip-body { opacity: 1; visibility: visible; }
+  .files { margin-top: 12px; } .files summary { cursor: pointer; font-weight: 600; } .files ul { margin: 6px 0 0; padding-left: 20px; } .files li { margin: 4px 0; }
+  .files a { color: var(--accent); }
+  .starts { margin: -4px 0 8px 30px; font-size: .95rem; } .starts summary { cursor: pointer; color: var(--accent); } .starts ul { margin: 4px 0 0; padding-left: 18px; } .starts li { margin: 4px 0; }
+  ol.gh li { margin: 0 0 10px; }
+  ol.gh li.stuck { outline: 2px solid var(--bad, #b00); outline-offset: 2px; border-radius: 4px; }
+  ol.gh label.field { margin: 4px 0 0; }
+  .choices { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
+  .choices label { display: inline-flex; align-items: center; gap: 4px; }
+  /* Optional rules: a greyed checkbox can't be checked yet; its tooltip lists requires: and conflicts: lines. */
+  label.opt.greyed { cursor: not-allowed; } label.opt.greyed > input, label.opt.greyed strong, label.opt.greyed .muted { opacity: .5; }
+  .tip-body.lines > span { display: block; }
+  .tip-body .met { color: var(--met); } .tip-body .met::before { content: "✓ "; }
+  .tip-body .unmet { color: var(--unmet); } .tip-body .unmet::before { content: "✗ "; }
+  .deploy-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+}

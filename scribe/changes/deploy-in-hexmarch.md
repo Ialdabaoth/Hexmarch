@@ -1,0 +1,1 @@
+**Deploy in Hexmarch** (Heph 2026-12-11: "Scribe builds, Hexmarch deploys"). Hosting, Publish and the Discord steps moved to Hexmarch, the apps' front page; Scribe's last step is now a **Deploy in Hexmarch** button that opens them for this campaign. Parties made in the embedded Atlas still publish again by themselves after the first publish.
