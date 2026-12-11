@@ -83,7 +83,7 @@ async function showCampaigns() {
         + `<a class="button quiet" href="?deploy=${encodeURIComponent(c.id)}" title="Where the campaign's files are hosted, Publish, and where players' requests and rolls go">Deploy</a>` : '') + `</li>`;
   };
   $('campaigns').innerHTML = (list.length ? list.map(row).join('') : '<li class="muted small">No campaigns on this device yet.</li>')
-    + `<li class="${cur === null ? 'current' : ''}"><b>No campaign</b><br><span class="small muted">The apps offer every module this device has.</span><br>`
+    + `<li class="${cur === null ? 'current' : ''}"><b>All local data</b><br><span class="small muted">The apps offer every module this device has.</span><br>`
     + `<button class="quiet" data-pick="" data-open="companion">Companion</button><button class="quiet" data-pick="" data-open="atlas">Atlas</button></li>`;
 }
 // the last pick per campaign, on this device (a convenience: the apps read hexmarch-current, not this)
