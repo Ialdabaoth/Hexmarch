@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campaignLink, campaignMessage, playFor, scribeRecord, withRefereeInvitation, type SavedCampaign } from './device';
+import { buildEntry, campaignLink, campaignMessage, playFor, scribeRecord, withRefereeInvitation, type SavedCampaign } from './device';
 import type { Built } from './campaign';
 
 describe('saving on this device', () => {
@@ -52,5 +52,15 @@ describe('back address after an Update link', () => {
     expect(backUrl('../', here)).toBe('https://ialdabaoth.github.io/Hexmarch/');
     expect(backUrl('https://evil.example/', here)).toBeNull();
     expect(backUrl(undefined, here)).toBeNull();
+  });
+});
+
+describe('history', () => {
+  const lock = (mods: [string, string][]) => ({ format: 'hexmarch-lock/1' as const, module: 'kells', modules: mods.map(([id, version]) => ({ id, version, hash: '' })) });
+  it('records how a build changed the modules', () => {
+    const now = new Date('2026-12-11T18:00:00Z');
+    expect(buildEntry(undefined, lock([['mm-core', '0.2.0']]), false, now)).toEqual({ kind: 'built', at: now.toISOString(), modules: ['mm-core 0.2.0'], added: ['mm-core 0.2.0'], removed: [], changed: [], restarted: false });
+    const e = buildEntry(lock([['mm-core', '0.2.0'], ['hansa', '0.1.0']]), lock([['mm-core', '0.3.0'], ['isle-of-mists', '0.4.17']]), true, now);
+    expect(e).toMatchObject({ added: ['isle-of-mists 0.4.17'], removed: ['hansa 0.1.0'], changed: ['mm-core 0.2.0 → 0.3.0'], restarted: true });
   });
 });

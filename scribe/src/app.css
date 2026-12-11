@@ -58,3 +58,4 @@ label.opt.greyed { cursor: not-allowed; } label.opt.greyed > input, label.opt.gr
 .tip-body.lines > span { display: block; }
 .tip-body .met { color: var(--met); } .tip-body .met::before { content: "✓ "; }
 .tip-body .unmet { color: var(--unmet); } .tip-body .unmet::before { content: "✗ "; }
+ol.history { margin: 6px 0 0; padding-left: 1.4em; } ol.history li { margin: 6px 0; }

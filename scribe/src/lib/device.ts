@@ -9,7 +9,7 @@
 
 import type { Built } from './campaign';
 import type { RootChoice } from './rules';
-import { checkUpload, envelope, pointer, publishParts, snapshot, upload, PublishError, TABLE_SERVER, tablePublishKey, tableServer, type Envelope, type UploadReport, type Pointer, type Services, type Snapshot, type Store } from '../../../engine';
+import { checkUpload, envelope, pointer, publishParts, snapshot, upload, PublishError, TABLE_SERVER, tablePublishKey, tableServer, type Envelope, type Lockfile, type UploadReport, type Pointer, type Services, type Snapshot, type Store } from '../../../engine';
 
 export const SCRIBE_FORMAT = 'hexmarch-scribe-campaign';
 
@@ -80,6 +80,35 @@ export interface Saved {
   link: string;
   wroteState: boolean;
 }
+
+// History (Heph 2026-12-11): what has happened to a campaign on this device, newest last, kept as history:<id>.
+// A build records how its modules changed from the build before (and whether play started again); a publish
+// records the revision players got.
+export type HistoryEntry =
+  | { kind: 'built'; at: string; modules: string[]; added: string[]; removed: string[]; changed: string[]; restarted: boolean }
+  | { kind: 'published'; at: string; revision: number };
+
+export function buildEntry(before: Lockfile | undefined, after: Lockfile, restarted: boolean, now = new Date()): HistoryEntry {
+  const was = new Map((before?.modules ?? []).map((m) => [m.id, m.version]));
+  const is = new Map(after.modules.map((m) => [m.id, m.version]));
+  return {
+    kind: 'built',
+    at: now.toISOString(),
+    modules: after.modules.map((m) => `${m.id} ${m.version}`),
+    added: [...is].filter(([id]) => !was.has(id)).map(([id, v]) => `${id} ${v}`),
+    removed: [...was].filter(([id]) => !is.has(id)).map(([id, v]) => `${id} ${v}`),
+    changed: [...is].filter(([id, v]) => was.has(id) && was.get(id) !== v).map(([id, v]) => `${id} ${was.get(id)} → ${v}`),
+    restarted
+  };
+}
+
+export async function campaignHistory(id: string): Promise<HistoryEntry[]> {
+  const h = await idbGet(`history:${id}`);
+  return Array.isArray(h) ? (h as HistoryEntry[]) : [];
+}
+async function addHistory(id: string, e: HistoryEntry): Promise<void> {
+  await idbSet(`history:${id}`, [...(await campaignHistory(id)), e].slice(-500));
+}
 export async function saveOnDevice(built: Built, root: RootChoice, site: string, replaceState: (revision: number) => boolean): Promise<Saved> {
   const rec = scribeRecord(built, root, site);
   const link = campaignLink(rec.id);
@@ -88,6 +117,9 @@ export async function saveOnDevice(built: Built, root: RootChoice, site: string,
   const had = (await idbGet(`state:${rec.id}`)) as { revision?: number } | undefined;
   const wroteState = !had || replaceState(Number(had.revision) || 0);
   if (wroteState) await idbSet(`state:${rec.id}`, built.state);
+  const entry = buildEntry(kept?.lock, built.lock, wroteState && !!had);
+  // building again with nothing changed adds nothing to History
+  if (!kept || entry.kind !== 'built' || entry.added.length || entry.removed.length || entry.changed.length || entry.restarted) await addHistory(rec.id, entry);
   await idbSet('invitations', withRefereeInvitation(await idbGet('invitations'), link, String(built.manifest.title ?? rec.id)));
   return { link, wroteState };
 }
@@ -182,6 +214,7 @@ export async function publishOnDevice(
   const record: SavedCampaign = { ...rec, services, published: { revision: snap.revision, at: snap.published } };
   await idbSet(`scribe-campaign:${id}`, record);
   await idbSet(`published:${id}`, { pointer: ptr, snapshot: snap }); // what the Test button compares the folder with
+  await addHistory(id, { kind: 'published', at: snap.published, revision: snap.revision });
   return { pointer: ptr, snapshot: snap, record };
 }
 
