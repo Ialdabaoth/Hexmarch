@@ -10,7 +10,7 @@ import { ensureHoldings, holdersOf, resourcesOf, type Holding, type Holdings } f
 import { kindLevels, nextTrack, tracks } from './dualclass';
 import {
   type Enchantment, armorStats, bookEntries, compactArmor, compactItem, compactWeapon, defaultLoadout, eitherGrip, itemId, matchesRef, newArmor, newItem, newWeapon, parseKit,
-  weaponStats, WORN_SLOTS, type ArmorItem, type CarriedItem, type Hands, type WeaponItem, type WornSlot
+  weaponStats, setArmorWorn, setHands, type ArmorItem, type CarriedItem, type Equipped, type WeaponItem
 } from './gear';
 import { DAMAGE_TYPES, isBuiltIn, RARITIES, entryRarities, fixedRarity, magicLevel, magicLevels, resolveMagic, resolveItem, type MagicEntry, type MagicSystem, type Rarity } from '../equipment/equipment';
 import {
@@ -25,7 +25,7 @@ export const FORMAT = 'hexmarch-character';
 // Version 4 adds knowledge and writes exported files in four parts (creature-parts.ts).
 // Version 5 keeps a class's lists and pools under "resources", by their rules ids, instead of
 // inventory.book and inventory.prepared.
-export const FORMAT_VERSION = 5;
+export const FORMAT_VERSION = 6;
 
 // Something one creature knows, dated by the session it was learned in (WORKFLOWS.md, "Knowledge
 // per creature"). It points into a module by id: a 100-ft hex, a place slug or a handout, or is a note.
@@ -61,7 +61,7 @@ export type LevelupEntry = { level: number; hp: number; feat?: string; class?: C
 
 export type Abilities = Record<AbilityId, number>;
 
-export type { ArmorItem, WeaponItem, CarriedItem, Hands };
+export type { ArmorItem, WeaponItem, CarriedItem, Equipped };
 
 // An entry in a spellbook, prayer book, craftbook or a druid's known glamours. `ref`
 // points at the equipment file ("mm:fireball"); `magic` is its name, or anything written
@@ -133,12 +133,10 @@ export interface SheetData {
   inventory: {
     armor: ArmorItem[];
     weapons: WeaponItem[];
-    // Ids of the armor being worn and the weapons in each hand; "" for none.
-    worn: string;
-    wielded: Hands;
     items: CarriedItem[];
-    // Magic items worn, by slot: the id of the carried item. Missing when nothing is worn.
-    equipped?: Partial<Record<WornSlot, string>>;
+    // What fills each of the rules' slots (rules.json "slots": hands, armor, worn magic items), by slot id: the id of
+    // a carried weapon, armor or item. Before version 6, "worn" and "wielded" held the armor and the hands.
+    equipped: Equipped;
   };
   // Attributes picked or written that the rules don't derive, by id (a priest's domain of faith: "Life").
   attributes?: Record<string, string | number | boolean>;
@@ -354,7 +352,7 @@ export function createSheet(d: DraftCharacter): SheetData {
     abilities: Object.fromEntries(rules.abilities.map((a) => [a.id, entry(a.id)])),
     inventory: {
       ...kit,
-      ...defaultLoadout(rules, kit.armor, kit.weapons)
+      equipped: defaultLoadout(rules, kit.armor, kit.weapons)
     },
     resources: ensureHoldings(cls, {}),
     ...(d.attributes && Object.keys(d.attributes).length ? { attributes: { ...d.attributes } } : {}),
@@ -688,20 +686,26 @@ function readEnchantment(rules: Ruleset, v: unknown): Enchantment | undefined {
   return e;
 }
 
-// Worn magic items: keep only the slots we know, and only ids that are strings.
-function readEquipped(raw: unknown): Partial<Record<WornSlot, string>> | undefined {
-  if (typeof raw !== 'object' || raw === null) return undefined;
-  const out: Partial<Record<WornSlot, string>> = {};
-  for (const s of WORN_SLOTS) {
+function readInventory(rules: Ruleset, inv: any): SheetData['inventory'] {
+  const gear = readGear(rules, inv);
+  const items: CarriedItem[] = (Array.isArray(inv.items) ? inv.items : []).flatMap((x: unknown) => readItem(rules, x));
+  return { armor: gear.armor, weapons: gear.weapons, items, equipped: { ...gear.equipped, ...readWornItems(rules, inv.equipped, items) } };
+}
+
+// What fills the worn-item slots: only the rules' item slots, and only ids of carried items.
+function readWornItems(rules: Ruleset, raw: unknown, items: CarriedItem[]): Equipped {
+  const out: Equipped = {};
+  if (typeof raw !== 'object' || raw === null) return out;
+  for (const s of rules.itemSlots) {
     const id = (raw as Record<string, unknown>)[s.id];
-    if (typeof id === 'string' && id) out[s.id] = id;
+    if (typeof id === 'string' && items.some((i) => i.id === id)) out[s.id] = id;
   }
   return out;
 }
 
 // Version 1 had armor as { rating, worn } and weapons as { name, damage, range };
 // those become items, worn and wielded as before.
-function readGear(rules: Ruleset, inv: any): Pick<SheetData['inventory'], 'armor' | 'weapons' | 'worn' | 'wielded'> {
+function readGear(rules: Ruleset, inv: any): Pick<SheetData['inventory'], 'armor' | 'weapons'> & { equipped: Equipped } {
   const legacy = inv.armor && !Array.isArray(inv.armor);
   const armor: ArmorItem[] = legacy
     ? Number(inv.armor.rating) > 0 || text(inv.armor.worn)
@@ -716,18 +720,25 @@ function readGear(rules: Ruleset, inv: any): Pick<SheetData['inventory'], 'armor
     if (item.ref && resolveItem(item.ref) && !matchesRef(item)) delete item.ref;
     return item;
   });
-  if (legacy || !Array.isArray(inv.wielded)) {
-    const loadout = defaultLoadout(rules, armor, weapons);
-    return { armor, weapons, worn: armor[0]?.id ?? '', wielded: loadout.wielded };
+  // Version 6 keeps everything worn and held by the rules' slot ids ("equipped"); before, "worn" was the armor and
+  // "wielded" the two hands. Older sheets are read into slots once (Heph 2026-12-11; remove with the next version).
+  const old = Array.isArray(inv.wielded);
+  const raw: Record<string, unknown> = typeof inv.equipped === 'object' && inv.equipped ? inv.equipped : {};
+  if (legacy || (!old && !rules.slots.some((s) => s.holds !== 'item' && s.id in raw))) {
+    return { armor, weapons, equipped: defaultLoadout(rules, armor, weapons) };
   }
+  const [h0, h1] = rules.handSlots;
   // A granted weapon (lib/grants.ts) isn't carried: its id stays, and empties the hand once nothing grants it.
   const has = (list: { id: string }[], id: unknown) => (typeof id === 'string' && (list.some((g) => g.id === id) || id.startsWith('grant:')) ? id : '');
-  const main = has(weapons, inv.wielded[0]);
-  let off = has(weapons, inv.wielded[1]);
+  const main = has(weapons, old ? inv.wielded[0] : raw[h0?.id ?? '']);
+  let off = has(weapons, old ? inv.wielded[1] : raw[h1?.id ?? '']);
   // The same id in both hands means a weapon held two-handed by choice; only one that can go either way can be.
   const mainWeapon = weapons.find((w) => w.id === main);
   if (off && off === main && !(mainWeapon && !mainWeapon.shield && eitherGrip(rules, mainWeapon))) off = '';
-  return { armor, weapons, worn: has(armor, inv.worn), wielded: [main, off] };
+  const equipped: Equipped = {};
+  setHands(rules, equipped, [main, off]);
+  setArmorWorn(rules, equipped, has(armor, old ? inv.worn : raw[rules.armorSlot?.id ?? '']));
+  return { armor, weapons, equipped };
 }
 
 function circle(v: unknown): number {
@@ -846,11 +857,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
     ...(typeof f.form === 'string' && f.form.trim() ? { form: f.form.trim() } : {}),
     class: { name: cls.id, xp: Number.isInteger(f.class.xp) && f.class.xp >= 0 ? f.class.xp : 0, levelups, ...(second ? { second } : {}) },
     abilities,
-    inventory: {
-      ...readGear(rules, inv),
-      items: (Array.isArray(inv.items) ? inv.items : []).flatMap((x: unknown) => readItem(rules, x)),
-      equipped: readEquipped(inv.equipped)
-    },
+    inventory: readInventory(rules, inv),
     resources: readHoldings(rules, cls, f.resources),
     ...(readAttributes(f.attributes) ? { attributes: readAttributes(f.attributes) } : {}),
     followers: (Array.isArray(f.followers) ? f.followers : []).map((x: any) => {
@@ -883,8 +890,7 @@ export function writeSheet(d: SheetData): object {
       ...inv,
       armor: inv.armor.map(compactArmor),
       weapons: inv.weapons.map(compactWeapon),
-      items: inv.items.map((i) => ({ ...compactItem(i), ...(i.entries ? { entries: i.entries.map((b) => compactMagic(rules, b)) } : {}) })),
-      ...(inv.equipped ? { equipped: inv.equipped } : {})
+      items: inv.items.map((i) => ({ ...compactItem(i), ...(i.entries ? { entries: i.entries.map((b) => compactMagic(rules, b)) } : {}) }))
     },
     resources: Object.fromEntries(Object.entries(d.resources).map(([id, h]) => [id, Array.isArray(h) ? h.map((b) => ('tag' in b && b.tag ? { tag: b.tag, circle: b.circle, spent: (b as Preparation).spent } : compactMagic(rules, b))) : h]))
   };

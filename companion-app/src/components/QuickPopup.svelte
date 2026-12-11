@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Character } from '../lib/character';
   import type { SheetView } from '../lib/render';
-  import type { WornSlot } from '../lib/gear';
   import type { Layout } from '../lib/layout/layouts';
   import { sheetScope } from '../lib/layout/sheet-scope';
   import LayoutNodes from './layout/LayoutNodes.svelte';
@@ -28,10 +27,10 @@
 
 {#snippet hpEditor()}<HpEditor character={c} inline {onclose} />{/snippet}
 {#snippet xpEditor()}<XpEditor character={c} inline {onclose} />{/snippet}
-{#snippet armorPicker()}<GearPicker character={c} slot="armor" inline {onclose} />{/snippet}
-{#snippet mainPicker()}<GearPicker character={c} slot="main" inline {onclose} />{/snippet}
-{#snippet offPicker()}<GearPicker character={c} slot="off" inline {onclose} />{/snippet}
-{#snippet wornPicker(slot: unknown)}<EquipPicker character={c} {...{ slot: slot as WornSlot }} inline {onclose} />{/snippet}
+<!-- A rules slot (hexmarch-slot): a worn item's picker, or the one for hands and armor. -->
+{#snippet slotPicker(id: string)}
+  {#if c.rules.slot(id)?.holds === 'item'}<EquipPicker character={c} slot={id} inline {onclose} />{:else}<GearPicker character={c} slot={id} inline {onclose} />{/if}
+{/snippet}
 {#snippet prepPicker(circle: unknown)}<PrepPicker character={c} circle={Number(circle)} inline {onclose} />{/snippet}
 
 <div class="scrim no-print" role="presentation" onclick={onclose}>
@@ -39,7 +38,7 @@
     <LayoutNodes
       nodes={lay.surfaces[`quick-${quick}`] ?? []}
       {scope}
-      frame={{ actions: {}, value, widgets: { 'hp-editor': hpEditor, 'xp-editor': xpEditor, 'armor-picker': armorPicker, 'main-picker': mainPicker, 'off-picker': offPicker, 'worn-picker': wornPicker, 'prep-picker': prepPicker } }}
+      frame={{ actions: {}, value, slot: slotPicker, widgets: { 'hp-editor': hpEditor, 'xp-editor': xpEditor, 'prep-picker': prepPicker } }}
     />
     <button class="ghost full" onclick={onfull}>Full editor ›</button>
   </div>

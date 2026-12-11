@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { damage, defaultLoadout, fitsOffHand, gearLoad, grips, magicFormOf, newWeapon, parseKit, slotsFor, usesBothHands, type CarriedItem } from './gear';
+import { damage, defaultLoadout, handsOf, fitsOffHand, gearLoad, grips, magicFormOf, newWeapon, parseKit, slotsFor, usesBothHands, type CarriedItem } from './gear';
 import { Character, carrying, defaultTalents, equipment, freshState } from './character';
 import { createSheet, readSheet } from './sheet';
 import { rulesFor } from '../rules/rules';
@@ -59,8 +59,7 @@ describe('gear', () => {
 
   it('holds a lone medium weapon two-handed to start', () => {
     const kit = parseKit(mm, 'Quarterstaff, medium armor');
-    const { wielded } = defaultLoadout(mm, kit.armor, kit.weapons);
-    expect(wielded).toEqual([kit.weapons[0].id, kit.weapons[0].id]);
+    expect(handsOf(mm, defaultLoadout(mm, kit.armor, kit.weapons))).toEqual([kit.weapons[0].id, kit.weapons[0].id]);
   });
 
   it('counts armor, heavy weapons, shields and polearms toward the load', () => {
@@ -85,7 +84,7 @@ describe('gear', () => {
 
   it('prefers a melee weapon in the main hand', () => {
     const kit = parseKit(mm, 'Light crossbow, two daggers, light armor');
-    const { wielded } = defaultLoadout(mm, kit.armor, kit.weapons);
+    const wielded = handsOf(mm, defaultLoadout(mm, kit.armor, kit.weapons));
     expect(wielded.map((id) => kit.weapons.find((w) => w.id === id)?.type)).toEqual(['Dagger', 'Dagger']);
   });
 
@@ -102,10 +101,21 @@ describe('gear', () => {
     delete v1.inventory.wielded;
     const back = readSheet(v1);
     expect(back.inventory.armor).toMatchObject([{ name: 'Chain shirt', type: 'medium' }]);
-    expect(back.inventory.worn).toBe(back.inventory.armor[0].id);
+    expect(back.inventory.equipped.armor).toBe(back.inventory.armor[0].id);
     expect(back.inventory.weapons[0]).toMatchObject({ type: 'Longsword', size: 'medium' });
     expect(back.inventory.weapons[1]).toMatchObject({ name: 'Sling', ranged: true });
-    expect(back.inventory.wielded[0]).toBe(back.inventory.weapons[0].id);
+    expect(back.inventory.equipped.main).toBe(back.inventory.weapons[0].id);
+  });
+
+  it('reads a version 5 sheet\'s worn armor and wielded weapons into slots once', () => {
+    const s = createSheet({ name: 'Old5', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
+    const v5 = JSON.parse(JSON.stringify(s));
+    const { main, off, armor, ...rest } = v5.inventory.equipped;
+    v5.version = 5;
+    v5.inventory.worn = armor ?? '';
+    v5.inventory.wielded = [main ?? '', off ?? ''];
+    v5.inventory.equipped = rest;
+    expect(readSheet(v5).inventory.equipped).toEqual(s.inventory.equipped);
   });
 
   it('round-trips worn and wielded items', () => {
@@ -116,16 +126,16 @@ describe('gear', () => {
 
 describe('worn magic slots', () => {
   it('puts rings on either hand and other forms in their one slot', () => {
-    expect(slotsFor('ring')).toEqual(['ringL', 'ringR']);
-    expect(slotsFor('amulet')).toEqual(['amulet']);
-    expect(slotsFor('crown')).toEqual(['crown']);
-    expect(slotsFor('belt')).toEqual(['belt']);
-    expect(slotsFor('boots')).toEqual(['boots']);
+    expect(slotsFor(mm, 'ring')).toEqual(['ringL', 'ringR']);
+    expect(slotsFor(mm, 'amulet')).toEqual(['amulet']);
+    expect(slotsFor(mm, 'crown')).toEqual(['crown']);
+    expect(slotsFor(mm, 'belt')).toEqual(['belt']);
+    expect(slotsFor(mm, 'boots')).toEqual(['boots']);
   });
   it('leaves wondrous items, potions and plain gear out of the worn slots', () => {
-    expect(slotsFor('wondrous')).toEqual([]);
-    expect(slotsFor('potion')).toEqual([]);
-    expect(slotsFor(undefined)).toEqual([]);
+    expect(slotsFor(mm, 'wondrous')).toEqual([]);
+    expect(slotsFor(mm, 'potion')).toEqual([]);
+    expect(slotsFor(mm, undefined)).toEqual([]);
   });
   it('reads the form from the dweomer a carried item holds', () => {
     const ring = { id: 'a', name: 'Ring of Protection', qty: 1, enchantment: { name: 'Ring of Protection', ref: 'mm:ring-of-protection' } } as CarriedItem;

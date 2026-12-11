@@ -3,8 +3,8 @@
 // A grant names an item of the same equipment file (usually "virtual": true, never carried) and may set its damage
 // type, reading the preparation's choice as {choice.<field>} (Elemental Ray prepared as Scorching Ray deals fire).
 import { resolve, resolveItem, type EquipmentItem, type MagicChoice, type MagicEntry } from '../equipment/equipment';
-import type { CharacterClass } from '../rules/rules';
-import { weaponStats, type WeaponItem } from './gear';
+import type { CharacterClass, Ruleset } from '../rules/rules';
+import { armorWornOf, weaponStats, type WeaponItem } from './gear';
 import { damageTypeName } from './magic-effects';
 import { entriesOf, resourcesOf } from './resources';
 import type { Preparation, SheetData } from './sheet';
@@ -52,7 +52,7 @@ function weaponsFrom(source: string, ref: string, from: Granting | undefined, ch
 // Every weapon the character can take in hand without carrying it: one from each filled, unspent slot whose entry
 // grants one (two prepared spells give two), and from each carried item, worn armor or weapon whose entry or
 // dweomer grants one.
-export function grantedWeapons(cls: CharacterClass, data: SheetData): WeaponItem[] {
+export function grantedWeapons(rules: Ruleset, cls: CharacterClass, data: SheetData): WeaponItem[] {
   const out: WeaponItem[] = [];
   for (const pool of resourcesOf(cls)?.res.pools ?? []) {
     if (pool.kind !== 'slots') continue;
@@ -63,7 +63,7 @@ export function grantedWeapons(cls: CharacterClass, data: SheetData): WeaponItem
     });
   }
   const inv = data.inventory;
-  for (const it of [...inv.items, ...inv.armor.filter((a) => a.id === inv.worn), ...inv.weapons]) {
+  for (const it of [...inv.items, ...inv.armor.filter((a) => a.id === armorWornOf(rules, inv.equipped)), ...inv.weapons]) {
     for (const ref of [it.ref, it.enchantment?.ref]) {
       const e = ref ? resolve(ref) : undefined;
       if (ref && e && (e as Granting).grants) out.push(...weaponsFrom(`${it.id}.${ref}`, ref, e as Granting));

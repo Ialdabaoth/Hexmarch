@@ -200,3 +200,18 @@ describe('layered layouts', () => {
     expect(buildLayout('bad', {}, '', {}, {}, { sizes: { x: { width: 0, height: 2 } } }).problems.length).toBe(1);
   });
 });
+
+// Heph 2026-12-11: slots are the rules' (hands, armor, worn items); a layout's pickers name them by id.
+describe('slot pickers (hexmarch-slot)', () => {
+  it('parses with or without a name', () => {
+    expect(parseLayout('<hexmarch-slot name="ringL"></hexmarch-slot><hexmarch-slot></hexmarch-slot>').map((n) => n.t === 'slot' && n.name)).toEqual(['ringL', undefined]);
+  });
+  it('every slot e9-core\'s layouts name is one of e9-core\'s rules slots', async () => {
+    const { rulesFor } = await import('../../rules/rules');
+    const ids = new Set(rulesFor('e9').slots.map((s) => s.id));
+    const walk = (nodes: ReturnType<typeof parseLayout>): string[] => nodes.flatMap((n) => [...(n.t === 'slot' && n.name ? [n.name] : []), ...('children' in n ? walk(n.children) : [])]);
+    const named = Object.values(LAYOUTS['e9-core'].surfaces).flatMap((nodes) => walk(nodes ?? []));
+    expect(named.length).toBeGreaterThan(0);
+    for (const id of named) expect(ids.has(id), id).toBe(true);
+  });
+});

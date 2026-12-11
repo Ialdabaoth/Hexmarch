@@ -9,7 +9,7 @@ import {
   ABILITIES, TALENTS, NPC_TRAITS, DEFAULT_RULES, rulesFor,
   abilityFromRoll, type AbilityId, type CreationStep, type ClassId, type Origin, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
-import { damage, defense, gearLoad, usesBothHands, type WeaponItem } from './gear';
+import { armorWornOf, damage, defense, gearLoad, handsOf, usesBothHands, type WeaponItem } from './gear';
 import { grantedWeapons } from './grants';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
 import { dualXpToNext, kindLevels, partLevel, tracks } from './dualclass';
@@ -65,7 +65,7 @@ export class Character {
     this.level = sheet.level();
     this.xp = data.class.xp;
     const bonus = (t: EffectTarget) => state.effects.filter((e) => e.target === t).reduce((s, e) => s + e.amount, 0);
-    const magic = (this.magic = Magic.of(data.inventory));
+    const magic = (this.magic = Magic.of(this.rules, data.inventory));
     // Scores and skills stay in their groups' ranges; magic can lift an ability past its top, up to the rules'
     // mechanics.abilityMax (E9: past +3, to +6).
     const rules = this.rules;
@@ -220,16 +220,17 @@ const twice = (expr: string, yes: boolean) => (yes ? `(${expr})×2` : expr);
 // included. damage is a dice expression; damageTypes says what kind of harm it does.
 // What the character can take in hand: the weapons carried, and those its preparations and magic items grant.
 export function heldWeapons(c: Pick<Character, 'rules' | 'classId' | 'data'>): WeaponItem[] {
-  return [...c.data.inventory.weapons, ...grantedWeapons(c.rules.getClass(c.classId), c.data)];
+  return [...c.data.inventory.weapons, ...grantedWeapons(c.rules, c.rules.getClass(c.classId), c.data)];
 }
 
 export function equipment(c: Character) {
   const inv = c.data.inventory;
-  const worn = inv.armor.find((a) => a.id === inv.worn);
+  const worn = inv.armor.find((a) => a.id === armorWornOf(c.rules, inv.equipped));
+  const hands = handsOf(c.rules, inv.equipped);
   const weapons = heldWeapons(c);
-  const main = weapons.find((w) => w.id === inv.wielded[0]);
-  const off = weapons.find((w) => w.id === inv.wielded[1]);
-  const bothHands = usesBothHands(c.rules, main, inv.wielded);
+  const main = weapons.find((w) => w.id === hands[0]);
+  const off = weapons.find((w) => w.id === hands[1]);
+  const bothHands = usesBothHands(c.rules, main, hands);
   const attack = main?.ranged ? 'ranged' : 'melee';
   const kind = (c.magic.damageTypes() ?? [main?.damage ?? physicalType(main)]).map(damageTypeName).join(' or ');
   const extra = c.magic.extraDamage(attack).map((x) => ({ ...x, type: x.types.map(damageTypeName).join(' or ') }));

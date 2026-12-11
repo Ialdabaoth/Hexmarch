@@ -37,11 +37,14 @@ export type LNode =
   // key is handed to the popup (which slot or circle); off disables it.
   | ({ t: 'go'; to: string; quick?: string; key?: string; off?: string; children: LNode[] } & Common)
   // A spot inside a panel that a link can land on (to="panel.name").
-  | ({ t: 'anchor'; name: string } & Common);
+  | ({ t: 'anchor'; name: string } & Common)
+  // The picker for one of the rules' slots (rules.json "slots": a hand, armor, a ring): name is the slot's id; left
+  // out, the slot the quick popup was opened for (the link's key).
+  | ({ t: 'slot'; name?: string } & Common);
 
 export const VERBS = ['roll', 'prepare'];
 export const PLAIN = new Set(['div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'small', 'b', 'i', 'br', 'hr', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'header', 'footer', 'section']);
-const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget', 'hexmarch-anchor']);
+const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget', 'hexmarch-anchor', 'hexmarch-slot']);
 // The Companion's own rolls; any other check is one the rules name (rules.json "checks": "save", "skill"), a single
 // lowercase word, rolled against the attribute whose id is the key.
 export const CHECKS = ['attack', 'damage', 'dice'] as const;
@@ -54,9 +57,9 @@ export type Action = (typeof ACTIONS)[number];
 // The Companion's own editors a screen layout can place (hexmarch-widget name="…"). They are app features, not rules:
 // status = HP, armor, carry and conditions; hands = what each hand holds and the damage roll; magic = preparations;
 // features = XP, level-up and class features; gear = inventory, magic items and notes; retinue = followers.
-// The pickers and editors a quick popup holds: hp-editor, xp-editor, armor-picker, main-picker, off-picker,
-// worn-picker (the slot the link's key names) and prep-picker (the circle the link's key names).
-export const WIDGETS = ['status', 'hands', 'magic', 'features', 'gear', 'retinue', 'hp-editor', 'xp-editor', 'armor-picker', 'main-picker', 'off-picker', 'worn-picker', 'prep-picker'] as const;
+// The editors a quick popup holds: hp-editor, xp-editor and prep-picker (the circle the link's key names). Slots
+// (hands, armor, worn items) have their own element, hexmarch-slot.
+export const WIDGETS = ['status', 'hands', 'magic', 'features', 'gear', 'retinue', 'hp-editor', 'xp-editor', 'prep-picker'] as const;
 export type Widget = (typeof WIDGETS)[number];
 
 const KEY = /^[a-zA-Z][\w]*(\.[\w]+)*$/;
@@ -197,6 +200,11 @@ function node(tag: Tag, children: LNode[]): LNode {
       if (!RULES_CHECK.test(name)) throw new LayoutError(`line ${tag.line}: <hexmarch-panel> needs name="…", one lowercase word`);
       return { t: 'panel', name, children, ...common(tag, ['name']) };
     }
+    case 'hexmarch-slot': {
+      const name = tag.attrs.name;
+      if (name !== undefined && !/^[A-Za-z][\w-]*$/.test(name)) throw new LayoutError(`line ${tag.line}: <hexmarch-slot> name is a slot id from the rules`);
+      return { t: 'slot', ...(name ? { name } : {}), ...common(tag, ['name']) };
+    }
     case 'hexmarch-widget': {
       const w = tag.attrs.name as Widget;
       if (!WIDGETS.includes(w)) throw new LayoutError(`line ${tag.line}: name is one of ${WIDGETS.join(', ')}`);
@@ -278,7 +286,7 @@ export function keysIn(nodes: LNode[], local: Set<string> = new Set()): { key: s
   const add = (k: string) => out.push({ key: k, local: local.has(k.split('.')[0]) });
   for (const n of nodes) {
     if (n.t === 'text') continue;
-    if (n.t !== 'el' && n.t !== 'portrait' && n.t !== 'ref' && n.t !== 'panel' && n.t !== 'widget' && n.t !== 'anchor') {
+    if (n.t !== 'el' && n.t !== 'portrait' && n.t !== 'ref' && n.t !== 'panel' && n.t !== 'widget' && n.t !== 'anchor' && n.t !== 'slot') {
       if (n.t === 'each') add(n.list);
       else if ('key' in n && n.key) add(n.key);
       if ((n.t === 'action' || n.t === 'go') && n.off) add(n.off);

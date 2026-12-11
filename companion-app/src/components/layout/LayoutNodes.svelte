@@ -19,6 +19,8 @@
     portrait?: Snippet<[string]>;
     // The Companion's own editors a screen layout places (hexmarch-widget); left out, they show nothing.
     widgets?: Partial<Record<Widget, Snippet<[unknown]>>>;
+    // The picker for a rules slot (hexmarch-slot): the slot's id.
+    slot?: Snippet<[string]>;
     // The value a quick popup was opened with (the link's key: a slot, a circle), handed to its widgets.
     value?: unknown;
     // Deep links (hexmarch-go): open the screen sheet at a panel or spot, or first the quick popup. Undefined in print.
@@ -94,6 +96,9 @@
     {:else}
       <section class={classes(n, 'section panel')} id={n.name}><Self nodes={n.children} {scope} {frame} /></section>
     {/if}
+  {:else if n.t === 'slot'}
+    {@const id = n.name ?? String(frame.value ?? '')}
+    {#if frame.slot && id}<div class={classes(n, 'widget slot-picker')}>{@render frame.slot(id)}</div>{/if}
   {:else if n.t === 'widget'}
     {@const w = frame.widgets?.[n.name]}
     {#if w}<div class={classes(n, `widget widget-${n.name}`)}>{@render w(frame.value)}</div>{/if}

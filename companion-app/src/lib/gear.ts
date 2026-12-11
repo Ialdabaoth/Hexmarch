@@ -4,7 +4,6 @@
 // An item from an equipment file has a `ref` ("mm:longsword"); in memory it carries the
 // file's numbers too, but a saved sheet keeps only the ref and what's unique to it.
 
-import e9Rules from '../../../modules/e9-core/rules.json';
 import type { ArmorType, DamageRow, Grip, Ruleset, WeaponSize } from '../rules/rules';
 import { fixedRarity, magicLevel, magicLevels, resolveItem, resolveMagic, type DamageType, type EquipmentItem, type Rarity } from '../equipment/equipment';
 
@@ -312,25 +311,57 @@ export function parseKit(rules: Ruleset, kit: string) {
 // Starting choices: wear the first armor, wield the first melee weapon, and fill the off
 // hand with a shield or a second weapon the off hand takes when there's one to spare. A
 // weapon that can be held in one hand or two, with nothing for the off hand, is held two-handed.
-export function defaultLoadout(rules: Ruleset, armor: ArmorItem[], weapons: WeaponItem[]): { worn: string; wielded: Hands } {
+export function defaultLoadout(rules: Ruleset, armor: ArmorItem[], weapons: WeaponItem[]): Equipped {
   const main = weapons.find((w) => fitsMainHand(rules, w) && !w.ranged) ?? weapons.find((w) => fitsMainHand(rules, w));
   const hands: Hands = [main?.id ?? '', ''];
   const off =
     weapons.find((w) => w.shield && fitsOffHand(rules, main, hands, w)) ??
     weapons.find((w) => !w.shield && fitsOffHand(rules, main, hands, w));
-  return { worn: armor[0]?.id ?? '', wielded: [hands[0], off?.id ?? (main && eitherGrip(rules, main) ? main.id : '')] };
+  const out: Equipped = {};
+  setHands(rules, out, [hands[0], off?.id ?? (main && eitherGrip(rules, main) ? main.id : '')]);
+  setArmorWorn(rules, out, armor[0]?.id ?? '');
+  return out;
 }
 
-// Where magic items are worn, by the form of item each takes (e9-core rules.json "wornSlots"; rings go on either hand).
+// What fills each of the rules' slots (rules.json "slots"), by slot id: the id of a carried weapon, armor or item
+// (or a granted weapon). A slot with nothing in it is left out.
+export type Equipped = Record<string, string>;
+
+const put = (e: Equipped, slot: string | undefined, id: string) => {
+  if (!slot) return;
+  if (id) e[slot] = id;
+  else delete e[slot];
+};
+// The weapons in the rules' first two hand slots (E9's main and off hand); "" for an empty hand. A weapon held in
+// both has its id in both.
+export function handsOf(rules: Ruleset, e: Equipped | undefined): Hands {
+  const [a, b] = rules.handSlots;
+  return [(a && e?.[a.id]) || '', (b && e?.[b.id]) || ''];
+}
+export function setHands(rules: Ruleset, e: Equipped, hands: Hands): void {
+  const [a, b] = rules.handSlots;
+  put(e, a?.id, hands[0]);
+  put(e, b?.id, hands[1]);
+}
+// The armor worn: the rules' armor slot.
+export function armorWornOf(rules: Ruleset, e: Equipped | undefined): string {
+  const s = rules.armorSlot;
+  return (s && e?.[s.id]) || '';
+}
+export function setArmorWorn(rules: Ruleset, e: Equipped, id: string): void {
+  put(e, rules.armorSlot?.id, id);
+}
+
+// A slot for a worn item (rules.json "slots" that hold "item"): its id.
 export type WornSlot = string;
-export const WORN_SLOTS: { id: WornSlot; label: string; form: string }[] = e9Rules.wornSlots;
 
 // The form of a carried item's dweomer ("ring", "amulet", ...), or undefined when it has none.
 export function magicFormOf(item: CarriedItem): string | undefined {
   return resolveMagic(item.enchantment?.ref)?.form;
 }
 
-// Which worn slots a magic item of this form can go in.
-export function slotsFor(form: string | undefined): WornSlot[] {
-  return WORN_SLOTS.filter((s) => form !== undefined && s.form === form).map((s) => s.id);
+// Which of the rules' worn slots a carried item can go in: those whose "accepts" takes it (item.form, its dweomer's
+// form: rings on either hand).
+export function slotsFor(rules: Ruleset, form: string | undefined): WornSlot[] {
+  return rules.itemSlots.filter((s) => form !== undefined && rules.accepts(s, { form })).map((s) => s.id);
 }

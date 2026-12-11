@@ -1,0 +1,1 @@
+"slots" now hold the armor and the worn places (crown, amulet, L Ring, R Ring, belt, boots) beside the hands, each with a `detail` format and a `none` line; "wornSlots" is gone. New "hands"."words" for grip and weapon words. The quick popups use `<hexmarch-slot name>`.
