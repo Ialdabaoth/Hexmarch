@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ROOTS, RULES_MANIFESTS, type RootChoice } from './lib/rules';
+  import { ROOTS, RULES_MANIFESTS, optionChoices, optionStatus, settleOptions, type RootChoice } from './lib/rules';
   import { loadSite, type SiteModule } from './lib/data';
   import { buildCampaign, describeProblem, startsOf, type Built, type Choices } from './lib/campaign';
   import { applyUpdate, backUrl, campaignMessage, idbGet, idbSet, playFor, publishAgain, publishedMessage, type PublishResult, publishOnDevice, savePlayState, publishSecret, saveOnDevice, savePublishSecret, savedCampaign, secretFor, testUpload, type SavedCampaign, type UpdateResult } from './lib/device';
@@ -18,13 +18,14 @@
   interface Draft {
     title: string;
     root: string; // "<module>/<option>"
+    options: string[]; // optional rules: option modules that extend the root's module
     modules: string[];
   }
-  const blank: Draft = { title: '', root: '', modules: [] };
+  const blank: Draft = { title: '', root: '', options: [], modules: [] };
   function loadDraft(): Draft {
     try {
       const d = JSON.parse(localStorage.getItem(DRAFT) ?? 'null');
-      return d ? { title: String(d.title ?? ''), root: String(d.root ?? ''), modules: Array.isArray(d.modules) ? d.modules : [] } : structuredClone(blank);
+      return d ? { title: String(d.title ?? ''), root: String(d.root ?? ''), options: Array.isArray(d.options) ? d.options : [], modules: Array.isArray(d.modules) ? d.modules : [] } : structuredClone(blank);
     } catch {
       return structuredClone(blank);
     }
@@ -40,6 +41,15 @@
   const rootKey = (r: RootChoice) => `${r.module}/${r.option}`;
   const root = $derived(ROOTS.find((r) => rootKey(r) === draft.root) ?? null);
   const picked = $derived(site.filter((m) => draft.modules.includes(m.id)));
+  // Optional rules (Heph 2026-12-09): every option module that extends the picked core is a checkbox.
+  const offered = $derived(root ? optionChoices(RULES_MANIFESTS, root) : []);
+  $effect(() => {
+    const keep = settleOptions(draft.options, root, offered);
+    if (keep.length !== untrack(() => draft.options.length)) draft.options = keep;
+  });
+  function toggleOption(id: string) {
+    draft.options = settleOptions(draft.options.includes(id) ? draft.options.filter((o) => o !== id) : [...draft.options, id], root, offered);
+  }
 
   async function refresh() {
     if (!siteUrl) return;
@@ -70,7 +80,7 @@
       built = null;
       return;
     }
-    const choices: Choices = { title: d.title, root, modules: d.modules };
+    const choices: Choices = { title: d.title, root, options: offered.filter((o) => d.options.includes(o.id)), modules: d.modules };
     buildCampaign(choices, $state.snapshot(site) as SiteModule[], RULES_MANIFESTS).then((b) => (built = b));
   });
 
@@ -595,6 +605,25 @@
         <span><strong>{r.title}</strong> <span class="small muted">{r.module} {r.version}</span></span>
       </label>
     {/each}
+    {#if offered.length}
+      <h3><button type="button" class="tip" data-tip="Optional rules change the core rules for this campaign. Hover over one to see what it needs and what it can't be used with.">Optional Rules</button></h3>
+      {#each offered as o (o.id)}
+        {@const on = draft.options.includes(o.id)}
+        {@const st = optionStatus(o, draft.options, root!, offered)}
+        <label class="opt" class:greyed={!on && st.blocked}>
+          <input type="checkbox" checked={on} disabled={!on && st.blocked} onchange={() => toggleOption(o.id)} />
+          <span>
+            {#if st.requires.length || st.conflicts.length}
+              <span class="tip" tabindex="0" role="button"><strong>{o.title}</strong><span class="tip-body lines">
+                {#each st.requires as l}<span class={l.met ? 'met' : 'unmet'}>requires: {l.title}{l.range === '*' ? '' : ` ${l.range}`}</span>{/each}
+                {#each st.conflicts as l}<span class={l.met ? 'met' : 'unmet'}>conflicts: {l.title}{l.range === '*' ? '' : ` ${l.range}`}</span>{/each}
+              </span></span>
+            {:else}<strong>{o.title}</strong>{/if}
+            <span class="small muted">{o.id} {o.version}</span>
+          </span>
+        </label>
+      {/each}
+    {/if}
   </section>
 
   {#if root}
