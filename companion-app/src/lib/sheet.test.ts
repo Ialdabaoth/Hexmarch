@@ -106,6 +106,19 @@ describe('character sheet', () => {
     expect(readSheet(JSON.parse(JSON.stringify(writeSheet(s)))).resources.luck).toEqual({ used: 2 });
   });
 
+  it('keeps the death mark in the whole sheet and in every part', () => {
+    const s = createSheet({ name: 'A', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities) });
+    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(s)))).dead).toBeUndefined();
+    s.dead = true;
+    expect(readSheet(JSON.parse(JSON.stringify(writeSheet(s)))).dead).toBe(true);
+    const gear = JSON.parse(JSON.stringify(writeParts(s, ['gear'])));
+    expect(gear.dead).toBe(true);
+    const alive = { ...s };
+    delete alive.dead;
+    expect(importFile(gear, () => alive)[0].dead).toBe(true);
+    expect(importFile(JSON.parse(JSON.stringify(writeParts(alive, ['gear']))), () => s)[0].dead).toBeUndefined();
+  });
+
   it('keeps magic that is not in the equipment file as written', () => {
     const s = createSheet({ name: 'A', origin: 'human', classId: 'priest', abilities, talentBase: defaultTalents(abilities) });
     (s.resources.prepared as any[]).push({ magic: 'Saint Brendan\'s Blessing', circle: 3, spent: false });

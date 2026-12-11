@@ -29,7 +29,7 @@ A character is saved and exported in **four parts**, so each can be shared, kept
 | `knowledge` | what the character knows: dated entries pointing into a module (see below) |
 | `flavor` | `name`, `portrait`, `notes` |
 
-Every file starts with the same header (`format`, `version`, `id`, `rules`, and `campaign` and `owner` when set), so any part finds its character by `id`. A file with all four parts is a whole character; in a campaign repository each character can be kept as four files, `campaign/characters/<id>/stats.json`, `gear.json`, `knowledge.json` and `flavor.json`, each holding the header and its one part.
+Every file starts with the same header (`format`, `version`, `id`, `rules`, and `campaign`, `owner` and `dead` when set; `dead: true` marks a character who has died), so any part finds its character by `id`. A file with all four parts is a whole character; in a campaign repository each character can be kept as four files, `campaign/characters/<id>/stats.json`, `gear.json`, `knowledge.json` and `flavor.json`, each holding the header and its one part.
 
 - **Export JSON** on a sheet writes the whole character. Below it, **Export one part only** writes a file with the header and that one part (Stats, Gear, Knowledge, or Name, portrait and notes). A gear file carries the custom equipment it uses.
 - **Load a part** on a sheet, or Import on the Party tab, reads any of these files. The parts in the file replace the same parts of the character with that `id`; the parts it leaves out stay as they are. A file without `stats` needs the character to be on the device already.

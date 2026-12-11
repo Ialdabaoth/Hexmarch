@@ -16,6 +16,8 @@ export interface StateCharacter {
   player: string;
   // The party they travel with (StateParty.id); null while in none.
   party: string | null;
+  // Present (true) once the character has died.
+  dead?: true;
 }
 
 export interface Revealed {
@@ -179,7 +181,7 @@ export function readState(d: unknown, campaign: string): CampaignState {
     revealed,
     characters: chars.flatMap((c) =>
       c && typeof c === 'object' && typeof c.id === 'string'
-        ? [{ id: c.id, name: str(c.name), player: str(c.player), party: typeof c.party === 'string' && ids.has(c.party) ? c.party : null }]
+        ? [{ id: c.id, name: str(c.name), player: str(c.player), party: typeof c.party === 'string' && ids.has(c.party) ? c.party : null, ...(c.dead === true ? { dead: true as const } : {}) }]
         : []
     )
   };
@@ -255,13 +257,13 @@ export function closeSession(s: CampaignState, id: string, now = new Date()): Ca
 
 // The character list as the referee's device knows it; players and parties named in the file are kept. A
 // character new to the list joins `party` (the active one unless said otherwise).
-export function withCharacters(s: CampaignState, list: { id: string; name: string; party?: string | null }[], now = new Date()): CampaignState {
-  const next = list.map((c) => {
+export function withCharacters(s: CampaignState, list: { id: string; name: string; party?: string | null; dead?: boolean }[], now = new Date()): CampaignState {
+  const next: StateCharacter[] = list.map((c) => {
     const had = s.characters.find((x) => x.id === c.id);
     const party = c.party !== undefined && (c.party === null || partyOf(s, c.party)) ? c.party : had ? had.party : s.active || null;
-    return { id: c.id, name: c.name, player: had?.player ?? '', party };
+    return { id: c.id, name: c.name, player: had?.player ?? '', party, ...(c.dead ? { dead: true as const } : {}) };
   });
-  const same = next.length === s.characters.length && next.every((c, i) => c.id === s.characters[i].id && c.name === s.characters[i].name && c.party === s.characters[i].party);
+  const same = next.length === s.characters.length && next.every((c, i) => c.id === s.characters[i].id && c.name === s.characters[i].name && c.party === s.characters[i].party && !c.dead === !s.characters[i].dead);
   return same ? s : bump(s, { characters: next }, now);
 }
 

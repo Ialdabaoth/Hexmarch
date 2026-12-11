@@ -125,6 +125,14 @@
 
   let pickingGear = $state<string | null>(null);
 
+  // Marks the character dead (or alive again); the campaign state carries it for the referee's history.
+  function toggleDead() {
+    if (!c) return;
+    if (c.data.dead) delete c.data.dead;
+    else c.data.dead = true;
+    save();
+  }
+
   async function remove() {
     await app.remove(id);
     app.view = { name: 'list' };
@@ -282,6 +290,7 @@
     <button onclick={() => downloadJson(`${slug(c!.name)}.json`, exportSheet(c!.data))}>Export JSON</button>
     <button onclick={() => partInput?.click()}>Load a part</button>
     <input bind:this={partInput} type="file" accept="application/json,.json" hidden onchange={loadPart} />
+    <button class="ghost" onclick={toggleDead} title={c!.data.dead ? 'Undo the death mark (say, after a miracle).' : 'Mark this character dead. The sheet stays; the campaign history records the death.'}>{c!.data.dead ? 'Not dead' : 'Mark dead'}</button>
     {#if confirmDelete}
       <button class="primary" onclick={remove}>Really delete</button>
       <button class="ghost" onclick={() => (confirmDelete = false)}>Keep</button>
