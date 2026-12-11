@@ -17,6 +17,11 @@ describe('shared links', () => {
     const q = new URLSearchParams((s as { search: string }).search);
     expect([q.get('campaign'), q.get('as'), q.get('character'), q.get('utm')]).toEqual(['https://x.io/campaign.json', 'player', 'holly', null]);
   });
+  it("keeps the invitation's party and the referee's reply address from its fragment", () => {
+    const link = 'https://a.test/?campaign=c&as=player&party=p-1#reply=ref%40mail.test';
+    const q = new URLSearchParams((readShared(`?share-url=${encodeURIComponent(link)}`) as { search: string }).search);
+    expect([q.get('party'), q.get('reply')]).toEqual(['p-1', 'ref@mail.test']);
+  });
   it('says what came when it is neither', () => {
     expect(readShared('?share-title=hello&share-text=no+link+here')).toEqual({ kind: 'other', text: 'no link here hello' });
   });

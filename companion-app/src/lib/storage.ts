@@ -24,6 +24,8 @@ export interface Settings {
   campaign: string;
   // The invitation in use in that campaign (lib/invitations.ts): the referee's or a player's; '' for "This device".
   invitation: string;
+  // Referee: the email address or phone number players' answers come back to (written into invitation links).
+  replyTo?: string;
 }
 
 // Where the party stands on a module's Atlas map: the module (its site and id) and the 100-ft

@@ -23,6 +23,8 @@ export interface Invitation {
   party?: string;
   // The campaign's name, for the switcher before the campaign has been read.
   name?: string;
+  // A player's: where the referee takes replies (an email address or phone number), from the invitation link.
+  reply?: string;
   added: string;
 }
 
@@ -32,7 +34,20 @@ export interface Invite {
   role: Role;
   character?: string;
   party?: string;
+  // The referee's email or phone for the player's answer (Heph 2026-12-11: invitations round-trip by email, text
+  // or any app). It rides in the link's fragment (#reply=), which never reaches the web server.
+  reply?: string;
 }
+
+// An email address or a phone number, else ''.
+export function readContact(v: unknown): string {
+  const s = typeof v === 'string' ? v.trim() : '';
+  if (s.length > 120) return '';
+  if (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(s)) return s;
+  return /^\+?[0-9][0-9 ().-]{4,24}$/.test(s) ? s : '';
+}
+
+export const isEmail = (contact: string) => contact.includes('@');
 
 export function readInvite(search: string): Invite | null {
   const q = new URLSearchParams(search);
@@ -42,7 +57,17 @@ export function readInvite(search: string): Invite | null {
   const character = role === 'player' ? q.get('character')?.trim() || undefined : undefined;
   const p = role === 'player' ? q.get('party')?.trim() : '';
   const party = p && /^[a-z0-9-]{1,40}$/.test(p) ? p : undefined;
-  return { url, role, ...(party ? { party } : {}), ...(character ? { character } : {}) };
+  const reply = role === 'player' ? readContact(q.get('reply')) : '';
+  return { url, role, ...(party ? { party } : {}), ...(character ? { character } : {}), ...(reply ? { reply } : {}) };
+}
+
+// An invitation link's fragment folded into its query string, as readInvite reads it: ?campaign=…#reply=… -> ?campaign=…&reply=…
+export function withReplyFromHash(search: string, hash: string): string {
+  const reply = new URLSearchParams(hash.replace(/^#/, '')).get('reply');
+  if (!reply) return search;
+  const q = new URLSearchParams(search);
+  q.set('reply', reply);
+  return `?${q}`;
 }
 
 export function inviteLink(base: string, i: Invite): string {
@@ -50,7 +75,8 @@ export function inviteLink(base: string, i: Invite): string {
   if (i.role === 'player') q.set('as', 'player');
   if (i.role === 'player' && i.party) q.set('party', i.party);
   if (i.role === 'player' && i.character) q.set('character', i.character);
-  return `${base}?${q}`;
+  const reply = i.role === 'player' ? readContact(i.reply) : '';
+  return `${base}?${q}${reply ? `#${new URLSearchParams({ reply })}` : ''}`;
 }
 
 const same = (s: Invitation, i: Invite) =>
@@ -60,8 +86,12 @@ const same = (s: Invitation, i: Invite) =>
 // invitation that has none yet, rather than making a second empty one.
 export function addInvitation(list: Invitation[], i: Invite, now = new Date()): { invitations: Invitation[]; invitation: Invitation } {
   const found = list.find((s) => same(s, i));
+  if (found && i.reply && found.reply !== i.reply) {
+    const seat = { ...found, reply: i.reply };
+    return { invitations: list.map((s) => (s === found ? seat : s)), invitation: seat };
+  }
   if (found) return { invitations: list, invitation: found };
-  const seat: Invitation = { id: newId(), url: i.url, role: i.role, ...(i.party ? { party: i.party } : {}), ...(i.character ? { character: i.character } : {}), added: now.toISOString() };
+  const seat: Invitation = { id: newId(), url: i.url, role: i.role, ...(i.party ? { party: i.party } : {}), ...(i.character ? { character: i.character } : {}), ...(i.reply ? { reply: i.reply } : {}), added: now.toISOString() };
   return { invitations: [...list, seat], invitation: seat };
 }
 

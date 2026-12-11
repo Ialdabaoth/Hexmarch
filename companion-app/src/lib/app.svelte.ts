@@ -26,11 +26,12 @@ import { TABLE_SERVER, tableMessages, tableServer, type TableServer } from '../.
 import { inviteDone, keepInvite, pendingInvite, updateForInvite } from './update';
 import { readShared, withoutShared } from './share';
 import { discordChannels, partyChannel, publishParts } from '../../../engine/publish';
-import { envelope as mailEnvelope, messageLink, readMessageHash, requestStatus, type Envelope } from '../../../engine/mail';
+import { envelope as mailEnvelope, LINK_LIMIT, messageLink, readMessageHash, requestStatus, type Envelope } from '../../../engine/mail';
+import type { Compose } from './compose';
 import { handOff, takeHandOffs } from '../../../engine/handoff';
 import { readState as readStateFile } from './state';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
-import { addInvitation, bindCharacter, invitationLabel, loadInvitations, readInvite, saveInvitations, withRefereeInvitations, type Invite, type Mode, type Invitation } from './invitations';
+import { addInvitation, bindCharacter, invitationLabel, inviteLink, loadInvitations, readContact, readInvite, saveInvitations, withRefereeInvitations, withReplyFromHash, type Invite, type Mode, type Invitation } from './invitations';
 import { hasEquipment, registerEquipment, type EquipmentFileData } from '../equipment/equipment';
 import { preloadDice, showDice } from './dice3d';
 import { portraitFromFile } from './portrait';
@@ -429,11 +430,11 @@ class AppState {
 
   // Opens a campaign by an invitation (its link, as referee unless it says player) and takes that seat. Throws
   // with a message for the player.
-  async useCampaign(url: string, role: Invite['role'] = 'referee', character?: string, party?: string) {
+  async useCampaign(url: string, role: Invite['role'] = 'referee', character?: string, party?: string, reply?: string) {
     let c = await openCampaignLink(url.trim());
     // the referee opening their own published campaign by its pointer: run it from Scribe's copy on this device
     if (role === 'referee' && !isScribeLink(c.url) && (await idbGet(`scribe-campaign:${c.campaign.id}`))) c = await openCampaignLink(`scribe:${c.campaign.id}`);
-    const seat = await this.takeInvitation({ url: c.url, role, ...(character ? { character } : {}), ...(role === 'player' && party ? { party } : {}) });
+    const seat = await this.takeInvitation({ url: c.url, role, ...(character ? { character } : {}), ...(role === 'player' && party ? { party } : {}), ...(role === 'player' && reply ? { reply } : {}) });
     await this.adoptCampaign(c, seat.id);
     if (seat.role === 'player' && seat.character) await this.claim(seat.character);
     this.notify(`${role === 'player' ? 'Playing in' : 'Running'} ${c.campaign.name}`);
@@ -572,6 +573,50 @@ class AppState {
     return how;
   }
 
+  // Player mode: the join request as a message the player sends from their own mail or messaging app (Heph
+  // 2026-12-11). The character rides in a link that opens the referee's Companion with the request; contact is where
+  // the referee's answer goes back to. A request too big for a link is also saved as a file to attach.
+  async joinMessage(name: string, contact: string): Promise<{ to: string; message: Compose; file: boolean }> {
+    const me = this.me, c = this.campaign;
+    if (!me || !c || this.mode !== 'player') throw new Error('Pick the character you play first');
+    const reply = readContact(contact);
+    const e = joinRequest(c.campaign.id, me, exportSheet($state.snapshot(me.data) as typeof me.data), name.trim(), this.invitation?.party, reply);
+    const link = await messageLink(location.origin + location.pathname, e);
+    const file = link.length > LINK_LIMIT;
+    if (file) downloadJson(mailFileName(e, me.name), e);
+    const who = name.trim() || 'A player';
+    const message: Compose = {
+      subject: `${me.name} asks to join ${c.campaign.name}`,
+      body: file
+        ? `${who} would like to join ${c.campaign.name} with ${me.name}. The character is in the attached file: open it in the Inbox of your Hexmarch Companion.`
+        : `${who} would like to join ${c.campaign.name} with ${me.name}. Open this link on the device you run the game on:\n\n${link}`
+    };
+    let list = this.mail.map((m) => (m.box === 'in' && m.envelope.kind === 'sent-back' && m.envelope.to === me.id && !m.answer ? { ...m, answer: { kind: 'approved' as const, at: e.sent } } : m));
+    list = addMail(list, { envelope: e, box: 'out' });
+    await this.keepMail(list);
+    return { to: this.invitation?.reply ?? '', message, file };
+  }
+
+  // Referee mode: the answer to a request, for the referee to send from their own app to the address the player gave.
+  // Approved: an invitation link back into the campaign. Sent back: the note, and a link that puts it in the player's Inbox.
+  async answerMessage(id: string): Promise<{ to: string; message: Compose } | null> {
+    const m = this.mail.find((x) => x.box === 'in' && x.envelope.id === id);
+    const c = this.campaign;
+    if (!m || !c || !m.answer) return null;
+    const to = readContact(m.envelope.body.reply);
+    const sheet = m.envelope.body.character as { flavor?: { name?: unknown } } | undefined;
+    const char = typeof sheet?.flavor?.name === 'string' ? sheet.flavor.name : 'your character';
+    if (m.answer.kind === 'approved') {
+      const party = typeof m.envelope.body.party === 'string' ? m.envelope.body.party : undefined;
+      const back = inviteLink(location.origin + location.pathname, { url: c.published?.pointer ?? this.settings.campaign, role: 'player', ...(party ? { party } : {}), ...(m.envelope.from.character ? { character: m.envelope.from.character } : {}) });
+      return { to, message: { subject: `${char} is in ${c.campaign.name}`, body: `${char} has joined ${c.campaign.name}. Open this link to play:\n\n${back}` } };
+    }
+    const reply = this.mail.find((x) => x.box === 'out' && x.envelope.re === id && x.envelope.kind === 'sent-back');
+    if (!reply) return null;
+    const link = await messageLink(location.origin + location.pathname, reply.envelope);
+    return { to, message: { subject: `About ${char} in ${c.campaign.name}`, body: `${m.answer.note ?? ''}\n\nOpen this link to see the note and send ${char} again:\n\n${link}`.trim() } };
+  }
+
   // A message file opened in the Inbox: a player's request (referee mode) or the referee's reply (player mode).
   // Throws with a message for the reader.
   async openMail(data: unknown): Promise<number> {
@@ -619,11 +664,13 @@ class AppState {
     const m = this.mail.find((x) => x.box === 'in' && x.envelope.id === id);
     if (!m || this.mode !== 'referee') return;
     const reply = sendBack(m.envelope, note.trim());
-    downloadJson(mailFileName(reply, m.envelope.from.name ?? ''), reply);
+    // a player who gave an email or phone gets it from the referee's own app instead (Inbox › Email the note)
+    const byLink = !!readContact(m.envelope.body.reply);
+    if (!byLink) downloadJson(mailFileName(reply, m.envelope.from.name ?? ''), reply);
     let list = answer(this.mail, id, { kind: 'sent-back', note: note.trim(), at: reply.sent });
     list = addMail(list, { envelope: reply, box: 'out' });
     await this.keepMail(list);
-    this.notify('Saved the reply. Send that file to the player.');
+    this.notify(byLink ? 'Sent back. Now send the note with the button below.' : 'Saved the reply. Send that file to the player.');
   }
 
   private async checkCanUpdate() {
@@ -792,18 +839,22 @@ class AppState {
     if (typeof location === 'undefined') return;
     const q = new URLSearchParams(location.search);
     // the invitation in the address, or one kept across a reload into a newer app (lib/update.ts)
-    const search = q.has('campaign') ? location.search : pendingInvite();
+    // the referee's reply address rides in the fragment (#reply=), kept off the web server
+    const search = q.has('campaign') ? withReplyFromHash(location.search, location.hash) : pendingInvite();
     if (q.has('campaign')) {
-      keepInvite(location.search);
-      for (const k of ['campaign', 'as', 'character']) q.delete(k);
-      history.replaceState(history.state, '', location.pathname + (q.size ? `?${q}` : '') + location.hash);
+      keepInvite(search);
+      for (const k of ['campaign', 'as', 'character', 'party']) q.delete(k);
+      const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+      h.delete('reply');
+      history.replaceState(history.state, '', location.pathname + (q.size ? `?${q}` : '') + (h.size ? `#${h}` : ''));
     }
     const invite = search ? readInvite(search) : null;
     if (!invite) return inviteDone();
     try {
       const here = this.invitation;
       const same = here && here.url === invite.url && here.role === invite.role && (invite.role === 'referee' || !invite.character || here.character === invite.character);
-      if (!same || !this.campaign) await this.useCampaign(invite.url, invite.role, invite.character, invite.party);
+      if (!same || !this.campaign) await this.useCampaign(invite.url, invite.role, invite.character, invite.party, invite.reply);
+      else if (invite.reply && here.reply !== invite.reply) await this.takeInvitation({ url: here.url, role: here.role, ...(here.character ? { character: here.character } : {}), ...(here.party ? { party: here.party } : {}), reply: invite.reply });
       inviteDone();
     } catch (e) {
       if (e instanceof NewerAppError && (await updateForInvite())) {
