@@ -42,6 +42,15 @@ footer { margin-top: 24px; text-align: center; }
     <a class="app" href="scribe/" data-app="scribe" target="_blank" rel="noopener"><img src="scribe/icon.svg" alt=""><span><b>Scribe</b><span class="small muted">Campaigns and publishing · {{SCRIBE}}</span></span></a>
   </section>
 
+  <div id="deploy" hidden></div>
+
+
+  <section>
+    <h2>Campaigns on this device</h2>
+    <ul class="list" id="campaigns"><li class="muted small">Looking…</li></ul>
+    <a class="button" href="scribe/" target="_blank" rel="noopener">New Campaign</a>
+  </section>
+
   <section id="table">
     <h2><span class="tip" tabindex="0" title="Your own small server: a free Cloudflare Worker under your own account, set up once for all your campaigns. It publishes to GitHub for Scribe without a pasted key, runs your Discord bot, and reads what was posted while your apps were closed. Its address and app secret stay on this device.">Your table server</span> <span class="small muted">(for referees)</span></h2>
     <div id="table-none">
@@ -59,12 +68,6 @@ footer { margin-top: 24px; text-align: center; }
       <p class="small"><a id="table-link" target="_blank" rel="noopener"></a> <button id="table-forget" class="quiet" title="Forget the table server on this device. The server itself and its settings stay as they are.">Forget</button></p>
       <ul class="list small" id="table-rows"></ul>
     </div>
-  </section>
-
-  <section>
-    <h2>Campaigns on this device</h2>
-    <ul class="list" id="campaigns"><li class="muted small">Looking…</li></ul>
-    <a class="button" href="scribe/" target="_blank" rel="noopener">New Campaign</a>
   </section>
 
   <section>

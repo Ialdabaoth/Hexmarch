@@ -79,10 +79,11 @@ async function showCampaigns() {
     const what = [c.scribe ? 'made in Scribe here' : '', roles.join(' and '), c.published ? `published (revision ${c.published.revision})` : ''].filter(Boolean).join(' · ');
     return `<li class="${c.id === cur ? 'current' : ''}"><b>${esc(c.title)}</b>${c.id === cur ? ' <span class="small muted">(picked)</span>' : ''}<br><span class="small muted">${esc(what)}</span><br>`
       + choices(c) + `<button data-pick="${esc(c.id)}" data-open="companion">Companion</button><button data-pick="${esc(c.id)}" data-open="atlas">Atlas</button>`
-      + (c.scribe ? `<button class="quiet" data-pick="${esc(c.id)}" data-open="scribe">Scribe</button>` : '') + `</li>`;
+      + (c.scribe ? `<button class="quiet" data-pick="${esc(c.id)}" data-open="scribe">Scribe</button>`
+        + `<a class="button quiet" href="?deploy=${encodeURIComponent(c.id)}" title="Where the campaign's files are hosted, Publish, and where players' requests and rolls go">Deploy</a>` : '') + `</li>`;
   };
   $('campaigns').innerHTML = (list.length ? list.map(row).join('') : '<li class="muted small">No campaigns on this device yet.</li>')
-    + `<li class="${cur === null ? 'current' : ''}"><b>No campaign</b><br><span class="small muted">The apps offer every module this device has.</span><br>`
+    + `<li class="${cur === null ? 'current' : ''}"><b>All local data</b><br><span class="small muted">The apps offer every module this device has.</span><br>`
     + `<button class="quiet" data-pick="" data-open="companion">Companion</button><button class="quiet" data-pick="" data-open="atlas">Atlas</button></li>`;
 }
 // the last pick per campaign, on this device (a convenience: the apps read hexmarch-current, not this)

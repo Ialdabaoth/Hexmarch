@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedMentions, isWebhook, pingChoice, pingFrom, testPost } from './discord';
+import { allowedMentions, isWebhook, pingChoice, pingFrom, testPost } from './webhook';
 
 const hook = 'https://discord.com/api/webhooks/123456789012345678/abc_DEF-123';
 
