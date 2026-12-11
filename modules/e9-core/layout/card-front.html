@@ -36,8 +36,8 @@
       <div class="hand" hexmarch-class="blocked:d.mainHeavy">
         <hexmarch-go to="attacks.hands" quick="off" off="d.mainHeavy" class="slot"><span>Off hand</span><b hexmarch-class="aside:d.bothHands"><hexmarch-value key="d.offName"></hexmarch-value></b></hexmarch-go>
         <!-- A weapon that doesn't strike with the main one (a crossbow beside a sword) rolls its own damage. -->
-        <hexmarch-if key="d.offStrike.damage"><hexmarch-roll check="damage" key="d.offStrike.id" class="chip"><hexmarch-value key="d.offStrike.damage"></hexmarch-value></hexmarch-roll></hexmarch-if>
-        <hexmarch-if key="d.offStrike.damage" not><hexmarch-if key="d.offNote"><span class="chip note"><hexmarch-value key="d.offNote"></hexmarch-value></span></hexmarch-if></hexmarch-if>
+        <hexmarch-if key="d.slotAttacks.off.damage"><hexmarch-roll check="damage" key="d.slotAttacks.off.id" class="chip"><hexmarch-value key="d.slotAttacks.off.damage"></hexmarch-value></hexmarch-roll></hexmarch-if>
+        <hexmarch-if key="d.slotAttacks.off.damage" not><hexmarch-if key="d.offNote"><span class="chip note"><hexmarch-value key="d.offNote"></hexmarch-value></span></hexmarch-if></hexmarch-if>
       </div>
     </div>
   </div>

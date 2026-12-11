@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { damage, defaultLoadout, strikes, type WeaponItem, handsOf, fitsOffHand, gearLoad, grips, magicFormOf, newWeapon, parseKit, slotsFor, usesBothHands, type CarriedItem } from './gear';
-import { Character, carrying, defaultTalents, equipment, freshState } from './character';
+import { defaultLoadout, setHands, slotContents, weaponDamage, type Equipped, type WeaponItem, handsOf, fitsOffHand, gearLoad, grips, magicFormOf, newWeapon, parseKit, slotsFor, usesBothHands, type CarriedItem } from './gear';
+import { Character, carrying, defaultTalents, equipment, freshState, meOf } from './character';
 import { createSheet, readSheet } from './sheet';
+import { attackPatterns } from './attacks';
 import { rulesFor } from '../rules/rules';
 
 const mm = rulesFor('mm');
@@ -31,12 +32,12 @@ describe('gear', () => {
   it('works out damage by size and hands', () => {
     const sword = newWeapon(mm, 'Longsword');
     const dagger = newWeapon(mm, 'Dagger');
-    expect(damage(mm, sword, undefined, false, () => 1)).toBe('d6+1');
-    expect(damage(mm, sword, undefined, true, () => 1)).toBe('2d6');
-    expect(damage(mm, sword, dagger, false, () => 1)).toBe('d6+1+d6');
-    expect(damage(mm, newWeapon(mm, 'Greatsword'), undefined, true, () => 1)).toBe('2d6+1');
-    expect(damage(mm, newWeapon(mm, 'Longbow'), undefined, true, () => 3)).toBe('2d6');
-    expect(damage(mm, { ...dagger, bonus: 1 }, undefined, false, () => 0)).toBe('d6+1');
+    expect(weaponDamage(mm, sword, 'one', () => 1)).toBe('d6+1');
+    expect(weaponDamage(mm, sword, 'two', () => 1)).toBe('2d6');
+    expect(weaponDamage(mm, dagger, 'one', () => 1)).toBe('d6');
+    expect(weaponDamage(mm, newWeapon(mm, 'Greatsword'), 'two', () => 1)).toBe('2d6+1');
+    expect(weaponDamage(mm, newWeapon(mm, 'Longbow'), 'two', () => 3)).toBe('2d6');
+    expect(weaponDamage(mm, { ...dagger, bonus: 1 }, 'one', () => 0)).toBe('d6+1');
   });
 
   it('takes one hand for light weapons and shields, two for heavy, either for medium', () => {
@@ -59,18 +60,28 @@ describe('gear', () => {
     // e9-core's reach is the 2E book's (polearm 2 paces, reach 3).
     const e9 = rulesFor('e9');
     const w = (t: string) => newWeapon(e9, t);
-    const show = (main?: WeaponItem, off?: WeaponItem, both = false) => strikes(e9, main, off, both).map((s) => `${s.main?.type ?? 'none'}${s.off ? `+${s.off.type}` : ''} ${s.band}`);
+    const show = (main?: WeaponItem, off?: WeaponItem, both = false) => {
+      const weapons = [main, off].filter((x): x is WeaponItem => !!x);
+      const equipped: Equipped = {};
+      setHands(e9, equipped, [main?.id ?? '', both ? main?.id ?? '' : off?.id ?? '']);
+      const slots = slotContents(e9, { armor: [], weapons, items: [], equipped });
+      const typeIn = (u: string) => weapons.find((x) => x.id === (slots[u] as { id: string }).id)?.type;
+      return attackPatterns(e9, e9.me(undefined, {}, 1, { slots }), slots).map((a) => `${a.uses.map(typeIn).join('+') || 'none'} ${a.damage} ${a.band}`);
+    };
     // Two melee weapons strike together; a lone weapon, or one with a shield, alone.
-    expect(show(w('Longsword'), w('Dagger'))).toEqual(['Longsword+Dagger adjacent']);
-    expect(show(w('Longsword'), w('Shield'))).toEqual(['Longsword adjacent']);
+    expect(show(w('Longsword'), w('Dagger'))).toEqual(['Longsword+Dagger {main}+d6 adjacent']);
+    expect(show(w('Longsword'), w('Shield'))).toEqual(['Longsword {main} adjacent']);
     // A spear with a dagger strikes together adjacent, and the spear alone out to its reach.
-    expect(show(w('Spear'), w('Dagger'))).toEqual(['Spear+Dagger adjacent', 'Spear 2 paces']);
-    expect(show(w('Spear'), undefined, true)).toEqual(['Spear up to 2 paces']);
-    expect(show(w('Pike'), undefined, true)).toEqual(['Pike up to 3 paces']);
+    expect(show(w('Spear'), w('Dagger'))).toEqual(['Spear+Dagger {main}+d6 adjacent', 'Spear {main} 2 paces']);
+    expect(show(w('Spear'), undefined, true)).toEqual(['Spear {main} up to 2 paces']);
+    expect(show(w('Pike'), undefined, true)).toEqual(['Pike {main} up to 3 paces']);
     // A melee weapon and a ranged one never combine.
-    expect(show(w('Longsword'), w('Light Crossbow'))).toEqual(['Longsword adjacent', 'Light Crossbow range 10']);
+    expect(show(w('Longsword'), w('Light Crossbow'))).toEqual(['Longsword {main} adjacent', 'Light Crossbow {off} range 10']);
     // Two ranged weapons do, at the shorter range; the longer shoots alone past it.
-    expect(show(w('Crossbow'), w('Light Crossbow'))).toEqual(['Crossbow+Light Crossbow range 10', 'Crossbow range 15']);
+    expect(show(w('Crossbow'), w('Light Crossbow'))).toEqual(['Crossbow+Light Crossbow {main}+d6 range 10', 'Crossbow {main} range 15']);
+    // Bare-handed with a dagger in the off hand: the hand and the dagger together.
+    expect(show(undefined, w('Dagger'))).toEqual(['Dagger {unarmed}+d6 adjacent']);
+    expect(show(undefined, undefined)).toEqual(['none {unarmed} adjacent']);
   });
 
   it('holds a lone medium weapon two-handed to start', () => {
@@ -172,5 +183,21 @@ describe('hand slots from the rules (rules.json "slots")', () => {
     const { validateRules } = await import('../rules/validate');
     const { errors } = validateRules({ ...e9.options, slots: [{ id: 'x', label: 'X', holds: 'weapon', accepts: 'itme.size == 1' }] });
     expect(errors.map((e) => e.where).join()).toMatch(/slots › x/);
+  });
+  it('checks each slot names a slot kind the rules have, from a source the app knows', async () => {
+    const { validateRules } = await import('../rules/validate');
+    const { errors } = validateRules({ ...e9.options, slotKinds: { ...e9.slotKinds, odd: { source: 'nowhere' as 'items' } }, slots: [...e9.slots, { id: 'y', label: 'Y', kind: 'wieldd' }] });
+    const text = errors.map((e) => `${e.where}: ${e.message}`).join('\n');
+    expect(text).toMatch(/slotKinds › odd/);
+    expect(text).toMatch(/slots › y: no slot kind "wieldd"; did you mean "wielded"/);
+  });
+  it('lets formulas read what fills each slot (me.slots)', () => {
+    const s = createSheet({ name: 'F', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
+    const c = new Character(s, freshState());
+    const me = meOf(c);
+    const sword = s.inventory.weapons.find((w) => w.id === s.inventory.equipped.main)!;
+    expect(c.rules.value('me.slots.main.name', me)).toBe(sword.name);
+    expect(c.rules.value('me.slots.crown', me)).toBe(false);
+    expect(c.rules.value("me.slots.off and me.slots.off.shield", me)).toBe(true);
   });
 });

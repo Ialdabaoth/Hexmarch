@@ -9,7 +9,10 @@ import {
   ABILITIES, TALENTS, NPC_TRAITS, DEFAULT_RULES, rulesFor,
   abilityFromRoll, type AbilityId, type CreationStep, type ClassId, type Origin, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
-import { armorWornOf, damage, defense, gearLoad, handsOf, setHands, strikes, usesBothHands, type Strike, type WeaponItem } from './gear';
+import { armorWornOf, defense, gearLoad, handsOf, setHands, slotContents, usesBothHands, weaponDamage, type WeaponItem } from './gear';
+import { attackPatterns, type Attack } from './attacks';
+import { fillName } from '../rules/names';
+import type { Grip } from '../rules/rules';
 import { grantedWeapons } from './grants';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
 import { dualXpToNext, kindLevels, partLevel, tracks } from './dualclass';
@@ -172,7 +175,9 @@ export function meOf(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'lev
   // A dual-classed character's kinds each go by their own class's level (me.kindlevel.fighter).
   const kindlevel = c.data?.class.second ? kindLevels(c.rules, tracks(c.data)) : undefined;
   // Picked and written attributes (a priest's domain) too: me.domain.
-  return c.rules.me(c.classId, { ...c.data?.attributes, ...c.abilities, ...c.talents }, c.level, { ...(kindlevel ? { kindlevel } : {}), origin: c.origin });
+  // What fills each slot: me.slots.main.reach (false when empty).
+  const slots = c.data ? slotContents(c.rules, c.data.inventory, [...c.data.inventory.weapons, ...grantedWeapons(c.rules, c.rules.getClass(c.classId), c.data)]) : undefined;
+  return c.rules.me(c.classId, { ...c.data?.attributes, ...c.abilities, ...c.talents }, c.level, { ...(kindlevel ? { kindlevel } : {}), origin: c.origin, ...(slots ? { slots } : {}) });
 }
 
 // The level of the class a part belongs to: the character's level unless dual-classed.
@@ -231,11 +236,18 @@ export function equipment(c: Character) {
   const main = weapons.find((w) => w.id === hands[0]);
   const off = weapons.find((w) => w.id === hands[1]);
   const bothHands = usesBothHands(c.rules, main, hands);
-  // One attack per distance the hands cover (gear.ts strikes); a weapon striking alone without the main one counts
-  // as held in the main hand, so its own magic applies.
-  const attacks = strikes(c.rules, main, off, bothHands).map((s) => {
-    const magic = s.main === main ? c.magic : Magic.of(c.rules, { ...inv, equipped: (() => { const e = { ...inv.equipped }; setHands(c.rules, e, [s.main?.id ?? '', '']); return e; })() });
-    return { ...s, ...strikeDamage(c, magic, s, s.main === main && bothHands) };
+  // The rules' attacks (lib/attacks.ts): patterns over the slots. An attack whose first weapon isn't the main hand's
+  // counts its magic as if that weapon were in the main hand.
+  const me = meOf(c);
+  const slots = me.slots as Record<string, unknown>;
+  const byId = (slot: string) => weapons.find((w) => w.id === (slots[slot] as { id?: string } | false || undefined)?.id);
+  const found = attackPatterns(c.rules, me, slots);
+  const list = found.length ? found : [{ id: 'unarmed', uses: [], throw: '', from: 1, to: 1, band: '', damage: '{unarmed}', notes: {} }];
+  const attacks = list.map((a) => {
+    const lead = a.uses.map(byId).find((w) => !!w);
+    const magic = lead === main ? c.magic : Magic.of(c.rules, { ...inv, equipped: (() => { const e = { ...inv.equipped }; setHands(c.rules, e, [lead?.id ?? '', '']); return e; })() });
+    const names = a.uses.map((u) => byId(u)?.name).filter((x): x is string => !!x);
+    return { ...a, lead, names, ...attackDamage(c, me, slots, magic, a, lead) };
   });
   const first = attacks[0];
   const set = c.magic.setDefense()?.amount ?? 0;
@@ -253,17 +265,27 @@ export function equipment(c: Character) {
   };
 }
 
-// The damage of one attack: the main weapon's row, the off hand's dice when they strike together, and magic.
-function strikeDamage(c: Character, magic: Magic, s: Strike, bothHands: boolean) {
-  const attack = s.ranged ? 'ranged' : 'melee';
-  const kind = (magic.damageTypes() ?? [s.main?.damage ?? physicalType(s.main)]).map(damageTypeName).join(' or ');
+// The damage of one attack: its damage dice with each slot's weapon's own damage put in, and magic.
+function attackDamage(c: Character, me: Record<string, unknown>, slots: Record<string, unknown>, magic: Magic, a: Attack, lead: WeaponItem | undefined) {
+  const attack = a.throw === 'ranged' ? 'ranged' : 'melee';
+  const kind = (magic.damageTypes() ?? [lead?.damage ?? physicalType(lead)]).map(damageTypeName).join(' or ');
   const extra = magic.extraDamage(attack).map((x) => ({ ...x, type: x.types.map(damageTypeName).join(' or ') }));
   // A firearm-style "equal" effect deals the weapon's damage again: the roll counts twice.
   const equal = extra.filter((x) => x.dice === 'equal');
   // Bonus dice from magic, rolled apart from the weapon's own (a keen blade's too).
   const dice = extra.filter((x) => x.dice !== 'equal');
   const bonus = magic.amount('damage', attack);
-  const base = damage(c.rules, s.main, s.off, bothHands, (f) => c.rules.formula(f, meOf(c))) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
+  const add = (f: string) => c.rules.formula(f, me);
+  const weapons = heldWeapons(c);
+  const tokens = Object.fromEntries([
+    ...c.rules.handSlots.map((s) => {
+      const held = slots[s.id] as { id?: string; grip?: Grip } | false;
+      const w = held ? weapons.find((x) => x.id === held.id) : undefined;
+      return [s.id, w ? weaponDamage(c.rules, w, held ? held.grip ?? 'one' : 'one', add) : ''];
+    }),
+    ['unarmed', weaponDamage(c.rules, undefined, 'one', add)]
+  ]);
+  const base = fillName(a.damage, tokens) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
   return {
     // The same, kind by kind, for rolling.
     damageParts: [

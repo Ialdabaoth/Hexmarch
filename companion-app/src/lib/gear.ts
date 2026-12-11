@@ -5,6 +5,7 @@
 // file's numbers too, but a saved sheet keeps only the ref and what's unique to it.
 
 import type { ArmorType, DamageRow, Grip, Ruleset, WeaponSize } from '../rules/rules';
+import { attackPatterns } from './attacks';
 import { fixedRarity, magicLevel, magicLevels, resolveItem, resolveMagic, type DamageType, type EquipmentItem, type Rarity } from '../equipment/equipment';
 
 // A dweomer worked into an item, which makes it a magic item. `ref` points at the
@@ -264,46 +265,13 @@ export function damageRow(rules: Ruleset, w: WeaponItem | undefined, grip: Grip)
   return (h.damage ?? []).find((r) => (!r.sizes || r.sizes.includes(w.size)) && (!r.grip || r.grip === grip) && (r.ranged === undefined || r.ranged === !!w.ranged));
 }
 
-// Damage dice for the weapon in the main hand, from the rules' damage rows. `add` is what the row's "add" formula
-// came to (E9 damagebonus = Str); a weapon in the off hand adds the rules' offhandDice when the row allows it.
-export function damage(rules: Ruleset, main: WeaponItem | undefined, off: WeaponItem | undefined, bothHands: boolean, add: (formula: string) => number): string {
-  const row = damageRow(rules, main, bothHands ? 'two' : 'one');
-  const offDie = row?.offhand && off && !off.shield && off.id !== main?.id && rules.hands.offhandDice ? `+${rules.hands.offhandDice}` : '';
-  const n = (row?.add ? add(row.add) : 0) + (main ? weaponBonus(main) : 0);
-  return `${row?.dice ?? '1'}${plus(n)}${offDie}`;
-}
-
-// One attack the hands can make (Heph 2026-12-11): the main weapon (undefined = unarmed), and the off-hand weapon when
-// the two strike together, out to the distance both reach (from..to paces; for ranged weapons, their range). Two
-// weapons that don't combine (rules.json "hands".combine: E9 a melee and a ranged one) each strike alone, and when
-// one of a combined pair reaches further it strikes alone past the other.
-export interface Strike {
-  main: WeaponItem | undefined;
-  off?: WeaponItem;
-  ranged: boolean;
-  from: number;
-  to: number;
-  // What the rules call the distance ("adjacent", "2-3 paces", "range 10").
-  band: string;
-}
-
-const unarmed = { size: '', ranged: false, shield: false, type: '', properties: [], range: 0, reach: 0 };
-const extent = (w: WeaponItem | undefined) => (w?.ranged ? w.range : Math.max(1, w?.reach ?? 0));
-
-export function strikes(rules: Ruleset, main: WeaponItem | undefined, off: WeaponItem | undefined, bothHands: boolean): Strike[] {
-  const make = (m: WeaponItem | undefined, o: WeaponItem | undefined, from: number, to: number): Strike => {
-    const ranged = !!m?.ranged;
-    return { main: m, ...(o ? { off: o } : {}), ranged, from, to, band: rules.band({ from, to, ranged }) };
-  };
-  const second = bothHands || !off || off.shield || off.id === main?.id ? undefined : off;
-  if (!second) return [make(main, undefined, 1, extent(main))];
-  const row = damageRow(rules, main, 'one');
-  const together = !!row?.offhand && !!rules.hands.offhandDice && rules.combines(main ? slotItem(main) : unarmed, slotItem(second));
-  if (!together) return [make(main, undefined, 1, extent(main)), make(second, undefined, 1, extent(second))];
-  const [a, b] = [extent(main), extent(second)];
-  const out = [make(main, second, 1, Math.min(a, b))];
-  if (a !== b) out.push(make(a > b ? main : second, undefined, Math.min(a, b) + 1, Math.max(a, b)));
-  return out;
+// One weapon's own damage, from the rules' damage rows (undefined = a bare hand: "hands".unarmed). `add` is what
+// the row's "add" formula came to (E9 damagebonus = Str); the weapon's own bonus is always added. Attacks put these
+// together ({main}+d6).
+export function weaponDamage(rules: Ruleset, w: WeaponItem | undefined, grip: Grip, add: (formula: string) => number): string {
+  const row = damageRow(rules, w, grip);
+  const n = (row?.add ? add(row.add) : 0) + (w ? weaponBonus(w) : 0);
+  return `${row?.dice ?? '1'}${plus(n)}`;
 }
 
 // Everything worn or carried at the ready (Compendium p. 51): armor counts whether
@@ -347,11 +315,18 @@ export function parseKit(rules: Ruleset, kit: string) {
 export function defaultLoadout(rules: Ruleset, armor: ArmorItem[], weapons: WeaponItem[]): Equipped {
   const main = weapons.find((w) => fitsMainHand(rules, w) && !w.ranged) ?? weapons.find((w) => fitsMainHand(rules, w));
   const hands: Hands = [main?.id ?? '', ''];
-  // A second weapon that strikes together with the main one first (a dagger beside a sword, not a crossbow).
+  // A second weapon that attacks together with the main one first (a dagger beside a sword, not a crossbow): one
+  // the rules' attacks use both hands for.
   const fits = weapons.filter((w) => !w.shield && fitsOffHand(rules, main, hands, w));
+  const together = (w: WeaponItem) => {
+    const e: Equipped = {};
+    setHands(rules, e, [main?.id ?? '', w.id]);
+    const slots = slotContents(rules, { armor, weapons, items: [], equipped: e });
+    return attackPatterns(rules, rules.me(undefined, {}, 1, { slots }), slots).some((x) => x.uses.length > 1);
+  };
   const off =
     weapons.find((w) => w.shield && fitsOffHand(rules, main, hands, w)) ??
-    fits.find((w) => rules.combines(main ? slotItem(main) : unarmed, slotItem(w))) ??
+    fits.find(together) ??
     fits[0];
   const out: Equipped = {};
   setHands(rules, out, [hands[0], off?.id ?? (main && eitherGrip(rules, main) ? main.id : '')]);
@@ -400,4 +375,40 @@ export function magicFormOf(item: CarriedItem): string | undefined {
 // form: rings on either hand).
 export function slotsFor(rules: Ruleset, form: string | undefined): WornSlot[] {
   return rules.itemSlots.filter((s) => form !== undefined && rules.accepts(s, { form })).map((s) => s.id);
+}
+
+// What fills each of the rules' slots, as the rules' formulas read it (me.slots.<id>): the held weapon, armor or item's
+// fields (item.* as a slot's "accepts" reads them, plus name and bonus), or false when the slot is empty. A weapon
+// held in two slots fills both.
+export function slotContents(rules: Ruleset, inv: { armor: ArmorItem[]; weapons: WeaponItem[]; items: CarriedItem[]; equipped: Equipped }, weapons: WeaponItem[] = inv.weapons): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const seen = new Set<string>();
+  for (const s of rules.slots) {
+    const id = inv.equipped[s.id];
+    // A thing held in more than one slot of a group (a weapon in both hands) is read in the first, which says
+    // grip "two"; the others read as empty.
+    if (s.group && id && seen.has(`${s.group}:${id}`)) { out[s.id] = false; continue; }
+    if (s.group && id) seen.add(`${s.group}:${id}`);
+    const span = s.group && id ? rules.slots.filter((x) => x.group === s.group && inv.equipped[x.id] === id).length : 1;
+    const w = s.holds === 'weapon' ? weapons.find((x) => x.id === id) : undefined;
+    const a = s.holds === 'armor' ? inv.armor.find((x) => x.id === id) : undefined;
+    const i = s.holds === 'item' ? inv.items.find((x) => x.id === id) : undefined;
+    out[s.id] = w
+      ? { ...slotItem(w), id: w.id, name: w.name, bonus: weaponBonus(w), grip: span > 1 ? 'two' : 'one' }
+      : a
+        ? { type: a.type, name: a.name, defense: defense(rules, a), bonus: itemBonus(a) }
+        : i
+          ? { form: magicFormOf(i) ?? '', name: i.name }
+          : false;
+    // The kind's own fields, worked out from the rest (E9 wielded: distance).
+    const fields = s.kind ? rules.slotKinds[s.kind]?.fields : undefined;
+    if (fields && out[s.id]) {
+      const item = out[s.id] as Record<string, unknown>;
+      for (const [k, f] of Object.entries(fields)) {
+        if (k.startsWith('_')) continue;
+        try { item[k] = rules.value(f, {}, { item }); } catch { item[k] = 0; }
+      }
+    }
+  }
+  return out;
 }

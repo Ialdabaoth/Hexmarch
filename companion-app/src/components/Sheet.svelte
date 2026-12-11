@@ -224,7 +224,7 @@
   </div>
   <!-- One attack per distance the hands cover (a melee and a ranged weapon never strike together). -->
   {#each gear.attacks as a, i (i)}
-    {@const name = [a.main?.name ?? 'Unarmed', a.off?.name].filter(Boolean).join(' + ')}
+    {@const name = a.names.join(' + ') || 'Unarmed'}
     <div class="row">
       <button onclick={() => rollDamage(`${name} damage${gear.attacks.length > 1 && a.band ? ` (${a.band})` : ''}`, a.damageParts)}>Damage {a.damage}</button>
       <span class="small muted">{gear.attacks.length > 1 ? `${name}, ${a.band}: ` : ''}{a.damageTypes}</span>

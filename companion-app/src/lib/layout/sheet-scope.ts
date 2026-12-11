@@ -2,7 +2,7 @@
 // (stats, gear, knowledge, flavor, as in CHARACTER_FORMAT.md version 4) and the root's derived values
 // under d.*. E9 and Materia Mundi keep their own rules engine (rules.ts), so d.* is that engine's
 // results as plain data; a root with only derive.json fills d.* from its tables instead.
-import { damage as dice, grips, handsOf, itemLabel, twoHandsOnly, type WeaponItem } from '../gear';
+import { weaponDamage as dice, grips, handsOf, itemLabel, twoHandsOnly, type WeaponItem } from '../gear';
 import { byCircle, entriesOf, listEntries, resourcesOf } from '../resources';
 import type { SheetView } from '../render';
 import { writeParts, type Preparation } from '../sheet';
@@ -46,7 +46,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const [mainSlot, offSlot] = v.c.rules.handSlots;
   const hands = handsOf(v.c.rules, inv.equipped);
   const held = (w: WeaponItem) => (hands[0] === w.id ? (hands[1] === w.id || twoHandsOnly(v.c.rules, w) ? mainSlot?.twohanded ?? '' : mainSlot?.short ?? '') : hands[1] === w.id ? offSlot?.short ?? '' : '');
-  const weaponDamage = (w: WeaponItem) => (w.shield ? 'shield' : grips(rules, w).map((x) => dice(rules, w, undefined, x === 'two', (f) => rules.formula(f, meOf(v.c)))).filter((d, i, all) => all.indexOf(d) === i).join(' / '));
+  const weaponDamage = (w: WeaponItem) => (w.shield ? 'shield' : grips(rules, w).map((x) => dice(rules, w, x, (f: string) => rules.formula(f, meOf(v.c)))).filter((d, i, all) => all.indexOf(d) === i).join(' / '));
   const reach = (w: WeaponItem) => (w.ranged ? `range ${w.range}` : [w.reach ? `reach ${w.reach}` : '', w.range ? `thrown ${w.range}` : ''].filter(Boolean).join(', '));
   const rules = v.c.rules;
   const talentName = (id: string) => v.talents.find((x) => x.id === id)?.name ?? id;
@@ -73,12 +73,17 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     mainHeavy: twoHandsOnly(rules, g.main),
     bothHands: g.bothHands,
     offName: g.bothHands ? rules.handSlots[1]?.both ?? '' : g.off?.name ?? (v.live ? rules.handSlots[1]?.empty ?? '' : ''),
-    // The off hand's note: a shield, or the dice it adds when the two weapons strike together; a weapon that strikes
-    // alone (a crossbow beside a sword) has its own damage roll instead (offStrike).
-    offNote: g.off ? (g.off.shield ? g.off.type : g.attacks.some((a) => a.off === g.off) && rules.hands.offhandDice ? `+${rules.hands.offhandDice}` : '') : '',
-    offStrike: (() => { const i = g.attacks.findIndex((a) => g.off && a.main === g.off && !a.off); return i < 0 ? { id: 0, damage: '', band: '' } : { id: i, damage: g.attacks[i].damage, band: g.attacks[i].band }; })(),
-    // Every attack the hands can make, nearest first (d.strikes: band, names, damage; roll check="damage" key=id).
-    strikes: g.attacks.map((a, i) => ({ id: i, band: a.band, names: [a.main?.name ?? rules.handSlots[0]?.empty ?? '', a.off?.name].filter(Boolean).join(' + '), damage: a.damage, types: a.damageTypes })),
+    // The off hand's note: a shield, or the word the rules' attack gives it while it attacks with the main hand
+    // ("+d6"). A weapon there that attacks on its own (a crossbow beside a sword) has its own roll (d.slotAttacks.off).
+    offNote: g.off ? (g.off.shield ? g.off.type : g.attacks.find((a) => offSlot && a.notes[offSlot.id])?.notes[offSlot!.id] ?? '') : '',
+    // For each slot, the first attack that uses that slot alone (d.slotAttacks.off: id, damage, band), if it isn't
+    // the first attack (the card's main damage roll).
+    slotAttacks: Object.fromEntries(rules.slots.map((sl) => {
+      const i = g.attacks.findIndex((a, n) => n > 0 && a.uses.length === 1 && a.uses[0] === sl.id && !g.attacks[0].uses.includes(sl.id));
+      return [sl.id, i < 0 ? { id: 0, damage: '', band: '' } : { id: i, damage: g.attacks[i].damage, band: g.attacks[i].band }];
+    })),
+    // Every attack, nearest first (d.attackList: band, names, damage; roll check="damage" key=id).
+    attackList: g.attacks.map((a, i) => ({ id: i, band: a.band, names: a.names.join(' + ') || (mainSlot?.empty ?? ''), damage: a.damage, types: a.damageTypes })),
     damage: g.damage,
     // What a damage roll on the card rolls: the main hand's weapon.
     mainDamage: 'main',
