@@ -3,6 +3,17 @@
   // request arrives as a file: open it here.
   import { app } from '../lib/app.svelte';
   import { requestStatus } from '../../../engine/mail';
+  import { composeLink } from '../lib/compose';
+  import { isEmail, readContact } from '../lib/invitations';
+
+  // The answer, from the referee's own mail or messages app, to where the player asked (Heph 2026-12-11).
+  const contactOf = (body: Record<string, unknown>) => readContact(body.reply);
+  async function tell(id: string) {
+    const a = await app.answerMessage(id);
+    if (!a) return;
+    location.href = composeLink(a.to, a.message);
+    app.notify('Your app opens with the answer written. Press Send there.');
+  }
 
   let fileInput = $state<HTMLInputElement>();
   let notes = $state<Record<string, string>>({});
@@ -72,8 +83,10 @@
         <p class="small muted">Sent {when(m.envelope.sent)}</p>
         {#if m.answer?.kind === 'approved'}
           <p class="small">Approved {when(m.answer.at)}. {m.answer.at > (app.campaign.published?.at ?? '') ? 'The next publish tells the player.' : 'Sent to the player.'}</p>
+          {#if contactOf(m.envelope.body) && m.answer.at <= (app.campaign.published?.at ?? '')}<button disabled={busy} onclick={() => run(() => tell(m.envelope.id))}>{isEmail(contactOf(m.envelope.body)) ? 'Email' : 'Text'} {m.envelope.from.name || 'the player'} that they're in</button>{/if}
         {:else if m.answer?.kind === 'sent-back'}
           <p class="small">Sent back {when(m.answer.at)}: “{m.answer.note}”</p>
+          {#if contactOf(m.envelope.body)}<button disabled={busy} onclick={() => run(() => tell(m.envelope.id))}>{isEmail(contactOf(m.envelope.body)) ? 'Email' : 'Text'} the note to {m.envelope.from.name || 'the player'}</button>{/if}
         {:else if returning === m.envelope.id}
           <textarea rows="3" placeholder="A note for the player: what to change" bind:value={notes[m.envelope.id]}></textarea>
           <div class="row">

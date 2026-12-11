@@ -34,10 +34,13 @@ export function readShared(search: string): Shared | null {
     if (u && /(^#|&)m=/.test(u.hash)) return { kind: 'message', hash: u.hash };
     if (u && u.searchParams.has('campaign')) {
       const keep = new URLSearchParams();
-      for (const k of ['campaign', 'as', 'character']) {
+      for (const k of ['campaign', 'as', 'party', 'character']) {
         const v = u.searchParams.get(k);
         if (v !== null) keep.set(k, v);
       }
+      // the referee's reply address, from the link's fragment
+      const reply = new URLSearchParams(u.hash.replace(/^#/, '')).get('reply');
+      if (reply) keep.set('reply', reply);
       return { kind: 'invite', search: `?${keep}` };
     }
   }

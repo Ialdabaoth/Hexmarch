@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addInvitation, bindCharacter, invitationLabel, inviteLink, knownCreatures, readInvite, withRefereeInvitations } from './invitations';
+import { addInvitation, bindCharacter, invitationLabel, inviteLink, knownCreatures, readContact, readInvite, withRefereeInvitations, withReplyFromHash } from './invitations';
 import { mergeKnowledge, readKnowledge } from './sheet';
 
 const NOW = new Date('2026-11-09T12:00:00Z');
@@ -16,6 +16,21 @@ describe('invitation links', () => {
     const i = { url: 'https://x.test/c.json', role: 'player' as const, character: 'aoife' };
     expect(readInvite(new URL(inviteLink('https://app.test/', i)).search)).toEqual(i);
   });
+
+  it("carries the referee's reply address in the fragment, never the query", () => {
+    const i = { url: 'https://x.test/c.json', role: 'player' as const, reply: 'ref@example.com' };
+    const u = new URL(inviteLink('https://app.test/', i));
+    expect(u.search).not.toContain('example');
+    expect(readInvite(withReplyFromHash(u.search, u.hash))).toEqual(i);
+    expect(inviteLink('https://app.test/', { url: 'c', role: 'player', reply: 'not an address' })).not.toContain('#');
+  });
+
+  it('reads an email address or a phone number as a contact', () => {
+    expect(readContact(' a.b@mail.test ')).toBe('a.b@mail.test');
+    expect(readContact('+1 (555) 010-2030')).toBe('+1 (555) 010-2030');
+    expect(readContact('javascript:alert(1)')).toBe('');
+    expect(readContact('hello')).toBe('');
+  });
 });
 
 describe('invitations on the device', () => {
@@ -27,6 +42,9 @@ describe('invitations on the device', () => {
     const again = addInvitation(list, { url: 'c', role: 'player', character: 'a' }, NOW);
     expect(again.invitations).toBe(list);
     expect(again.invitation).toBe(list[1]);
+    const told = addInvitation(list, { url: 'c', role: 'player', character: 'a', reply: '+15550102030' }, NOW);
+    expect(told.invitation.reply).toBe('+15550102030');
+    expect(told.invitations).toHaveLength(3);
   });
 
   it('turns campaigns opened before invitations into referee invitations', () => {

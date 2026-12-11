@@ -4,7 +4,8 @@
   import { isWebhookUrl } from '../lib/discord';
   import { RULESETS, isPickableRules, settingsRules } from '../rules/rules';
   import { DEFAULT_DICE_COLOR, DEFAULT_DICE_INK, showDice } from '../lib/dice3d';
-  import { inviteLink, readInvite, invitationLabel, type Role } from '../lib/invitations';
+  import { inviteLink, readContact, readInvite, invitationLabel, type Role } from '../lib/invitations';
+  import { canShare as shareable, mailLink, share, textLink } from '../lib/compose';
   import { isScribeLink } from '../lib/campaign';
 
   const d20 = () => ({ sides: 20, value: 1 + Math.floor(Math.random() * 20), kept: true });
@@ -67,12 +68,18 @@
     app.view = { name: 'settings' };
     queueMicrotask(() => inviteBox?.scrollIntoView({ block: 'start' }));
   });
+  // Where players' answers come back to (Heph 2026-12-11: invitations round-trip by email or text).
+  let replyInput = $state(app.settings.replyTo ?? '');
+  let replyTo = $derived(readContact(replyInput));
+  function keepReplyTo() {
+    if (replyTo !== (app.settings.replyTo ?? '') && (replyTo || !replyInput.trim())) void app.updateSettings({ replyTo });
+  }
   let toParty = $derived(app.state.parties.some((p) => p.id === inviteTo) ? inviteTo : app.state.active);
   let invite = $derived(
     app.campaign
       ? inviteLink(location.origin + location.pathname, {
           url: app.campaign.published?.pointer ?? app.settings.campaign, role: 'player',
-          ...(toParty ? { party: toParty } : {}), ...(inviteFor ? { character: inviteFor } : {})
+          ...(toParty ? { party: toParty } : {}), ...(inviteFor ? { character: inviteFor } : {}), ...(replyTo ? { reply: replyTo } : {})
         })
       : ''
   );
@@ -87,19 +94,15 @@
 
   // Sending the invitation (Heph 2026-12-11: "options to send an invite via a Discord DM or an email"). Email opens
   // the referee's own mail app with the message written; Share opens the device's share sheet (Discord, messages…).
-  const inviteText = $derived(`You're invited to ${app.campaign?.campaign.name ?? 'a campaign'}${app.state.parties.find((p) => p.id === toParty) ? `, to join ${app.state.parties.find((p) => p.id === toParty)!.name}` : ''}. Open this link on the phone or computer you'll play on:\n\n${invite}`);
-  const inviteMail = $derived(`mailto:?subject=${encodeURIComponent(`Join ${app.campaign?.campaign.name ?? 'my campaign'}`)}&body=${encodeURIComponent(inviteText)}`);
+  const inviteMessage = $derived({
+    subject: `Join ${app.campaign?.campaign.name ?? 'my campaign'}`,
+    body: `You're invited to ${app.campaign?.campaign.name ?? 'a campaign'}${app.state.parties.find((p) => p.id === toParty) ? `, to join ${app.state.parties.find((p) => p.id === toParty)!.name}` : ''}. Open this link on the phone or computer you'll play on:\n\n${invite}`
+  });
   // A QR code to scan from the player's phone across the table (Heph 2026-12-11).
   let showQr = $state(false);
   const inviteQr = $derived(showQr && invite ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderSVG(invite, { border: 2 })) : '');
-  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
-  async function shareInvite() {
-    try {
-      await navigator.share({ title: `Join ${app.campaign?.campaign.name ?? 'my campaign'}`, text: inviteText });
-    } catch {
-      // cancelled
-    }
-  }
+  const canShare = shareable();
+  const shareInvite = () => share(inviteMessage).catch((e) => app.notify((e as Error).message));
 
   let url = $state(app.settings.webhookUrl);
   let valid = $derived(!url.trim() || isWebhookUrl(url));
@@ -178,9 +181,15 @@
           <p class="small muted">Not published yet: the player wouldn't find {app.state.parties.find((p) => p.id === toParty)?.name ?? 'the party'} or your latest changes.</p>
           {#if app.canUpdate}<button class="primary" disabled={busy} onclick={() => run(() => app.sendToScribe(toParty))}>Send to Scribe to publish</button>{/if}
         {:else}
+          <label class="small">Answers come back to
+            <input type="text" inputmode="email" autocomplete="email" placeholder="Your email or phone number" bind:value={replyInput} onchange={keepReplyTo}
+              title="When the player accepts, their app writes the answer to this address or number for them to send. It travels inside the link only." />
+          </label>
+          {#if replyInput.trim() && !replyTo}<p class="small bad-note">That isn't an email address or phone number.</p>{/if}
           <input readonly value={invite} aria-label="Invitation link" onfocus={(e) => (e.target as HTMLInputElement).select()} />
           <button onclick={copyInvite}>Copy link</button>
-          <a class="button" href={inviteMail} title="Opens your mail app with the invitation written; add the player's address and send">Email it</a>
+          <a class="button" href={mailLink('', inviteMessage)} title="Opens your mail app with the invitation written; add the player's address and send">Email it</a>
+          <a class="button" href={textLink('', inviteMessage)} title="Opens your messages app with the invitation written; pick the player and send">Text it</a>
           <button onclick={() => (showQr = !showQr)} title="A code the player scans with their phone's camera">{showQr ? 'Hide QR code' : 'QR code'}</button>
           {#if canShare}<button onclick={shareInvite} title="Send it with any app on this device, such as a Discord direct message">Share…</button>{/if}
           {#if inviteQr}<img class="invite-qr" src={inviteQr} alt="QR code of the invitation link" width="220" height="220" />{/if}
@@ -318,5 +327,6 @@
   .dice-color label { display: flex; align-items: center; gap: 0.35rem; margin: 0; }
   .swatch { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 6px; font: 700 0.95rem Georgia, serif; }
   .dice-color input[type='color'] { width: 3rem; height: 2.2rem; padding: 0.1rem; border-radius: 8px; cursor: pointer; }
+  .bad-note { color: var(--bad); }
   .invite-qr { display: block; margin: 8px 0; background: #fff; border-radius: 6px; image-rendering: pixelated; }
 </style>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { canShare, mailLink, share, textLink } from '../lib/compose';
+  import { isEmail } from '../lib/invitations';
   import { entriesOf, preparedOf, slotCasts } from '../lib/resources';
   import { usePool } from '../lib/use';
   import { classLevel, meOf } from '../lib/character';
@@ -73,6 +75,22 @@
   $effect(() => {
     if (!playerName && sentJoin?.envelope.from.name) playerName = sentJoin.envelope.from.name;
   });
+  // Sending it from the player's own mail or messages app (Heph 2026-12-11), to where the invitation said.
+  let myContact = $state('');
+  const refContact = $derived(app.invitation?.reply ?? '');
+  async function sendJoinBy(how: 'mail' | 'text' | 'share') {
+    sending = true;
+    try {
+      const { to, message, file } = await app.joinMessage(playerName, myContact);
+      if (how === 'share') await share(message);
+      else location.href = how === 'mail' ? mailLink(to, message) : textLink(to, message);
+      app.notify(file ? `${app.me?.name} was saved as a file too: attach it before you send` : 'Your app opens with the request written. Press Send there.');
+    } catch (e) {
+      app.notify((e as Error).message);
+    } finally {
+      sending = false;
+    }
+  }
   async function sendJoin() {
     sending = true;
     try {
@@ -185,7 +203,15 @@
       <input placeholder="Your name, for the referee" bind:value={playerName} aria-label="Your name" />
       <button class:primary={!sentJoin} disabled={sending} onclick={sendJoin}>{sentJoin ? 'Send again' : 'Send to the referee'}</button>
     </div>
-    {#if !app.channelOf(app.invitation?.party || app.partyId).post}<p class="small muted">This campaign has no mailbox yet, so the request is saved as a file. Send that file to your referee however you like.</p>{/if}
+    <div class="row">
+      <input placeholder="Your email or phone, for the answer" bind:value={myContact} aria-label="Your email or phone" title="Where the referee's answer comes back to. It goes only to the referee." />
+    </div>
+    <div class="row">
+      {#if !refContact || isEmail(refContact)}<button disabled={sending} onclick={() => sendJoinBy('mail')} title={refContact ? `Opens your mail app with the request written to ${refContact}` : "Opens your mail app with the request written; add the referee's address"}>Email it</button>{/if}
+      {#if !refContact || !isEmail(refContact)}<button disabled={sending} onclick={() => sendJoinBy('text')} title={refContact ? `Opens your messages app with the request written to ${refContact}` : 'Opens your messages app with the request written; pick the referee'}>Text it</button>{/if}
+      {#if canShare()}<button disabled={sending} onclick={() => sendJoinBy('share')} title="Send it with any app on this device, such as a Discord direct message">Share…</button>{/if}
+    </div>
+    {#if !app.channelOf(app.invitation?.party || app.partyId).post}<p class="small muted">This campaign has no mailbox yet: Send to the referee saves the request as a file. Email it or Text it sends a link instead.</p>{/if}
   </div>
 {/if}
 

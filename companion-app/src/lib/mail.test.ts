@@ -6,7 +6,7 @@ const NOW = new Date('2026-11-09T14:00:00Z');
 
 describe('requests between player and referee', () => {
   it('sends a character to join, and the referee sends it back with a note', () => {
-    const join = joinRequest('kells-1422', { id: 'holly' }, { id: 'holly', flavor: { name: 'Holly' } }, 'Ann', undefined, NOW);
+    const join = joinRequest('kells-1422', { id: 'holly' }, { id: 'holly', flavor: { name: 'Holly' } }, 'Ann', undefined, undefined, NOW);
     expect(join).toMatchObject({ campaign: 'kells-1422', kind: 'join', to: 'referee', from: { role: 'player', character: 'holly', name: 'Ann' } });
     expect(mailFileName(join, 'Holly Ó Briain')).toBe('kells-1422-join-holly-briain.json');
     const back = sendBack(join, 'Pick a second language', NOW);
@@ -15,7 +15,7 @@ describe('requests between player and referee', () => {
   });
 
   it('keeps each message once, and records the answer', () => {
-    const join = joinRequest('k', { id: 'a' }, {}, '', undefined, NOW);
+    const join = joinRequest('k', { id: 'a' }, {}, '', undefined, undefined, NOW);
     let list = addMail([], { envelope: join, box: 'in' });
     expect(addMail(list, { envelope: join, box: 'in' })).toBe(list);
     list = answer(list, join.id, { kind: 'approved', at: NOW.toISOString() });
@@ -33,7 +33,7 @@ describe('a Discord channel as the mailbox', () => {
       calls.push({ url, init });
       return new Response(JSON.stringify({ id: '999' }), { status: 200 });
     });
-    const join = joinRequest('kells-1422', { id: 'holly' }, { id: 'holly' }, 'Dana', 'p-kells', NOW);
+    const join = joinRequest('kells-1422', { id: 'holly' }, { id: 'holly' }, 'Dana', 'p-kells', undefined, NOW);
     expect(await post(hook, join, joinLine('Dana', 'Holly', 'sent'), 'Holly')).toBe('999');
     expect(calls[0].url).toBe(`${hook}?wait=true`);
     const fd = calls[0].init.body as FormData;
@@ -46,7 +46,7 @@ describe('a Discord channel as the mailbox', () => {
   it('mentions only the campaign\'s ping, so Discord notifies the referee', async () => {
     const bodies: string[] = [];
     vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => (bodies.push(String((init.body as FormData).get('payload_json'))), new Response('{"id":"1"}')));
-    const join = joinRequest('kells-1422', { id: 'holly' }, { id: 'holly' }, 'Dana', undefined, NOW);
+    const join = joinRequest('kells-1422', { id: 'holly' }, { id: 'holly' }, 'Dana', undefined, undefined, NOW);
     await post(hook, join, 'line', 'Holly', '<@&123456789012345678>');
     await post(hook, join, 'line', 'Holly', '<@123456789012345678>');
     expect(JSON.parse(bodies[0])).toMatchObject({ content: '<@&123456789012345678> line', allowed_mentions: { parse: [], roles: ['123456789012345678'] } });
@@ -65,7 +65,7 @@ describe('a Discord channel as the mailbox', () => {
   it('still posts plain JSON to any other mailbox', async () => {
     let body = '';
     vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => ((body = String(init.body)), new Response('ok', { status: 200 })));
-    const join = joinRequest('kells-1422', { id: 'holly' }, { id: 'holly' }, 'Dana', undefined, NOW);
+    const join = joinRequest('kells-1422', { id: 'holly' }, { id: 'holly' }, 'Dana', undefined, undefined, NOW);
     expect(await post('https://script.google.com/macros/s/x/exec', join)).toBeUndefined();
     expect(JSON.parse(body).id).toBe(join.id);
   });
