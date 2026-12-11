@@ -135,7 +135,7 @@ export interface SheetData {
     weapons: WeaponItem[];
     items: CarriedItem[];
     // What fills each of the rules' slots (rules.json "slots": hands, armor, worn magic items), by slot id: the id of
-    // a carried weapon, armor or item. Before version 6, "worn" and "wielded" held the armor and the hands.
+    // a carried weapon, armor or item.
     equipped: Equipped;
   };
   // Attributes picked or written that the rules don't derive, by id (a priest's domain of faith: "Life").
@@ -720,24 +720,22 @@ function readGear(rules: Ruleset, inv: any): Pick<SheetData['inventory'], 'armor
     if (item.ref && resolveItem(item.ref) && !matchesRef(item)) delete item.ref;
     return item;
   });
-  // Version 6 keeps everything worn and held by the rules' slot ids ("equipped"); before, "worn" was the armor and
-  // "wielded" the two hands. Older sheets are read into slots once (Heph 2026-12-11; remove with the next version).
-  const old = Array.isArray(inv.wielded);
+  // Everything worn and held, by the rules' slot ids.
   const raw: Record<string, unknown> = typeof inv.equipped === 'object' && inv.equipped ? inv.equipped : {};
-  if (legacy || (!old && !rules.slots.some((s) => s.holds !== 'item' && s.id in raw))) {
+  if (legacy || (!rules.slots.some((s) => s.holds !== 'item' && s.id in raw))) {
     return { armor, weapons, equipped: defaultLoadout(rules, armor, weapons) };
   }
   const [h0, h1] = rules.handSlots;
   // A granted weapon (lib/grants.ts) isn't carried: its id stays, and empties the hand once nothing grants it.
   const has = (list: { id: string }[], id: unknown) => (typeof id === 'string' && (list.some((g) => g.id === id) || id.startsWith('grant:')) ? id : '');
-  const main = has(weapons, old ? inv.wielded[0] : raw[h0?.id ?? '']);
-  let off = has(weapons, old ? inv.wielded[1] : raw[h1?.id ?? '']);
+  const main = has(weapons, raw[h0?.id ?? '']);
+  let off = has(weapons, raw[h1?.id ?? '']);
   // The same id in both hands means a weapon held two-handed by choice; only one that can go either way can be.
   const mainWeapon = weapons.find((w) => w.id === main);
   if (off && off === main && !(mainWeapon && !mainWeapon.shield && eitherGrip(rules, mainWeapon))) off = '';
   const equipped: Equipped = {};
   setHands(rules, equipped, [main, off]);
-  setArmorWorn(rules, equipped, has(armor, old ? inv.worn : raw[rules.armorSlot?.id ?? '']));
+  setArmorWorn(rules, equipped, has(armor, raw[rules.armorSlot?.id ?? '']));
   return { armor, weapons, equipped };
 }
 

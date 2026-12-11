@@ -172,8 +172,7 @@ Field names below are the ones inside each part (`inventory.armor` is `gear.armo
   rules define (rules.json `"slots"`: e9-core has `main`, `off`, `armor`, `crown`,
   `amulet`, `ringL`, `ringR`, `belt`, `boots`) to the `id` of the item in it. An empty
   slot is left out; a weapon held in both hands has its `id` in both hand slots.
-  Version 5 sheets, with `worn` (armor id) and `wielded` (main and off hand ids), are
-  read into `equipped` once. See below.
+  See below.
 - `id` is optional; importing a sheet with the same `id` updates that character
   instead of adding a copy.
 - `campaign`: the id of the campaign the character was made for; left out for

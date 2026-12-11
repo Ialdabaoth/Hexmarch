@@ -107,17 +107,6 @@ describe('gear', () => {
     expect(back.inventory.equipped.main).toBe(back.inventory.weapons[0].id);
   });
 
-  it('reads a version 5 sheet\'s worn armor and wielded weapons into slots once', () => {
-    const s = createSheet({ name: 'Old5', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
-    const v5 = JSON.parse(JSON.stringify(s));
-    const { main, off, armor, ...rest } = v5.inventory.equipped;
-    v5.version = 5;
-    v5.inventory.worn = armor ?? '';
-    v5.inventory.wielded = [main ?? '', off ?? ''];
-    v5.inventory.equipped = rest;
-    expect(readSheet(v5).inventory.equipped).toEqual(s.inventory.equipped);
-  });
-
   it('round-trips worn and wielded items', () => {
     const s = createSheet({ name: 'W', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
     expect(readSheet(JSON.parse(JSON.stringify(s)))).toEqual(s);
