@@ -50,6 +50,8 @@ export interface TableStore {
   // The table server's address, without a trailing slash; the app secret stays on the device (TABLE_SERVER).
   url: string;
   campaign: string;
+  // The table on the shared Hexmarch server; absent on a referee's own server.
+  table?: string;
 }
 export interface ManualStore {
   kind: 'manual';
@@ -98,11 +100,11 @@ export function gitlabStore(project: string, dir = '', branch = 'main', host = '
 const glPath = (store: GitlabStore, name: string) => `${store.dir ? store.dir + '/' : ''}${name}`;
 const glApi = (store: GitlabStore) => `${store.host}/api/v4/projects/${encodeURIComponent(store.project)}`;
 
-export function tableStore(url: string, campaign: string): TableStore {
+export function tableStore(url: string, campaign: string, table?: string): TableStore {
   const u = tableUrl(url);
   if (!u) throw new PublishError('Set up your table server first.');
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(campaign) || campaign.includes('..')) throw new PublishError("This campaign's id won't work as an address on your table server.");
-  return { kind: 'table', url: u, campaign };
+  return { kind: 'table', url: u, campaign, ...(table && /^[a-z0-9]{12}$/.test(table) ? { table } : {}) };
 }
 
 export function appsScriptStore(url: string): AppsScriptStore {
@@ -121,7 +123,7 @@ export function appsScriptStore(url: string): AppsScriptStore {
 export function fileUrl(store: Store, name: FileName): string {
   switch (store.kind) {
     case 'table':
-      return `${store.url}/c/${encodeURIComponent(store.campaign)}/${name}`;
+      return `${store.url}${store.table ? '/t/' + store.table : ''}/c/${encodeURIComponent(store.campaign)}/${name}`;
     case 'manual':
       return new URL(name, store.folder.replace(/\/?$/, '/')).href;
     case 'github':
@@ -308,7 +310,7 @@ export async function upload(store: Store, secret: string, files: Record<FileNam
   if (store.kind === 'manual') return false;
   if (store.kind === 'table') {
     if (!secret.trim()) throw new PublishError('Set up your table server in Hexmarch from this device first.');
-    await tablePublish({ url: store.url, secret }, store.campaign, files, f);
+    await tablePublish({ url: store.url, secret, ...(store.table ? { table: store.table } : {}) }, store.campaign, files, f);
     return true;
   }
   if (!secret.trim()) throw new PublishError(store.kind === 'github' ? 'Paste your GitHub key first.' : store.kind === 'gitlab' ? 'Paste your GitLab key first.' : "Paste your script's key first.");
