@@ -22,6 +22,7 @@ import { addMail, answer, joinLine, joinRequest, loadMail, mailFileName, post, r
 import { downloadJson } from './storage';
 import { BOT_TOKENS, Gateway, botTokens, mailAttachments, webhookInfo, type DiscordPost, type GatewayStatus } from '../../../engine/gateway';
 import { BACKLOG_CURSORS, BACKLOG_URLS, advance, backlogUrls, cursors, readBacklog } from '../../../engine/backlog';
+import { TABLE_SERVER, tableMessages, tableServer, type TableServer } from '../../../engine/table';
 import { inviteDone, keepInvite, pendingInvite, updateForInvite } from './update';
 import { readShared, withoutShared } from './share';
 import { discordChannels, partyChannel, publishParts } from '../../../engine/publish';
@@ -1202,9 +1203,11 @@ class AppState {
     try {
       this.botTokens = botTokens(await idbGet(BOT_TOKENS));
       this.backlogUrls = backlogUrls(await idbGet(BACKLOG_URLS));
+      this.table = tableServer(await idbGet(TABLE_SERVER));
     } catch {
       this.botTokens = {};
       this.backlogUrls = {};
+      this.table = null;
     }
   }
   // The referee's backlog script (engine/backlog.ts), set up in Scribe: what was posted while the app was closed.
@@ -1216,13 +1219,14 @@ class AppState {
   }
   // Reads every post since the last one heard, through the script, then hands each to the same reader as a live one.
   async catchUpDiscord(channels: string[]) {
-    const url = this.discordBacklog, token = this.discordBot, campaign = this.campaignId;
-    if (!url || !token || !channels.length || this.backlogBusy) return;
+    const url = this.discordBacklog, token = this.discordBot, campaign = this.campaignId, table = this.table;
+    if (!((url && token) || (!token && table)) || !channels.length || this.backlogBusy) return;
     this.backlogBusy = true;
     this.backlogStatus = { state: 'reading' };
     try {
       const all = cursors(await idbGet(BACKLOG_CURSORS));
-      const posts = await readBacklog(url, token, channels.map((id) => ({ id, after: all[campaign]?.[id] })));
+      const ask = channels.map((id) => ({ id, after: all[campaign]?.[id] }));
+      const posts = url && token ? await readBacklog(url, token, ask) : await tableMessages(table!, ask);
       for (const p of posts) await this.hearPost(p, false);
       await this.moveCursor(campaign, posts);
       this.backlogStatus = { state: 'read', posts: posts.length, at: new Date().toISOString() };
@@ -1238,10 +1242,13 @@ class AppState {
   // Starts, swaps or stops the live reader to match the campaign, mode and bot in use; safe to call often.
   async listenDiscord() {
     const token = this.loaded && this.mode === 'referee' ? this.discordBot : '', hooks = this.discordHooks;
-    const key = token && hooks.length ? `${hooks.join(' ')} ${token}` : '';
+    // No bot of our own: the referee's table (Heph 2026-12-11, the shared Hexmarch server) reads the channel for us.
+    const table = this.loaded && this.mode === 'referee' && !token ? this.table : null;
+    const key = (token || table) && hooks.length ? `${hooks.join(' ')} ${token || 'table:' + table!.url + (table!.table ?? '')}` : '';
     if (key === this.gatewayKey) return;
     this.gateway?.stop();
     this.gateway = null;
+    clearInterval(this.tablePoll);
     this.gatewayKey = key;
     if (!key) { this.discordStatus = { state: 'off' }; return; }
     this.discordStatus = { state: 'connecting' };
@@ -1254,10 +1261,22 @@ class AppState {
       this.discordStatus = { state: 'failed', reason: `couldn't read the campaign's webhook (${e?.reason instanceof Error ? e.reason.message : e?.reason})` };
       return;
     }
+    this.discordChannels = channels;
+    if (!token) {
+      // Through the table: ask every 20 seconds while this window is in front.
+      this.discordStatus = { state: 'listening', server: 'through your table' };
+      this.tablePoll = setInterval(() => { if (document.visibilityState === 'visible' && this.gatewayKey === key) void this.catchUpDiscord(channels); }, 20_000);
+      void this.catchUpDiscord(channels);
+      return;
+    }
     this.gateway = new Gateway(token, channels, (p) => void this.hearPost(p), (st) => { if (this.gatewayKey === key) this.discordStatus = st; });
     this.gateway.start();
-    this.discordChannels = channels;
     void this.catchUpDiscord(channels);
+  }
+  private table = $state<TableServer | null>(null);
+  private tablePoll: ReturnType<typeof setInterval> | undefined;
+  get discordTable(): boolean {
+    return !!this.table;
   }
   // The channels the live reader holds, so coming back to the app can catch up on the same ones.
   private discordChannels: string[] = [];
@@ -1265,13 +1284,15 @@ class AppState {
     // once a minute at most: the live reader heard anything newer while the window was open
     const last = this.backlogStatus.state === 'read' ? Date.parse(this.backlogStatus.at) : 0;
     if (Date.now() - last < 60_000) return;
-    if (this.gateway && this.discordChannels.length) await this.catchUpDiscord(this.discordChannels);
+    if ((this.gateway || this.tablePoll) && this.discordChannels.length) await this.catchUpDiscord(this.discordChannels);
   }
   // "Test the bot": connect again from scratch, so the status reflects what was just changed in Discord.
   async testDiscord() {
     this.gatewayKey = '';
     this.gateway?.stop();
     this.gateway = null;
+    clearInterval(this.tablePoll);
+    this.tablePoll = undefined;
     await this.listenDiscord();
   }
   private async hearPost(p: DiscordPost, live = true) {

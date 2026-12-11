@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { renderSVG } from 'uqr';
   import { app, siteRoot } from '../lib/app.svelte';
   import { isWebhookUrl } from '../lib/discord';
   import { RULESETS, isPickableRules, settingsRules } from '../rules/rules';
@@ -84,6 +85,22 @@
     }
   }
 
+  // Sending the invitation (Heph 2026-12-11: "options to send an invite via a Discord DM or an email"). Email opens
+  // the referee's own mail app with the message written; Share opens the device's share sheet (Discord, messages…).
+  const inviteText = $derived(`You're invited to ${app.campaign?.campaign.name ?? 'a campaign'}${app.state.parties.find((p) => p.id === toParty) ? `, to join ${app.state.parties.find((p) => p.id === toParty)!.name}` : ''}. Open this link on the phone or computer you'll play on:\n\n${invite}`);
+  const inviteMail = $derived(`mailto:?subject=${encodeURIComponent(`Join ${app.campaign?.campaign.name ?? 'my campaign'}`)}&body=${encodeURIComponent(inviteText)}`);
+  // A QR code to scan from the player's phone across the table (Heph 2026-12-11).
+  let showQr = $state(false);
+  const inviteQr = $derived(showQr && invite ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderSVG(invite, { border: 2 })) : '');
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+  async function shareInvite() {
+    try {
+      await navigator.share({ title: `Join ${app.campaign?.campaign.name ?? 'my campaign'}`, text: inviteText });
+    } catch {
+      // cancelled
+    }
+  }
+
   let url = $state(app.settings.webhookUrl);
   let valid = $derived(!url.trim() || isWebhookUrl(url));
 
@@ -163,6 +180,10 @@
         {:else}
           <input readonly value={invite} aria-label="Invitation link" onfocus={(e) => (e.target as HTMLInputElement).select()} />
           <button onclick={copyInvite}>Copy link</button>
+          <a class="button" href={inviteMail} title="Opens your mail app with the invitation written; add the player's address and send">Email it</a>
+          <button onclick={() => (showQr = !showQr)} title="A code the player scans with their phone's camera">{showQr ? 'Hide QR code' : 'QR code'}</button>
+          {#if canShare}<button onclick={shareInvite} title="Send it with any app on this device, such as a Discord direct message">Share…</button>{/if}
+          {#if inviteQr}<img class="invite-qr" src={inviteQr} alt="QR code of the invitation link" width="220" height="220" />{/if}
         {/if}
         {/if}
         {/if}
@@ -217,10 +238,10 @@
     <!-- The referee's bot is set up in Scribe's Discord steps (Heph 2026-11-15: one Discord setup, in Scribe). -->
     <p class="small bot-line">
       {#if app.discordStatus.state === 'listening'}
-        <span class="success">Bot listening{app.discordStatus.server ? ` on ${app.discordStatus.server}` : ''}.</span>
+        <span class="success">{app.discordBot ? 'Bot listening' : 'Listening'}{app.discordStatus.server ? ` ${app.discordBot ? 'on ' : ''}${app.discordStatus.server}` : ''}.</span>
       {:else if app.discordStatus.state === 'connecting'}
         <span class="muted">Bot connecting to Discord…</span>
-      {:else if !app.discordBot}
+      {:else if !app.discordBot && !app.discordTable}
         <a href={new URL('scribe/', siteRoot()).href} onclick={(e) => { e.preventDefault(); void app.goTo(new URL('scribe/', siteRoot()).href, 'Scribe'); }}>Set up the bot in Scribe › Discord</a>
       {:else}
         <span class="failure">Bot not listening{app.discordStatus.state === 'failed' ? `: ${app.discordStatus.reason}` : app.discordStatus.state === 'no-channel' ? ": it can't see the campaign channel" : ''}.</span>
@@ -297,4 +318,5 @@
   .dice-color label { display: flex; align-items: center; gap: 0.35rem; margin: 0; }
   .swatch { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 6px; font: 700 0.95rem Georgia, serif; }
   .dice-color input[type='color'] { width: 3rem; height: 2.2rem; padding: 0.1rem; border-radius: 8px; cursor: pointer; }
+  .invite-qr { display: block; margin: 8px 0; background: #fff; border-radius: 6px; image-rendering: pixelated; }
 </style>
