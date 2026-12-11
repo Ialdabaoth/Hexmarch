@@ -16,6 +16,20 @@ export interface TableServer {
   url: string;
   secret: string;
 }
+export interface TableDiscord {
+  ready: boolean;
+  name?: string;
+  app_id?: string;
+  invite?: string;
+  guilds?: { id: string; name: string }[];
+  error?: string;
+}
+export interface TableChannel {
+  guild: string;
+  guild_name: string;
+  id: string;
+  name: string;
+}
 export interface TableGithub {
   ready: boolean;
   slug?: string;
@@ -74,18 +88,36 @@ async function call<T>(server: TableServer, body: Record<string, unknown>, f: ty
   }
 }
 
-// Is the secret right, and is the GitHub App made and given repos?
-export async function tableCheck(server: TableServer, f: typeof fetch = fetch): Promise<{ github: TableGithub }> {
-  const r = await call<{ github?: TableGithub }>(server, { action: 'check' }, f);
-  if (r.auth === false) throw new PublishError("Your table server didn't accept this device's app secret. Open its setup page from this device, or make a new secret there.");
+const REFUSED = "Your table server didn't accept this device's app secret. Open its setup page from this device, or make a new secret there.";
+
+// Is the secret right, is the GitHub App made and given repos, and is the Discord bot set up and in a server?
+export async function tableCheck(server: TableServer, f: typeof fetch = fetch): Promise<{ github: TableGithub; discord: TableDiscord }> {
+  const r = await call<{ github?: TableGithub; discord?: TableDiscord }>(server, { action: 'check' }, f);
+  if (r.auth === false) throw new PublishError(REFUSED);
   if (!r.ok) throw new PublishError(`Your table server said: ${r.error ?? 'no'}`);
-  return { github: r.github ?? { ready: false } };
+  return { github: r.github ?? { ready: false }, discord: r.discord ?? { ready: false } };
+}
+
+// The text channels the table server's bot can see, for a channel picker.
+export async function tableChannels(server: TableServer, f: typeof fetch = fetch): Promise<TableChannel[]> {
+  const r = await call<{ channels?: TableChannel[] }>(server, { action: 'discord-channels' }, f);
+  if (r.auth === false) throw new PublishError(REFUSED);
+  if (!r.ok) throw new PublishError(`Your table server couldn't list Discord channels: ${r.error ?? 'no answer'}`);
+  return r.channels ?? [];
+}
+
+// A new webhook in that channel, made by the table server's bot: the campaign's (or a party's) post address.
+export async function tableWebhook(server: TableServer, channel: string, name: string, f: typeof fetch = fetch): Promise<string> {
+  const r = await call<{ url?: string }>(server, { action: 'discord-webhook', channel, name }, f);
+  if (r.auth === false) throw new PublishError(REFUSED);
+  if (!r.ok || !r.url) throw new PublishError(`Your table server couldn't make the webhook: ${r.error ?? 'no answer'}`);
+  return r.url;
 }
 
 // A publish key for one repo, from the referee's own GitHub App; GitHub expires it within the hour.
 export async function tablePublishKey(server: TableServer, owner: string, repo: string, f: typeof fetch = fetch): Promise<string> {
   const r = await call<{ token?: string; install_url?: string }>(server, { action: 'github-token', repo: `${owner}/${repo}` }, f);
-  if (r.auth === false) throw new PublishError("Your table server didn't accept this device's app secret. Open its setup page from this device, or make a new secret there.");
+  if (r.auth === false) throw new PublishError(REFUSED);
   if (!r.ok && r.install_url) throw new PublishError(`Your GitHub App may not write to ${owner}/${repo} yet. Open ${r.install_url}, tick that repository, and press Save.`);
   if (!r.ok || !r.token) throw new PublishError(`Your table server couldn't get a publish key: ${r.error ?? 'no answer'}`);
   return r.token;
