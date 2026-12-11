@@ -159,3 +159,13 @@ export async function tableDiscordInvite(server: TableServer, back: string, f: t
   if (!r.ok || !r.url) throw new PublishError(`Hexmarch's table server couldn't make the Discord link: ${r.error ?? 'no answer'}`);
   return r.url;
 }
+
+// The campaign channel's posts since each channel's cursor (the latest 100 where there is none yet), read through
+// the table server's bot, oldest first: the referee's Companion hears join requests without a bot token of its own.
+export async function tableMessages(server: TableServer, channels: { id: string; after?: string }[], f: typeof fetch = fetch): Promise<{ id: string; channel_id: string; content?: string; attachments?: { url: string; filename: string; content_type?: string }[] }[]> {
+  const r = await call<{ posts?: { id: string; channel_id: string; content?: string; attachments?: { url: string; filename: string; content_type?: string }[] }[] }>(server, { action: 'messages', channels }, f);
+  if (r.auth === false) throw new PublishError(REFUSED);
+  if (!r.ok) throw new PublishError(`Your table couldn't read Discord: ${r.error ?? 'no answer'}`);
+  const later = (a: string, b: string) => (a.length !== b.length ? a.length > b.length : a > b);
+  return (r.posts ?? []).filter((p) => p && typeof p.id === 'string').sort((a, b) => (a.id === b.id ? 0 : later(a.id, b.id) ? 1 : -1));
+}

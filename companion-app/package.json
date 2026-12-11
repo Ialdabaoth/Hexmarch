@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "uqr": "^0.1.3"
   }
 }
