@@ -190,6 +190,7 @@
 {/if}
 
 {#if active && view}
+  {#if active.data.dead}<p class="small muted elsewhere-note">{active.name} is dead.</p>{/if}
   {#if active.data.owner === 'referee'}<p class="small muted elsewhere-note">{active.name} is an NPC you run. <button class="link" onclick={() => (app.view = { name: 'campaign' })}>Back to Creatures</button></p>{/if}
   {#if elsewhere(active)}<p class="small muted elsewhere-note">From {campaignName(active.data.campaign)}, not the campaign you're in.</p>{/if}
   <Postcard bind:this={card} {view} layout="carousel" onroll={roll} onpage={(i) => (page = i)} onportraitfile={setPortrait} ongo={go} onprep={togglePrep} />

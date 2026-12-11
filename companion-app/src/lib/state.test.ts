@@ -64,6 +64,16 @@ describe('campaign state', () => {
     expect(withCharacters(blankState('', now), [{ id: 'a', name: 'A' }], now).characters[0].party).toBeNull();
   });
 
+  it('carries a death into the character list and reads it back', () => {
+    const s = withCharacters(withKells('c1'), [{ id: 'a', name: 'Aldric' }], now);
+    const d = withCharacters(s, [{ id: 'a', name: 'Aldric', dead: true }], now);
+    expect(d.characters[0].dead).toBe(true);
+    expect(d.revision).toBe(s.revision + 1);
+    expect(withCharacters(d, [{ id: 'a', name: 'Aldric', dead: true }], now)).toBe(d);
+    expect(readState(writeState(d), 'c1').characters[0].dead).toBe(true);
+    expect(withCharacters(d, [{ id: 'a', name: 'Aldric', dead: false }], now).characters[0]).not.toHaveProperty('dead');
+  });
+
   it('reads its own files back and fills gaps', () => {
     const s = moveParty({ ...withKells('c1'), revealed: { 'isle-of-mists': { hexes: [], places: ['baile-atha-troim'] } } }, 'p-kells', at('world:6947:25B2', 1), now);
     const t = { ...s, parties: [{ ...partyOf(s)!, start: { module: 'isle-of-mists', id: 'arrive-at-the-keep' } }] };

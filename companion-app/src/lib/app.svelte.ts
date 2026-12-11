@@ -381,7 +381,7 @@ class AppState {
   // The state file as it would be shared: the character list brought up to date first.
   async exportState(): Promise<CampaignState> {
     const s = withRules(this.snap, this.stateRules());
-    await this.saveState(withCharacters(s, this.roster.map((c) => ({ id: c.id, name: c.name }))));
+    await this.saveState(withCharacters(s, this.roster.map((c) => ({ id: c.id, name: c.name, dead: c.data.dead === true }))));
     return writeState($state.snapshot(this.state) as CampaignState);
   }
 

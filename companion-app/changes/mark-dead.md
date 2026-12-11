@@ -1,0 +1,1 @@
+A character can be marked dead (Manage › **Mark dead**, undone with **Not dead**). The mark is saved in the sheet header (`dead: true`, in every part file), shows on the home screen, and goes into the campaign state's character list, so Scribe's History can say "{Character} died."

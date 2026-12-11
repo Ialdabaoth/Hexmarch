@@ -113,6 +113,8 @@ export interface SheetData {
   campaign?: string;
   // "referee" for an NPC the referee runs with a full sheet; it stays out of the party.
   owner?: 'referee';
+  // Marked dead by its player or the referee; the campaign state carries it so the referee's history can say so.
+  dead?: true;
   id: string;
   name: string;
   // An image: a data: URL (resized on the device) or an https:// link. Empty for none.
@@ -850,6 +852,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
     rules: normalizeRulesId(f.rules),
     ...(typeof f.campaign === 'string' && f.campaign ? { campaign: f.campaign } : {}),
     ...(f.owner === 'referee' ? { owner: 'referee' as const } : {}),
+    ...(f.dead === true ? { dead: true as const } : {}),
     id: typeof f.id === 'string' && f.id ? f.id : newId(),
     name: name.trim() || 'Unnamed',
     portrait: portrait(f.portrait),
@@ -939,6 +942,8 @@ function joinParts(raw: object, existing?: (id: string) => SheetData | undefined
     rules: f.rules ?? base.rules,
     ...(f.campaign ?? base.campaign ? { campaign: f.campaign ?? base.campaign } : {}),
     ...(f.owner ?? base.owner ? { owner: f.owner ?? base.owner } : {}),
+    // Every part's header says whether the character is dead.
+    ...(f.dead === true ? { dead: true } : {}),
     id: f.id ?? base.id,
     name: have.includes('flavor') ? flavor.name : base.name,
     portrait: have.includes('flavor') ? flavor.portrait : base.portrait,
@@ -966,7 +971,8 @@ export function writeParts(d: SheetData, parts: readonly Part[] = PARTS): Record
     id: w.id,
     rules: w.rules,
     ...(w.campaign ? { campaign: w.campaign } : {}),
-    ...(w.owner ? { owner: w.owner } : {})
+    ...(w.owner ? { owner: w.owner } : {}),
+    ...(w.dead ? { dead: true } : {})
   };
   if (parts.includes('flavor')) out.flavor = { name: w.name, portrait: w.portrait, notes: w.notes };
   if (parts.includes('stats')) out.stats = { origin: w.origin, ...(w.subtype ? { subtype: w.subtype } : {}), ...(w.form ? { form: w.form } : {}), class: w.class, abilities: w.abilities, ...(w.attributes ? { attributes: w.attributes } : {}), followers: w.followers };
