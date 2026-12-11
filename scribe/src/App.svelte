@@ -3,7 +3,7 @@
   import { ROOTS, RULES_MANIFESTS, optionChoices, optionStatus, settleOptions, type RootChoice } from './lib/rules';
   import { loadSite, type SiteModule } from './lib/data';
   import { buildCampaign, describeProblem, startsOf, type Built, type Choices } from './lib/campaign';
-  import { applyUpdate, backUrl, campaignMessage, idbGet, idbSet, playFor, publishAgain, publishedMessage, type PublishResult, publishOnDevice, savePlayState, publishSecret, saveOnDevice, savePublishSecret, savedCampaign, secretFor, testUpload, type SavedCampaign, type UpdateResult } from './lib/device';
+  import { applyUpdate, backUrl, campaignHistory, type HistoryEntry, campaignMessage, idbGet, idbSet, playFor, publishAgain, publishedMessage, type PublishResult, publishOnDevice, savePlayState, publishSecret, saveOnDevice, savePublishSecret, savedCampaign, secretFor, testUpload, type SavedCampaign, type UpdateResult } from './lib/device';
   import { applyAtlas, atlasEvent, type State } from './lib/parties';
   import { isWebhook, pingChoice, pingFrom, testPost, type PingKind } from './lib/discord';
   import type { UploadCheck, UploadReport } from '../../engine';
@@ -120,6 +120,7 @@
       );
       wroteState = saved.wroteState;
       savedAs = saved.link;
+      record = await savedCampaign(saved.link.replace(/^scribe:/, ''));
       return savedAs;
     } catch (e) {
       saveError = `Scribe couldn't save on this device: ${(e as Error).message || e}. A private window may not allow it; download the files instead.`;
@@ -136,6 +137,20 @@
 
   // Steps 8 and 9: Services and Publish (SCRIBE.md section 5).
   let record = $state<SavedCampaign | null>(null);
+  // History (Heph 2026-12-11): shown once there is a campaign file, just before Build; read again after every save
+  // and publish, which is when it grows.
+  let past = $state<HistoryEntry[]>([]);
+  $effect(() => {
+    const r = record;
+    if (!r) {
+      past = [];
+      return;
+    }
+    void r.saved; // a new record object after every save and publish
+    void r.published?.revision;
+    campaignHistory(r.id).then((h) => (past = h)).catch(() => (past = []));
+  });
+  const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   let folder = $state('');
   let postUrl = $state('');
   // Where players send requests (Heph 2026-11-12: Discord setup must flow through smoothly for a first-timer): a
@@ -686,6 +701,32 @@
     </details>
   </section>
 
+  {/if}
+
+  {#if record}
+    <section>
+      <h2><button type="button" class="tip" data-tip="What has happened to this campaign on this device, newest first: each build, with how its modules changed, and each publish.">History</button></h2>
+      {#if past.length}
+        <ol class="history small" reversed>
+          {#each [...past].reverse() as h}
+            <li>
+              <span class="muted">{when(h.at)}</span>
+              {#if h.kind === 'published'}
+                Published revision {h.revision}.
+              {:else}
+                {h.added.length === h.modules.length ? 'Built' : 'Built again'}{h.restarted ? ', play started again' : ''}.
+                {#if h.added.length && h.added.length !== h.modules.length}<br />Added {h.added.join(', ')}.{/if}
+                {#if h.removed.length}<br />Removed {h.removed.join(', ')}.{/if}
+                {#if h.changed.length}<br />Updated {h.changed.join(', ')}.{/if}
+                {#if h.added.length === h.modules.length}<br /><span class="muted">{h.modules.join(' · ')}</span>{/if}
+              {/if}
+            </li>
+          {/each}
+        </ol>
+      {:else}
+        <p class="small muted">Built {when(record.saved)}{record.published ? `; published revision ${record.published.revision}, ${when(record.published.at)}` : ''}. Scribe records each build and publish from now on.</p>
+      {/if}
+    </section>
   {/if}
 
   {#if built}
