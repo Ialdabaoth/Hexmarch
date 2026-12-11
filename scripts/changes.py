@@ -19,7 +19,7 @@ usage: python3 -I scripts/changes.py version <app>     print the app's version (
        python3 -I scripts/changes.py release <app>      fold the app's notes into CHANGELOG.md, write the
                                                         version and delete the notes (a release PR)
        python3 -I scripts/changes.py minor <app>        release, then start the next minor (0.5.18 -> 0.6.0)
-apps: companion, atlas, scribe, e9-core
+apps: companion, atlas, scribe, hexmarch (the front page, launcher/), e9-core
 """
 import os, re, subprocess, sys
 
@@ -30,6 +30,7 @@ APPS = {
     'companion': {'dir': 'companion-app', 'files': [('json', 'package.json'), ('lock', 'package-lock.json')], 'style': 'line'},
     'atlas': {'dir': 'modules/tools', 'files': [('text', 'ATLAS_VERSION')], 'style': 'line'},
     'scribe': {'dir': 'scribe', 'files': [('text', 'VERSION')], 'style': 'line'},
+    'hexmarch': {'dir': 'launcher', 'files': [('text', 'VERSION')], 'style': 'line'},
     'e9-core': {'dir': 'modules/e9-core', 'files': [('json', 'module.json')], 'style': 'heading'},
 }
 VER = re.compile(r'("version"\s*:\s*")(\d+\.\d+\.\d+)(")')

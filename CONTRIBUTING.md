@@ -2,7 +2,7 @@
 
 > The primary goal of a VTT is to retain customers. The secondary goal of a VTT is to help you play your game. Hexmarch is FOSS from top to bottom, in order to eliminate the primary goal and force us to focus on the secondary. It's *YOUR* game.
 
-Hexmarch is three apps for OSR hexcrawl games under any core rules: the **Companion** (`companion-app/`), the **Atlas** and map tools (`modules/tools/`) and **Scribe** (`scribe/`), plus the **Launcher** (`launcher/`), the shared editing engine (`engine/`), the example root rules module (`modules/e9-core/`) and the VTT bridges (`vtt/`). Setting data, adventure modules and format specs live in the data repo, [Ialdabaoth/MateriaMundiRPG](https://github.com/Ialdabaoth/MateriaMundiRPG) (named in `site.json`). Heph (GitHub `Ialdabaoth`) owns the project and has the final say.
+Hexmarch is three apps for OSR hexcrawl games under any core rules: the **Companion** (`companion-app/`), the **Atlas** and map tools (`modules/tools/`) and **Scribe** (`scribe/`), plus **Hexmarch** itself, the front page (`launcher/`: "Hexmarch is your table, Companion is your character sheets, Atlas is your maps, Scribe is your books", Heph 2026-12-11), the shared editing engine (`engine/`), the example root rules module (`modules/e9-core/`) and the VTT bridges (`vtt/`). Setting data, adventure modules and format specs live in the data repo, [Ialdabaoth/MateriaMundiRPG](https://github.com/Ialdabaoth/MateriaMundiRPG) (named in `site.json`). Heph (GitHub `Ialdabaoth`) owns the project and has the final say.
 
 These guidelines are written for people and for their AI assistants alike. If you work with Claude or another agent, point it at this file and at [AGENTS.md](AGENTS.md).
 
@@ -15,7 +15,7 @@ These guidelines are written for people and for their AI assistants alike. If yo
 
 ## How work is organised
 
-**One contributor, one lane.** Each contributor takes one app (Companion, Atlas, Scribe, Launcher, engine, VTT bridges, icons) or one module, and keeps to it. That keeps PRs from colliding and matches what CI enforces (below).
+**One contributor, one lane.** Each contributor takes one app (Companion, Atlas, Scribe, Hexmarch, engine, VTT bridges, icons) or one module, and keeps to it. That keeps PRs from colliding and matches what CI enforces (below).
 
 **Changes that touch more than one app** go through Heph's cross-app planning ("Plan the Hexmarch MVP across all apps"). Don't open a cross-app PR yourself: open an issue describing it, or push your branch and ask Heph to fold it into the combined PR.
 
@@ -28,7 +28,7 @@ These are settled. A change that works against one of them needs Heph's OK first
 - **Scribe is the only publisher.** The GitHub key never leaves Scribe. Atlas and the Companion send Scribe an update link; Scribe publishes and returns the user. The first publish is always a deliberate button.
 - **Parties.** A campaign has no single start: it has the set of start locations from its modules. The referee creates **parties** in the Atlas (name plus one start, or "place the party yourself"). Each party has its own clock and session numbering, every character belongs to a party, and an invitation names a party. The Atlas builds parties and hands each "Invite a player" to the Companion.
 - **Knowledge belongs to creatures.** What a player sees is "what does this character know?", stored with the creature as dated knowledge entries, not in the campaign state.
-- **Launcher and app scopes.** The site root is the Launcher (the apps, what this device holds, backup and reset). The apps sit beside it at `companion/`, `atlas/` and `scribe/`, each with its own manifest and install scope. A link for another app opens in that app, never inside the current one (`engine/handoff.ts`).
+- **Hexmarch and app scopes.** The site root is Hexmarch, the front page (the apps, the campaigns and table server on this device, backup and reset; a Vite app in `launcher/` with its own version). The apps sit beside it at `companion/`, `atlas/` and `scribe/`, each with its own manifest and install scope. A link for another app opens in that app, never inside the current one (`engine/handoff.ts`).
 - **UI rule.** Explanations go in tooltips that also work on tap. Status and errors stay visible on screen.
 - **Cost rule.** Only free or cheap services and tools. Players need nothing but URLs; any accounts are on the referee's side.
 

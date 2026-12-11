@@ -43,6 +43,7 @@ jobs:
           cache-dependency-path: |
             companion-app/package-lock.json
             scribe/package-lock.json
+            launcher/package-lock.json
       - name: Companion
         working-directory: companion-app
         run: |
@@ -69,8 +70,14 @@ jobs:
           npm test
           npm run build
           python3 -I scribe_app.py ../_site
-      - name: Launcher
-        run: python3 -I launcher/launcher.py _site
+      - name: Hexmarch (the front page)
+        working-directory: launcher
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+          python3 -I launcher.py ../_site
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
