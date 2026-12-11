@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { githubStore } from './adapters';
-import { readTableHash, tableCheck, tablePublishKey, tableServer, tableSetupLink, tableUrl } from './table';
+import { readTableHash, tableChannels, tableCheck, tablePublishKey, tableServer, tableSetupLink, tableUrl, tableWebhook } from './table';
 
 const SECRET = 'hxt_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
 const SERVER = { url: 'https://hexmarch-table.me.workers.dev', secret: SECRET };
@@ -53,5 +53,16 @@ describe('table server', () => {
   it('a GitHub store remembers to use the table server', () => {
     expect(githubStore('heph/kells', '', 'main', 'table')).toEqual({ kind: 'github', owner: 'heph', repo: 'kells', branch: 'main', dir: '', via: 'table' });
     expect(githubStore('heph/kells')).not.toHaveProperty('via');
+  });
+
+  it('lists channels and makes a webhook through the bot', async () => {
+    const ch = { guild: '1', guild_name: 'New RPG Playtest', id: '200000000000000000', name: 'kells' };
+    const a = answering({ ok: true, channels: [ch] });
+    expect(await tableChannels(SERVER, a.f)).toEqual([ch]);
+    expect(a.asked[0].body).toEqual({ action: 'discord-channels', secret: SECRET });
+    const b = answering({ ok: true, url: 'https://discord.com/api/webhooks/9/tk' });
+    expect(await tableWebhook(SERVER, ch.id, 'Kells', b.f)).toBe('https://discord.com/api/webhooks/9/tk');
+    expect(b.asked[0].body).toEqual({ action: 'discord-webhook', channel: ch.id, name: 'Kells', secret: SECRET });
+    await expect(tableWebhook(SERVER, ch.id, 'K', answering({ ok: false, error: 'Manage Webhooks' }).f)).rejects.toThrow(/Manage Webhooks/);
   });
 });

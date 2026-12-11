@@ -42,6 +42,25 @@ footer { margin-top: 24px; text-align: center; }
     <a class="app" href="scribe/" data-app="scribe" target="_blank" rel="noopener"><img src="scribe/icon.svg" alt=""><span><b>Scribe</b><span class="small muted">Campaigns and publishing · {{SCRIBE}}</span></span></a>
   </section>
 
+  <section id="table">
+    <h2><span class="tip" tabindex="0" title="Your own small server: a free Cloudflare Worker under your own account, set up once for all your campaigns. It publishes to GitHub for Scribe without a pasted key, runs your Discord bot, and reads what was posted while your apps were closed. Its address and app secret stay on this device.">Your table server</span> <span class="small muted">(for referees)</span></h2>
+    <div id="table-none">
+      <ol class="small">
+        <li><a href="https://deploy.workers.cloudflare.com/?url=https://github.com/Ialdabaoth/hexmarch-worker" target="_blank" rel="noopener">Deploy your table server</a> on Cloudflare: sign in or make a free account, keep the name, and press
+          <span class="tip" tabindex="0" title="The first time, Cloudflare asks you to connect a Git account: press New GitHub connection and Install &amp; Authorize (GitHub may ask for your passkey), so it can copy the Hexmarch table server into a new repository on your GitHub account. It then runs it under your own Cloudflare account, for free. It takes a minute or two.">Deploy</span>.</li>
+        <li>When it's done, press <span class="tip" tabindex="0" title="On the Worker's page in Cloudflare. If its page says nothing is there yet, open Settings › Domains &amp; Routes and Enable workers.dev, then try again.">Visit</span> from this device: the first browser to open it claims it. Press <b>Open Hexmarch</b> there to come back here.</li>
+      </ol>
+      <details class="small"><summary>Already have one?</summary>
+        <input id="table-url" type="url" placeholder="https://hexmarch-table.you.workers.dev" autocomplete="off" aria-label="Table server address" style="width:100%;font:inherit;padding:4px">
+        <a id="table-open" class="button quiet" target="_blank" rel="noopener" hidden title="Its page hands the address and app secret back to this page">Open its setup page</a>
+      </details>
+    </div>
+    <div id="table-some" hidden>
+      <p class="small"><a id="table-link" target="_blank" rel="noopener"></a> <button id="table-forget" class="quiet" title="Forget the table server on this device. The server itself and its settings stay as they are.">Forget</button></p>
+      <ul class="list small" id="table-rows"></ul>
+    </div>
+  </section>
+
   <section>
     <h2>Campaigns on this device</h2>
     <ul class="list" id="campaigns"><li class="muted small">Looking…</li></ul>
@@ -244,7 +263,42 @@ $('reset').addEventListener('click', async () => {
   } catch (e) { say(`Couldn't finish: ${e.message || e}`, true); }
 });
 
-function refresh() { showCampaigns(); showStores(); }
+// --- The referee's table server (Heph 2026-12-11: "Hexmarch is your table"): their own Cloudflare Worker from the
+// template Ialdabaoth/hexmarch-worker (hexmarch-table/1). Address and app secret stay on this device under
+// "hexmarch-table-server" {url, secret}, which Scribe reads (engine/table.ts); its setup page hands them back here
+// as #table=<address>&secret=<secret>.
+const TABLE = 'hexmarch-table-server';
+const tableUrl = v => { try { const u = new URL(String(v).trim()); const local = u.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(u.hostname);
+  return (u.protocol === 'https:' || local) && !u.search && !u.hash ? (u.origin + u.pathname).replace(/\/+$/, '') : ''; } catch (e) { return ''; } };
+const here = () => location.href.replace(/#.*$/, '');
+const setupLink = url => `${url}/?return=${encodeURIComponent(here())}`;
+async function showTable() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get('table') && /^hxt_[\w-]{20,}$/.test(p.get('secret') || '') && tableUrl(p.get('table'))) {
+    await kv('put', TABLE, { url: tableUrl(p.get('table')), secret: p.get('secret') });
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  const t = await kv('get', TABLE).catch(() => null);
+  $('table-none').hidden = !!t; $('table-some').hidden = !t;
+  if (!t) return;
+  $('table-link').href = setupLink(t.url); $('table-link').textContent = t.url.replace(/^https:\/\//, '');
+  const rows = $('table-rows');
+  let r;
+  try { r = await (await fetch(t.url + '/api', { method: 'POST', body: JSON.stringify({ action: 'check', secret: t.secret }) })).json(); }
+  catch (e) { rows.innerHTML = `<li class="bad">Couldn't reach it: ${esc(e.message)}</li>`; return; }
+  if (!r.ok) { rows.innerHTML = `<li class="bad">${r.auth === false ? "It didn't accept this device's app secret. Open its page from this device, or make a new secret there." : esc(r.error)}</li>`; return; }
+  const gh = r.github || {}, dc = r.discord || {}, page = `<a href="${esc(setupLink(t.url))}" target="_blank" rel="noopener">its page</a>`;
+  rows.innerHTML = '<li>✓ Claimed by this device</li>'
+    + (gh.ready ? `<li>✓ GitHub App <a href="${esc(gh.html_url)}" target="_blank" rel="noopener">${esc(gh.slug)}</a> · <a href="${esc(gh.install_url)}" target="_blank" rel="noopener">pick repositories</a></li>`
+      : `<li>○ GitHub: ${gh.slug ? `<a href="${esc(gh.install_url)}" target="_blank" rel="noopener">pick the repositories</a> your app may write to` : `press Create my GitHub App on ${page}`}</li>`)
+    + (dc.ready ? `<li>✓ Discord bot ${esc(dc.name)}, in ${esc((dc.guilds || []).map(g => g.name).join(', '))} · <a href="${esc(dc.invite)}" target="_blank" rel="noopener">add to another server</a></li>`
+      : `<li>○ Discord: ${dc.app_id ? `<a href="${esc(dc.invite)}" target="_blank" rel="noopener">add ${esc(dc.name)} to your server</a>` : `paste your bot's token on ${page}`}</li>`);
+}
+$('table-url').addEventListener('input', () => { const u = tableUrl($('table-url').value); $('table-open').hidden = !u; if (u) $('table-open').href = setupLink(u); });
+$('table-forget').addEventListener('click', async () => { await kv('put', TABLE, null); showTable(); });
+addEventListener('focus', () => showTable().catch(() => {}));
+
+function refresh() { showTable().catch(e => say(e.message, true)); showCampaigns(); showStores(); }
 refresh();
 // The Companion used to live here, with an offline helper over the whole site; retire it (sw.js unregisters itself).
 navigator.serviceWorker?.getRegistrations?.().then(rs => rs.forEach(r => { if (new URL(r.scope).pathname === location.pathname.replace(/[^/]*$/, '')) r.unregister(); })).catch(() => {});
