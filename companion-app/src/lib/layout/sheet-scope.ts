@@ -9,6 +9,11 @@ import { writeParts, type Preparation } from '../sheet';
 import { meOf } from '../character';
 import { originLabel } from '../../rules/rules';
 import { fillName } from '../../rules/names';
+import { preparedName } from '../grants';
+import { resolveMagic } from '../../equipment/equipment';
+
+// A preparation's name with the choice it was made with: "Elemental Ray (Scorching Ray)".
+const named = (p: Preparation) => preparedName(p.magic, resolveMagic(p.ref), p.choice);
 import type { Scope } from './values';
 
 export interface FrameFlags {
@@ -30,7 +35,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
 
   // Preparations and empty slots together, by circle; filled slots come before empty ones of the same circle.
   const prepLines = [
-    ...byCircle(prepared).map(({ entry, i }) => ({ filled: true, i, circle: entry.circle, magic: entry.magic, spent: entry.spent })),
+    ...byCircle(prepared).map(({ entry, i }) => ({ filled: true, i, circle: entry.circle, magic: named(entry), spent: entry.spent })),
     ...v.emptySlots.map((circle) => ({ filled: false, i: -1, circle, magic: '', spent: false }))
   ].sort((a, b) => a.circle - b.circle || Number(!a.filled) - Number(!b.filled));
   const prepRows = frame.edit ? 5 : 6;
@@ -131,7 +136,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     })),
     magicItems: v.magic.map((m) => ({ source: m.source, text: m.text })),
     items: inv.items.map((i) => ({ label: itemLabel(i) })),
-    prepared: byCircle(prepared).map(({ entry: p }) => ({ box: p.spent ? '☒' : '☐', circle: v.circle(p.circle), magic: p.magic })),
+    prepared: byCircle(prepared).map(({ entry: p }) => ({ box: p.spent ? '☒' : '☐', circle: v.circle(p.circle), magic: named(p) })),
     book: byCircle(book).map(({ entry: b }) => ({ circle: v.circle(b.circle), magic: b.magic })),
     followers: data.followers.map((f) => ({
       name: f.name,

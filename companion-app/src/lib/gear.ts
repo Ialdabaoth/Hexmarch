@@ -54,6 +54,8 @@ export interface WeaponItem {
   bonus: number;
   enchantment?: Enchantment;
   properties: string[];
+  // A damage type id that replaces the weapon's own (a granted Magic Missile's fire).
+  damage?: string;
 }
 
 // Everything else carried: gear from the equipment file, or anything written in.

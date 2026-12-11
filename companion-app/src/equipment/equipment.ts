@@ -38,6 +38,26 @@ export interface EquipmentItem {
   holds?: string;
   // What such an item comes written with: magic ids of the same file (an Ars spellbook's spells).
   entries?: string[];
+  // Never sold or carried: it exists only while something grants it (a spell's Magic Missile).
+  virtual?: boolean;
+  // What it gives while carried or worn (lib/grants.ts).
+  grants?: Grant[];
+}
+
+// While a preparation of the entry lasts, or an item with it is carried or worn, the character can take the item
+// (an id of the same file) in hand; "damage" is its damage type, and may read the preparation's choice as
+// {choice.damage} (Heph 2026-12-11).
+export interface Grant {
+  item: string;
+  damage?: string;
+}
+
+// A choice made when preparing an entry (Elemental Ray's element): its id is saved with the preparation.
+export interface MagicChoice {
+  id: string;
+  name: string;
+  materia?: string;
+  damage?: string;
 }
 
 // A kind of magic: whatever ids the ruleset's rules.json "magic".systems name (arcane, divine, ...).
@@ -71,6 +91,10 @@ export interface MagicEntry {
   ingredients?: string[];
   // What it does in numbers, as far as the app can follow it (see MagicEffect).
   effects?: MagicEffect[];
+  // What a preparation of it, or an item made with it, gives (a cantrip's weapon).
+  grants?: Grant[];
+  // Picked when it is prepared (Elemental Ray's element); the preparation keeps the id.
+  choices?: MagicChoice[];
 }
 
 // Damage types come from the rules modules (rules.json "damage"): this is every type any of them names, for reading
@@ -212,7 +236,7 @@ export class EquipmentFile {
 
 function gearCatalog(items: EquipmentItem[]): GearCatalog {
   const armor = items.filter((i) => i.kind === 'armor' && !i.barding);
-  const weapons = items.filter((i) => i.kind === 'weapon');
+  const weapons = items.filter((i) => i.kind === 'weapon' && !i.virtual);
   return {
     page: armor[0]?.page ?? weapons[0]?.page ?? 0,
     armor: armor.map(
@@ -241,6 +265,7 @@ export class Catalog {
     const magic = new Map<string, WithRef<MagicEntry>>();
     files.forEach((f, i) => {
       for (const it of f.items) {
+        if (it.virtual) continue;
         if (i > 0 && (it.kind === 'armor' || (it.kind === 'weapon' && BUILT_IN.has(f.id)))) continue;
         const key = `${it.kind}:${it.name.toLowerCase()}`;
         if (!items.has(key)) items.set(key, { ...it, ref: f.ref(it) });
@@ -383,6 +408,14 @@ export function checkEquipment(d: unknown): asserts d is EquipmentFileData {
     if (typeof e.name !== 'string' || !e.name.trim()) fail(`"${e.id}" needs a name`);
   }
   for (const i of f!.items!) if (!ITEM_KINDS.includes(i.kind)) fail(`"${i.id}" has an unknown kind "${i.kind}"`);
+  // Grants name an item of this file; choices each need an id and a name.
+  const itemIds = new Set(f!.items!.map((i) => i.id));
+  for (const e of [...f!.items!, ...f!.magic!] as { id: string; grants?: unknown; choices?: unknown }[]) {
+    if (e.grants !== undefined && (!Array.isArray(e.grants) || e.grants.some((g) => typeof g?.item !== 'string' || !itemIds.has(g.item))))
+      fail(`"${e.id}" grants an item this file doesn't have`);
+    if (e.choices !== undefined && (!Array.isArray(e.choices) || e.choices.some((c) => typeof c?.id !== 'string' || typeof c?.name !== 'string')))
+      fail(`"${e.id}" has a choice without an id or a name`);
+  }
   for (const m of f!.magic!) {
     // Which systems exist is the rules' business; a file only has to name one.
     if (typeof m.system !== 'string' || !m.system.trim()) fail(`"${m.id}" needs a magic system`);

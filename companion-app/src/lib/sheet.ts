@@ -80,6 +80,8 @@ export interface Preparation {
   magic: string;
   circle: number;
   spent: boolean;
+  // The entry's choice it was prepared with (equipment "choices": Elemental Ray as Scorching Ray).
+  choice?: string;
 }
 
 export interface Follower {
@@ -590,7 +592,7 @@ function readHoldings(rules: Ruleset, cls: CharacterClass, raw: unknown): Holdin
       const byTag = res?.pools?.some((p) => p.id === id && p.prepares === 'tag');
       v = h.map((x: any) =>
         byTag ? { tag: text(x?.tag), magic: text(x?.tag), circle: circle(x?.circle), spent: x?.spent === true }
-        : slots ? { ...readMagic(rules, systemOf(id), x), spent: x?.spent === true } : readMagic(rules, systemOf(id), x)
+        : slots ? { ...readMagic(rules, systemOf(id), x), spent: x?.spent === true, ...(text(x?.choice) ? { choice: text(x.choice) } : {}) } : readMagic(rules, systemOf(id), x)
       );
     } else if (h && typeof h === 'object') v = { used: count((h as { used?: unknown }).used, 0) };
     if (v) out[id] = v;
@@ -718,7 +720,8 @@ function readGear(rules: Ruleset, inv: any): Pick<SheetData['inventory'], 'armor
     const loadout = defaultLoadout(rules, armor, weapons);
     return { armor, weapons, worn: armor[0]?.id ?? '', wielded: loadout.wielded };
   }
-  const has = (list: { id: string }[], id: unknown) => (typeof id === 'string' && list.some((g) => g.id === id) ? id : '');
+  // A granted weapon (lib/grants.ts) isn't carried: its id stays, and empties the hand once nothing grants it.
+  const has = (list: { id: string }[], id: unknown) => (typeof id === 'string' && (list.some((g) => g.id === id) || id.startsWith('grant:')) ? id : '');
   const main = has(weapons, inv.wielded[0]);
   let off = has(weapons, inv.wielded[1]);
   // The same id in both hands means a weapon held two-handed by choice; only one that can go either way can be.

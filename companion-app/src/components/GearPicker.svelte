@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
-  import type { Character } from '../lib/character';
+  import { heldWeapons, type Character } from '../lib/character';
+  import { isGranted } from '../lib/grants';
   import { defense, eitherGrip, fitsMainHand, fitsOffHand, twoHandsOnly, type WeaponItem } from '../lib/gear';
 
   // Choose what to wear, or what goes in each hand, from what the character carries.
@@ -11,7 +12,9 @@
   type Choice = { id: string; name: string; detail: string; ok: boolean; on: boolean };
 
   let inv = $derived(c.data.inventory);
-  let main = $derived(inv.weapons.find((w) => w.id === inv.wielded[0]));
+  // Carried weapons, then those prepared magic or magic items grant (Magic Missile).
+  let weapons = $derived(heldWeapons(c));
+  let main = $derived(weapons.find((w) => w.id === inv.wielded[0]));
   // A main weapon that can be held one- or two-handed: an empty off hand means both hands on it.
   let mediumMain = $derived(!!main && !main.shield && eitherGrip(c.rules, main));
   let title = $derived({ armor: 'Wear armor', main: 'Main hand', off: 'Off hand' }[slot]);
@@ -24,7 +27,7 @@
       return inv.armor.map((a) => ({ id: a.id, name: a.name, detail: `${a.type}, defense ${defense(c.rules, a)}`, ok: true, on: a.id === inv.worn }));
     }
     // The main-hand weapon isn't offered for the off hand.
-    return inv.weapons.filter((w) => slot === 'main' || w.id !== main?.id).map((w) => ({
+    return weapons.filter((w) => slot === 'main' || w.id !== main?.id).map((w) => ({
       id: w.id,
       name: w.name,
       detail: describe(w),
@@ -36,6 +39,7 @@
   function describe(w: WeaponItem) {
     if (w.shield) return 'shield';
     const parts: string[] = [w.size, w.ranged ? 'ranged' : 'melee'];
+    if (isGranted(w.id)) parts.push('from magic');
     if (twoHandsOnly(c.rules, w)) parts.push('two hands');
     if (w.bonus) parts.push(`+${w.bonus}`);
     return parts.join(', ');
@@ -45,9 +49,9 @@
     if (slot === 'armor') {
       inv.worn = id;
     } else if (slot === 'main') {
-      const next = inv.weapons.find((w) => w.id === id);
+      const next = weapons.find((w) => w.id === id);
       // Keep the off-hand item if it still fits; otherwise a weapon that can go two-handed does.
-      const off = inv.weapons.find((w) => w.id === inv.wielded[1] && w.id !== inv.wielded[0]);
+      const off = weapons.find((w) => w.id === inv.wielded[1] && w.id !== inv.wielded[0]);
       const keepOff = off && off.id !== id && fitsOffHand(c.rules, next, [id, ''], off);
       inv.wielded = [id, keepOff ? off.id : next && !next.shield && eitherGrip(c.rules, next) ? id : ''];
     } else {

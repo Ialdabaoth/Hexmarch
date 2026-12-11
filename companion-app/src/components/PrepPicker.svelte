@@ -3,6 +3,7 @@
   import { classLevel, equipment, type Character } from '../lib/character';
   import { byCircle, checkPreparations, entriesOf, listEntries, prepTags, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
   import type { Preparation } from '../lib/sheet';
+  import { resolveMagic } from '../equipment/equipment';
 
   // Fill an empty slot from the class's list: anything the slot's rank can hold.
   let { character: c, circle, onclose, inline = false }: { character: Character; circle: number; onclose: () => void; inline?: boolean } = $props();
@@ -18,16 +19,25 @@
   }
   // A pool that prepares by tag (2E druid talismans) offers the tags at this slot's rank; otherwise the list's entries
   // (the whole catalog for a list known whole).
-  let choices = $derived(
+  type Pick = { ref?: string; tag?: string; magic: string; circle: number; i: string; choice?: string; label: string; ok: boolean };
+  let choices: Pick[] = $derived(
     pool.prepares === 'tag'
-      ? prepTags(c.rules, prep.list, pool).map((t, i) => ({ tag: t, magic: t, circle, i, ok: fits(circle) }))
-      : byCircle(listEntries(c.rules, prep.list, c.data)).map(({ entry: b, i }) => ({ ...b, tag: undefined, i, ok: (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle) }))
+      ? prepTags(c.rules, prep.list, pool).map((t, i) => ({ tag: t, magic: t, circle, i: String(i), ref: undefined, choice: undefined, label: t, ok: fits(circle) }))
+      : byCircle(listEntries(c.rules, prep.list, c.data)).flatMap(({ entry: b, i }): Pick[] => {
+          const ok = (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle);
+          // An entry with choices (Elemental Ray's element) is prepared as one of them: one button each (Heph
+          // 2026-12-11: "choosing the element should be part of the prepare click").
+          const options = resolveMagic(b.ref)?.choices ?? [];
+          return options.length
+            ? options.map((o) => ({ ...b, tag: undefined, i: `${i}.${o.id}`, choice: o.id, label: `${b.magic}: ${o.name}${o.materia ? ` (${o.materia})` : ''}`, ok }))
+            : [{ ...b, tag: undefined, i: String(i), choice: undefined, label: b.magic, ok }];
+        })
   );
 
-  function choose(entry: { ref?: string; tag?: string; magic: string; circle: number }) {
-    entriesOf<Preparation>(c.data.resources, pool.id).push({ ...(entry.ref ? { ref: entry.ref } : {}), ...(entry.tag ? { tag: entry.tag } : {}), magic: entry.magic, circle: entry.circle, spent: false });
+  function choose(entry: { ref?: string; tag?: string; magic: string; circle: number; choice?: string; label: string }) {
+    entriesOf<Preparation>(c.data.resources, pool.id).push({ ...(entry.ref ? { ref: entry.ref } : {}), ...(entry.tag ? { tag: entry.tag } : {}), magic: entry.magic, circle: entry.circle, spent: false, ...(entry.choice ? { choice: entry.choice } : {}) });
     app.persist();
-    app.notify(`Prepared: ${entry.magic || pool.label.toLowerCase()}`);
+    app.notify(`Prepared: ${entry.label || pool.label.toLowerCase()}`);
     onclose();
   }
 
@@ -44,7 +54,7 @@
     <div class="list">
       {#each choices as b (b.i)}
         <button class="choice" disabled={!b.ok} onclick={() => choose(b)}>
-          <span>{b.magic || 'Unnamed'}</span><small>{rankShort(c.rules, pool.rank, b.circle)}</small>
+          <span>{b.label || 'Unnamed'}</span><small>{rankShort(c.rules, pool.rank, b.circle)}</small>
         </button>
       {/each}
     </div>

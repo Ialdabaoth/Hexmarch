@@ -84,8 +84,15 @@
   };
   const about = (ref: string | undefined) => resolveMagic(ref);
 
-  function prepare(entry?: { ref?: string; magic: string; circle: number }) {
-    prepared.push({ ...(entry?.ref ? { ref: entry.ref } : {}), magic: entry?.magic ?? '', circle: entry?.circle ?? 1, spent: false });
+  // An entry with choices (Elemental Ray's element) asks which as part of the prepare tap (Heph 2026-12-11).
+  function prepareFrom(node: HTMLElement, entry: BookEntry) {
+    const options = resolveMagic(entry.ref)?.choices ?? [];
+    if (!options.length) return prepare(entry);
+    openChoose(node, options.map((o) => ({ id: o.id, label: `${o.name}${o.materia ? ` (${o.materia})` : ''}` })), (id) => prepare(entry, id));
+  }
+
+  function prepare(entry?: { ref?: string; magic: string; circle: number }, choice?: string) {
+    prepared.push({ ...(entry?.ref ? { ref: entry.ref } : {}), magic: entry?.magic ?? '', circle: entry?.circle ?? 1, spent: false, ...(choice ? { choice } : {}) });
     // The new one goes into an emptied slot: clear spent ones until everything fits.
     const spent = () => prepared.map((p, i) => ({ p, i })).filter(({ p }) => p.spent).sort((a, b) => a.p.circle - b.p.circle);
     while (checkPreparations(table, mLevel, prepared, effect.penalty, pool.holds).over.length && spent().length) {
@@ -167,6 +174,11 @@
       <select bind:value={casting[i]} aria-label="{p.magic}: what to use it for">
         {#each castOptions(p) as m}<option value={m.magic}>{m.magic} ({circleName(m.circle)})</option>{/each}
       </select>
+    {:else if p.ref && about(p.ref)?.choices?.length}
+      <!-- Prepared as one of its choices; picking another prepares it again that way. -->
+      <select bind:value={p.choice} onchange={save} aria-label="{p.magic}: prepared as" disabled={p.spent}>
+        {#each about(p.ref)?.choices ?? [] as o}<option value={o.id}>{p.magic}: {o.name}{o.materia ? ` (${o.materia})` : ''}</option>{/each}
+      </select>
     {:else if p.ref}
       <span class="named">{p.magic}</span>
     {:else}
@@ -210,7 +222,7 @@
       {:else}
         <input bind:value={b.magic} onchange={save} placeholder="Name" aria-label="Book entry" />
       {/if}
-      {#if !byTag}<button onclick={() => prepare(b)} disabled={!fits(b.circle)}>Prepare</button>{/if}
+      {#if !byTag}<button onclick={(e) => prepareFrom(e.currentTarget, b)} disabled={!fits(b.circle)}>Prepare</button>{/if}
       {#if !list.all}<button class="ghost" aria-label="Remove" onclick={() => { entries.splice(i, 1); save(); }}>✕</button>{/if}
     </div>
     {#if about(b.ref)}{@const m = about(b.ref)!}<p class="small muted about">{m.tags?.length ? `${m.tags.join(' ')} · ` : ''}<PageRef page={m.page} href={wikiForEntry(b.ref!)} />. {m.summary ?? ''}</p>{/if}
