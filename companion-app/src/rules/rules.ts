@@ -421,6 +421,13 @@ export interface HandsRules {
   // With nothing in the main hand.
   unarmed?: { dice: string; add?: string; offhand?: boolean };
   offhandDice?: string;
+  // Whether the two hands' weapons strike together (Heph 2026-12-11: only if the off-hand weapon could also hit that
+  // target), a formula over main.* and off.* (the weapons, read as a slot reads an item). Without it they always do.
+  combine?: string;
+  // What each attack's distance is called: the first whose "when" (over band.from, band.to, band.ranged) holds. A
+  // melee weapon reaches max(1, reach) paces, a ranged one its range; two that strike together reach as far as the
+  // shorter, and the longer strikes alone past that. Format tokens {from} {to}.
+  bands?: { when?: string; format: string }[];
   // The words the hand pickers use: shield, melee, ranged, two (a two-handed weapon), granted (from magic), and the
   // full editor's one/two/either hands.
   words?: Record<string, string>;
@@ -824,6 +831,21 @@ export class Ruleset {
     if (!slot) return false;
     if (!slot.accepts) return true;
     try { return !!this.value(slot.accepts, {}, { item }); } catch { return false; }
+  }
+  // Whether the weapons in the two hands strike together (rules.json "hands".combine).
+  combines(main: Record<string, unknown>, off: Record<string, unknown>): boolean {
+    const f = this.hands.combine;
+    if (!f) return true;
+    try { return !!this.value(f, {}, { main, off }); } catch { return false; }
+  }
+  // What an attack's distance is called (rules.json "hands".bands).
+  band(band: { from: number; to: number; ranged: boolean }): string {
+    for (const b of this.hands.bands ?? []) {
+      let ok = true;
+      if (b.when) { try { ok = !!this.value(b.when, {}, { band }); } catch { ok = false; } }
+      if (ok) return fillName(b.format, { from: band.from, to: band.to });
+    }
+    return '';
   }
   get load(): LoadState[] { return this.options.load ?? []; }
   get ranks(): Record<string, RankDef> { return this.options.ranks ?? {}; }

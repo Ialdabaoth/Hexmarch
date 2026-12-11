@@ -40,6 +40,7 @@ export function creatureScope(m: PrintMonster, rules: Ruleset): Scope {
     bothHands: false,
     offName: named(off) + (attacks.length > 2 ? ` +${attacks.length - 2} more` : ''),
     offNote: off?.damage ?? '',
+    offStrike: { id: 0, damage: '', band: '' },
     damage: main?.damage ?? '',
     mainDamage: 'main',
     // The rules' groups, as a character's card reads them: each ability with its save (rules.json "attributes").

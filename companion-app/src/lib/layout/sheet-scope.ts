@@ -73,7 +73,12 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     mainHeavy: twoHandsOnly(rules, g.main),
     bothHands: g.bothHands,
     offName: g.bothHands ? rules.handSlots[1]?.both ?? '' : g.off?.name ?? (v.live ? rules.handSlots[1]?.empty ?? '' : ''),
-    offNote: g.off ? (g.off.shield ? g.off.type : rules.hands.offhandDice ? `+${rules.hands.offhandDice}` : '') : '',
+    // The off hand's note: a shield, or the dice it adds when the two weapons strike together; a weapon that strikes
+    // alone (a crossbow beside a sword) has its own damage roll instead (offStrike).
+    offNote: g.off ? (g.off.shield ? g.off.type : g.attacks.some((a) => a.off === g.off) && rules.hands.offhandDice ? `+${rules.hands.offhandDice}` : '') : '',
+    offStrike: (() => { const i = g.attacks.findIndex((a) => g.off && a.main === g.off && !a.off); return i < 0 ? { id: 0, damage: '', band: '' } : { id: i, damage: g.attacks[i].damage, band: g.attacks[i].band }; })(),
+    // Every attack the hands can make, nearest first (d.strikes: band, names, damage; roll check="damage" key=id).
+    strikes: g.attacks.map((a, i) => ({ id: i, band: a.band, names: [a.main?.name ?? rules.handSlots[0]?.empty ?? '', a.off?.name].filter(Boolean).join(' + '), damage: a.damage, types: a.damageTypes })),
     damage: g.damage,
     // What a damage roll on the card rolls: the main hand's weapon.
     mainDamage: 'main',

@@ -9,7 +9,7 @@ import {
   ABILITIES, TALENTS, NPC_TRAITS, DEFAULT_RULES, rulesFor,
   abilityFromRoll, type AbilityId, type CreationStep, type ClassId, type Origin, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
-import { armorWornOf, damage, defense, gearLoad, handsOf, usesBothHands, type WeaponItem } from './gear';
+import { armorWornOf, damage, defense, gearLoad, handsOf, setHands, strikes, usesBothHands, type Strike, type WeaponItem } from './gear';
 import { grantedWeapons } from './grants';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
 import { dualXpToNext, kindLevels, partLevel, tracks } from './dualclass';
@@ -231,15 +231,13 @@ export function equipment(c: Character) {
   const main = weapons.find((w) => w.id === hands[0]);
   const off = weapons.find((w) => w.id === hands[1]);
   const bothHands = usesBothHands(c.rules, main, hands);
-  const attack = main?.ranged ? 'ranged' : 'melee';
-  const kind = (c.magic.damageTypes() ?? [main?.damage ?? physicalType(main)]).map(damageTypeName).join(' or ');
-  const extra = c.magic.extraDamage(attack).map((x) => ({ ...x, type: x.types.map(damageTypeName).join(' or ') }));
-  // A firearm-style "equal" effect deals the weapon's damage again: the roll counts twice.
-  const equal = extra.filter((x) => x.dice === 'equal');
-  // Bonus dice from magic, rolled apart from the weapon's own (a keen blade's too).
-  const dice = extra.filter((x) => x.dice !== 'equal');
-  const bonus = c.magic.amount('damage', attack);
-  const base = damage(c.rules, main, bothHands ? undefined : off, bothHands, (f) => c.rules.formula(f, meOf(c))) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
+  // One attack per distance the hands cover (gear.ts strikes); a weapon striking alone without the main one counts
+  // as held in the main hand, so its own magic applies.
+  const attacks = strikes(c.rules, main, off, bothHands).map((s) => {
+    const magic = s.main === main ? c.magic : Magic.of(c.rules, { ...inv, equipped: (() => { const e = { ...inv.equipped }; setHands(c.rules, e, [s.main?.id ?? '', '']); return e; })() });
+    return { ...s, ...strikeDamage(c, magic, s, s.main === main && bothHands) };
+  });
+  const first = attacks[0];
   const set = c.magic.setDefense()?.amount ?? 0;
   return {
     worn,
@@ -247,6 +245,26 @@ export function equipment(c: Character) {
     main,
     off: bothHands ? undefined : off,
     bothHands,
+    // Every attack the hands can make, nearest first; the first is the card's damage roll.
+    attacks,
+    damageParts: first.damageParts,
+    damage: first.damage,
+    damageTypes: first.damageTypes
+  };
+}
+
+// The damage of one attack: the main weapon's row, the off hand's dice when they strike together, and magic.
+function strikeDamage(c: Character, magic: Magic, s: Strike, bothHands: boolean) {
+  const attack = s.ranged ? 'ranged' : 'melee';
+  const kind = (magic.damageTypes() ?? [s.main?.damage ?? physicalType(s.main)]).map(damageTypeName).join(' or ');
+  const extra = magic.extraDamage(attack).map((x) => ({ ...x, type: x.types.map(damageTypeName).join(' or ') }));
+  // A firearm-style "equal" effect deals the weapon's damage again: the roll counts twice.
+  const equal = extra.filter((x) => x.dice === 'equal');
+  // Bonus dice from magic, rolled apart from the weapon's own (a keen blade's too).
+  const dice = extra.filter((x) => x.dice !== 'equal');
+  const bonus = magic.amount('damage', attack);
+  const base = damage(c.rules, s.main, s.off, bothHands, (f) => c.rules.formula(f, meOf(c))) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '');
+  return {
     // The same, kind by kind, for rolling.
     damageParts: [
       { expression: base, type: kind, ...(equal.length ? { equal: equal.map((x) => x.type) } : {}) },

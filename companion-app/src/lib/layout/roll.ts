@@ -13,7 +13,12 @@ export function layoutRoll(v: SheetView, check: Check, value: unknown, o: { labe
   if (check === 'attack') {
     return typeof value === 'number' ? { kind: 'check', label: o.label ?? 'Attack', dice: v.c.rules.throwDice('attack'), threshold: value, attack: true, mod } : undefined;
   }
-  if (check === 'damage') return { kind: 'damage', label: `${v.gear.main?.name ?? 'Unarmed'} damage`, parts: v.gear.damageParts };
+  if (check === 'damage') {
+    // key "main" (or none) = the first attack; a number = that attack (d.strikes ids).
+    const a = v.gear.attacks[typeof value === 'number' ? value : 0] ?? v.gear.attacks[0];
+    const name = [a.main?.name ?? 'Unarmed', a.off?.name].filter(Boolean).join(' + ');
+    return { kind: 'damage', label: `${name} damage${v.gear.attacks.length > 1 && a.band ? ` (${a.band})` : ''}`, parts: a.damageParts };
+  }
   if (check === 'dice') return { kind: 'expr', label: o.label ?? String(value), expression: String(value), ...(o.min !== undefined ? { min: o.min } : {}) };
   const a = v.groups.flatMap((g) => g.items).find((x) => x.id === value);
   const r = a && checkRoll(v.c.rules.checks[check], o.label ?? a.label, a.value, mod);

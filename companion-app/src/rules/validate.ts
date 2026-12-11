@@ -254,6 +254,19 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
     check(n, { me, mechanics, groups, named }, problems);
     for (const p of problems) errors.push({ where, message: p });
   }
+  // Hands: whether two weapons strike together reads main and off; each band's "when" reads band.
+  const handFormulas: [string, string | undefined, Record<string, 'any'>][] = [
+    ['hands › combine', o.hands?.combine, { main: 'any', off: 'any' }],
+    ...(o.hands?.bands ?? []).map((b, i): [string, string | undefined, Record<string, 'any'>] => [`hands › bands › ${i + 1}`, b.when, { band: 'any' }])
+  ];
+  for (const [where, src, extra] of handFormulas) {
+    if (!src) continue;
+    try {
+      const problems: string[] = [];
+      check(parseFormula(src), { me, mechanics, groups, named, extra }, problems);
+      for (const p of problems) errors.push({ where, message: p });
+    } catch (e) { errors.push({ where, message: (e as Error).message }); }
+  }
   // Slots: what each accepts reads the item.
   for (const s of o.slots ?? []) {
     if (!s.accepts) continue;

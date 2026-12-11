@@ -43,7 +43,7 @@ export interface WeaponItem {
   type: string;
   size: WeaponSize;
   encumbrance: number;
-  // Extra melee reach in paces (0 for none).
+  // How far a melee weapon reaches, in paces (2E p. 31: polearm 2, reach 3; 0 = adjacent).
   reach: number;
   // Short range in paces for a ranged or thrown weapon (0 for none).
   range: number;
@@ -273,6 +273,39 @@ export function damage(rules: Ruleset, main: WeaponItem | undefined, off: Weapon
   return `${row?.dice ?? '1'}${plus(n)}${offDie}`;
 }
 
+// One attack the hands can make (Heph 2026-12-11): the main weapon (undefined = unarmed), and the off-hand weapon when
+// the two strike together, out to the distance both reach (from..to paces; for ranged weapons, their range). Two
+// weapons that don't combine (rules.json "hands".combine: E9 a melee and a ranged one) each strike alone, and when
+// one of a combined pair reaches further it strikes alone past the other.
+export interface Strike {
+  main: WeaponItem | undefined;
+  off?: WeaponItem;
+  ranged: boolean;
+  from: number;
+  to: number;
+  // What the rules call the distance ("adjacent", "2-3 paces", "range 10").
+  band: string;
+}
+
+const unarmed = { size: '', ranged: false, shield: false, type: '', properties: [], range: 0, reach: 0 };
+const extent = (w: WeaponItem | undefined) => (w?.ranged ? w.range : Math.max(1, w?.reach ?? 0));
+
+export function strikes(rules: Ruleset, main: WeaponItem | undefined, off: WeaponItem | undefined, bothHands: boolean): Strike[] {
+  const make = (m: WeaponItem | undefined, o: WeaponItem | undefined, from: number, to: number): Strike => {
+    const ranged = !!m?.ranged;
+    return { main: m, ...(o ? { off: o } : {}), ranged, from, to, band: rules.band({ from, to, ranged }) };
+  };
+  const second = bothHands || !off || off.shield || off.id === main?.id ? undefined : off;
+  if (!second) return [make(main, undefined, 1, extent(main))];
+  const row = damageRow(rules, main, 'one');
+  const together = !!row?.offhand && !!rules.hands.offhandDice && rules.combines(main ? slotItem(main) : unarmed, slotItem(second));
+  if (!together) return [make(main, undefined, 1, extent(main)), make(second, undefined, 1, extent(second))];
+  const [a, b] = [extent(main), extent(second)];
+  const out = [make(main, second, 1, Math.min(a, b))];
+  if (a !== b) out.push(make(a > b ? main : second, undefined, Math.min(a, b) + 1, Math.max(a, b)));
+  return out;
+}
+
 // Everything worn or carried at the ready (Compendium p. 51): armor counts whether
 // worn or packed, and so do heavy weapons, shields and polearms.
 export function gearLoad(armor: ArmorItem[], weapons: WeaponItem[]): number {
@@ -314,9 +347,12 @@ export function parseKit(rules: Ruleset, kit: string) {
 export function defaultLoadout(rules: Ruleset, armor: ArmorItem[], weapons: WeaponItem[]): Equipped {
   const main = weapons.find((w) => fitsMainHand(rules, w) && !w.ranged) ?? weapons.find((w) => fitsMainHand(rules, w));
   const hands: Hands = [main?.id ?? '', ''];
+  // A second weapon that strikes together with the main one first (a dagger beside a sword, not a crossbow).
+  const fits = weapons.filter((w) => !w.shield && fitsOffHand(rules, main, hands, w));
   const off =
     weapons.find((w) => w.shield && fitsOffHand(rules, main, hands, w)) ??
-    weapons.find((w) => !w.shield && fitsOffHand(rules, main, hands, w));
+    fits.find((w) => rules.combines(main ? slotItem(main) : unarmed, slotItem(w))) ??
+    fits[0];
   const out: Equipped = {};
   setHands(rules, out, [hands[0], off?.id ?? (main && eitherGrip(rules, main) ? main.id : '')]);
   setArmorWorn(rules, out, armor[0]?.id ?? '');

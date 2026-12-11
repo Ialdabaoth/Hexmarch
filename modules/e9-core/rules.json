@@ -128,12 +128,12 @@
     {"id": "boots", "label": "Boots", "holds": "item", "accepts": "item.form == 'boots'", "empty": "Nothing", "none": "No boots in the inventory yet."}
   ],
   "hands": {
-    "_about": "How weapons are held and what they deal (E9 2E p. 35). sizes = weapon sizes, smallest first; grips = the hands each size can be held in (a shield always takes one); damage = rows tried in order, the first matching the weapon's sizes, grip and ranged wins: dice, add = a formula added (the weapon's own bonus always is), offhand = a weapon in the off hand adds offhandDice; unarmed = with nothing in the main hand.",
+    "_about": "How weapons are held and what they deal (E9 2E p. 35). sizes = weapon sizes, smallest first; grips = the hands each size can be held in (a shield always takes one); damage = rows tried in order, the first matching the weapon's sizes, grip and ranged wins: dice, add = a formula added (the weapon's own bonus always is), offhand = a weapon in the off hand adds offhandDice when combine holds; unarmed = with nothing in the main hand; bands = what each attack's distance is called.",
     "sizes": ["light", "medium", "heavy"],
     "grips": {"light": ["one"], "medium": ["one", "two"], "heavy": ["two"]},
     "damage": [
       {"ranged": true, "sizes": ["heavy"], "dice": "2d6"},
-      {"ranged": true, "dice": "d6"},
+      {"ranged": true, "dice": "d6", "offhand": true},
       {"sizes": ["light"], "dice": "d6", "offhand": true},
       {"sizes": ["heavy"], "dice": "2d6", "add": "damagebonus()"},
       {"sizes": ["medium"], "grip": "two", "dice": "2d6"},
@@ -141,6 +141,15 @@
     ],
     "unarmed": {"dice": "d6", "offhand": true},
     "offhandDice": "d6",
+    "_combine": "Heph 2026-12-11: the off-hand weapon adds its damage only if it could also hit that target, so a melee weapon and a ranged one never strike together. Two that do strike as far as the shorter reaches; the longer strikes alone past it.",
+    "combine": "main.ranged == off.ranged",
+    "bands": [
+      {"when": "not band.ranged and band.to == 1", "format": "adjacent"},
+      {"when": "not band.ranged and band.from == 1", "format": "up to {to} paces"},
+      {"when": "not band.ranged and band.from == band.to", "format": "{to} paces"},
+      {"when": "not band.ranged", "format": "{from}-{to} paces"},
+      {"format": "range {to}"}
+    ],
     "words": {"shield": "shield", "melee": "melee", "ranged": "ranged", "two": "two hands", "granted": "from magic", "one": "one hand", "either": "one or two hands"}
   },
   "load": [

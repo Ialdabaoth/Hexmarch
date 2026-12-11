@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { damage, defaultLoadout, handsOf, fitsOffHand, gearLoad, grips, magicFormOf, newWeapon, parseKit, slotsFor, usesBothHands, type CarriedItem } from './gear';
+import { damage, defaultLoadout, strikes, type WeaponItem, handsOf, fitsOffHand, gearLoad, grips, magicFormOf, newWeapon, parseKit, slotsFor, usesBothHands, type CarriedItem } from './gear';
 import { Character, carrying, defaultTalents, equipment, freshState } from './character';
 import { createSheet, readSheet } from './sheet';
 import { rulesFor } from '../rules/rules';
@@ -34,8 +34,6 @@ describe('gear', () => {
     expect(damage(mm, sword, undefined, false, () => 1)).toBe('d6+1');
     expect(damage(mm, sword, undefined, true, () => 1)).toBe('2d6');
     expect(damage(mm, sword, dagger, false, () => 1)).toBe('d6+1+d6');
-    // A ranged attack never adds the off-hand weapon's die.
-    expect(damage(mm, newWeapon(mm, 'Light Crossbow'), dagger, false, () => 1)).toBe('d6');
     expect(damage(mm, newWeapon(mm, 'Greatsword'), undefined, true, () => 1)).toBe('2d6+1');
     expect(damage(mm, newWeapon(mm, 'Longbow'), undefined, true, () => 3)).toBe('2d6');
     expect(damage(mm, { ...dagger, bonus: 1 }, undefined, false, () => 0)).toBe('d6+1');
@@ -55,6 +53,24 @@ describe('gear', () => {
     expect(fitsOffHand(mm, great, [great.id, ''], shield)).toBe(false);
     expect(fitsOffHand(mm, sword, [sword.id, ''], shield)).toBe(true);
     expect(fitsOffHand(mm, sword, [sword.id, ''], newWeapon(mm, 'Longsword'))).toBe(false);
+  });
+
+  it('strikes once per distance the hands cover (Heph 2026-12-11)', () => {
+    // e9-core's reach is the 2E book's (polearm 2 paces, reach 3).
+    const e9 = rulesFor('e9');
+    const w = (t: string) => newWeapon(e9, t);
+    const show = (main?: WeaponItem, off?: WeaponItem, both = false) => strikes(e9, main, off, both).map((s) => `${s.main?.type ?? 'none'}${s.off ? `+${s.off.type}` : ''} ${s.band}`);
+    // Two melee weapons strike together; a lone weapon, or one with a shield, alone.
+    expect(show(w('Longsword'), w('Dagger'))).toEqual(['Longsword+Dagger adjacent']);
+    expect(show(w('Longsword'), w('Shield'))).toEqual(['Longsword adjacent']);
+    // A spear with a dagger strikes together adjacent, and the spear alone out to its reach.
+    expect(show(w('Spear'), w('Dagger'))).toEqual(['Spear+Dagger adjacent', 'Spear 2 paces']);
+    expect(show(w('Spear'), undefined, true)).toEqual(['Spear up to 2 paces']);
+    expect(show(w('Pike'), undefined, true)).toEqual(['Pike up to 3 paces']);
+    // A melee weapon and a ranged one never combine.
+    expect(show(w('Longsword'), w('Light Crossbow'))).toEqual(['Longsword adjacent', 'Light Crossbow range 10']);
+    // Two ranged weapons do, at the shorter range; the longer shoots alone past it.
+    expect(show(w('Crossbow'), w('Light Crossbow'))).toEqual(['Crossbow+Light Crossbow range 10', 'Crossbow range 15']);
   });
 
   it('holds a lone medium weapon two-handed to start', () => {
