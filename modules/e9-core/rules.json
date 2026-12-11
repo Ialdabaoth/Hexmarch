@@ -116,11 +116,15 @@
       {"id": "divine", "name": "Divine", "noun": "Miracle", "heading": "Divine Miracles", "tags": "Domains", "by": "circle", "card": "{name} {noun} ({tags})"}
     ]
   },
+  "_slots": "Where the character holds things (Heph 2026-12-11: the module decides, the app only fills them). holds weapon = a hand; accepts = a formula over the item (item.size, item.ranged, item.shield, item.type, item.properties); slots of one group share an item held in more than one (a grip of two fills both hands; together = how the off hand offers holding the main weapon in both, both = what it shows then); empty = an empty slot; refuse = why an item can't go there; short = its word in lists, twohanded = an item filling the whole group.",
+  "slots": [
+    {"id": "main", "label": "Main hand", "holds": "weapon", "group": "hands", "accepts": "not item.shield", "empty": "Empty hand", "refuse": "off hand only", "short": "main", "twohanded": "both hands"},
+    {"id": "off", "label": "Off hand", "holds": "weapon", "group": "hands", "accepts": "item.shield or (item.size == 'light' and not item.ranged)", "empty": "Empty hand", "refuse": "needs a free hand", "together": "(Wield main weapon two-handed)", "both": "Main weapon two-handed", "short": "off"}
+  ],
   "hands": {
-    "_about": "How weapons are held and what they deal (E9 2E p. 35). sizes = weapon sizes, smallest first; grips = the hands each size can be held in (a shield always takes one); offhand = what else may go in the off hand; damage = rows tried in order, the first matching the weapon's sizes, grip and ranged wins: dice, add = a formula added (the weapon's own bonus always is), offhand = a weapon in the off hand adds offhandDice; unarmed = with nothing in the main hand.",
+    "_about": "How weapons are held and what they deal (E9 2E p. 35). sizes = weapon sizes, smallest first; grips = the hands each size can be held in (a shield always takes one); damage = rows tried in order, the first matching the weapon's sizes, grip and ranged wins: dice, add = a formula added (the weapon's own bonus always is), offhand = a weapon in the off hand adds offhandDice; unarmed = with nothing in the main hand.",
     "sizes": ["light", "medium", "heavy"],
     "grips": {"light": ["one"], "medium": ["one", "two"], "heavy": ["two"]},
-    "offhand": {"sizes": ["light"], "ranged": false},
     "damage": [
       {"ranged": true, "sizes": ["heavy"], "dice": "2d6"},
       {"ranged": true, "dice": "d6"},

@@ -417,13 +417,32 @@ export interface HandsRules {
   sizes?: string[];
   // How many hands each size can be held in; a shield always takes one.
   grips?: Record<string, Grip[]>;
-  // What may go in the off hand besides a shield.
-  offhand?: { sizes?: string[]; ranged?: boolean };
   damage?: DamageRow[];
   // With nothing in the main hand.
   unarmed?: { dice: string; add?: string; offhand?: boolean };
   offhandDice?: string;
 }
+// Where the character holds or wears things (rules.json "slots", Heph 2026-12-11: the module decides). A slot
+// "holds" weapons (the hands), and "accepts" what its formula allows, reading the item as item.size, item.ranged,
+// item.shield, item.type, item.properties. Slots with the same "group" share an item held in more than one of
+// them: a grip of "two" fills the group's first two, and "together" is how the later slot offers holding the first
+// slot's item in both. "empty" names a slot with nothing in it; "refuse" says why an item can't go there.
+export interface SlotDef {
+  id: string;
+  label: string;
+  holds?: 'weapon';
+  group?: string;
+  accepts?: string;
+  empty?: string;
+  refuse?: string;
+  together?: string;
+  // What this slot shows while the group's first slot's item fills it too ("Main weapon two-handed").
+  both?: string;
+  // A short word for it in lists ("main"), and for an item filling the whole group ("both hands").
+  short?: string;
+  twohanded?: string;
+}
+
 // How heavy a load gets: each state starts past its formula (encumbered past half your capacity).
 export interface LoadState {
   label: string;
@@ -599,6 +618,7 @@ export interface RulesetOptions {
   events?: Record<string, string>;
   bestiary?: BestiaryRules;
   hands?: HandsRules;
+  slots?: SlotDef[];
   load?: LoadState[];
   attributes?: AttributeGroup[];
   checks?: Record<string, CheckDef>;
@@ -657,6 +677,8 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     events: { ...base.events, ...add.events },
     bestiary: { ...base.bestiary, ...add.bestiary },
     hands: { ...base.hands, ...add.hands },
+    // Slots by id: one with a base slot's id changes it field by field, new ones follow.
+    slots: [...(base.slots ?? []).map((s) => ({ ...s, ...add.slots?.find((x) => x.id === s.id) })), ...(add.slots ?? []).filter((s) => !base.slots?.some((x) => x.id === s.id))],
     // Steps: one with a base step's name changes that step field by field (an option can change just its "when"),
     // new ones follow.
     creation: bySteps(base.creation, add.creation),
@@ -783,6 +805,15 @@ export class Ruleset {
   get attitudes(): AttitudeRules { return this.options.attitudes ?? ROOT.attitudes!; }
   get attitudeNames(): string[] { return this.attitudes.table.map((r) => r.name); }
   get hands(): HandsRules { return this.options.hands ?? {}; }
+  get slots(): SlotDef[] { return this.options.slots ?? []; }
+  // The slots that hold weapons, in order: E9's main hand, then off hand.
+  get handSlots(): SlotDef[] { return this.slots.filter((s) => s.holds === 'weapon'); }
+  // Whether a slot's "accepts" formula lets the item in (no formula: anything).
+  accepts(slot: SlotDef | undefined, item: Record<string, unknown>): boolean {
+    if (!slot) return false;
+    if (!slot.accepts) return true;
+    try { return !!this.value(slot.accepts, {}, { item }); } catch { return false; }
+  }
   get load(): LoadState[] { return this.options.load ?? []; }
   get ranks(): Record<string, RankDef> { return this.options.ranks ?? {}; }
   get events(): Record<string, string> { return this.options.events ?? {}; }

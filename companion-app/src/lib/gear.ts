@@ -241,16 +241,19 @@ export function usesBothHands(rules: Ruleset, main: WeaponItem | undefined, hand
   return !!main && (twoHandsOnly(rules, main) || (hands[1] === main.id && !main.shield));
 }
 
-// What may go in the off hand: a shield, or what the rules' "offhand" allows (E9: a light melee weapon),
+// What a slot's formula reads of a weapon (rules.json "slots" accepts: item.size and so on).
+export const slotItem = (w: WeaponItem) => ({ size: w.size, ranged: w.ranged, shield: w.shield, type: w.type, properties: w.properties, range: w.range, reach: w.reach });
+
+// The rules' second hand slot (E9's off hand) takes what its "accepts" allows (a shield, or a light melee weapon),
 // when the main hand leaves it free.
 export function fitsOffHand(rules: Ruleset, main: WeaponItem | undefined, hands: Hands, w: WeaponItem): boolean {
   if (usesBothHands(rules, main, hands) || w.id === main?.id) return false;
-  const o = rules.hands.offhand ?? {};
-  return w.shield || ((o.sizes ?? []).includes(w.size) && (o.ranged || !w.ranged));
+  return rules.accepts(rules.handSlots[1], slotItem(w));
 }
 
-export function fitsMainHand(w: WeaponItem): boolean {
-  return !w.shield;
+// The rules' first hand slot (E9's main hand) takes what its "accepts" allows (anything but a shield).
+export function fitsMainHand(rules: Ruleset, w: WeaponItem): boolean {
+  return rules.accepts(rules.handSlots[0], slotItem(w));
 }
 
 const plus = (n: number) => (n > 0 ? `+${n}` : n < 0 ? String(n) : '');
@@ -310,7 +313,7 @@ export function parseKit(rules: Ruleset, kit: string) {
 // hand with a shield or a second weapon the off hand takes when there's one to spare. A
 // weapon that can be held in one hand or two, with nothing for the off hand, is held two-handed.
 export function defaultLoadout(rules: Ruleset, armor: ArmorItem[], weapons: WeaponItem[]): { worn: string; wielded: Hands } {
-  const main = weapons.find((w) => fitsMainHand(w) && !w.ranged) ?? weapons.find((w) => fitsMainHand(w));
+  const main = weapons.find((w) => fitsMainHand(rules, w) && !w.ranged) ?? weapons.find((w) => fitsMainHand(rules, w));
   const hands: Hands = [main?.id ?? '', ''];
   const off =
     weapons.find((w) => w.shield && fitsOffHand(rules, main, hands, w)) ??

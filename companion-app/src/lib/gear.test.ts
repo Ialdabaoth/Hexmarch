@@ -134,3 +134,28 @@ describe('worn magic slots', () => {
     expect(magicFormOf(plain)).toBeUndefined();
   });
 });
+
+// Heph 2026-12-11: the rules module decides the slots and what each accepts; the app only fills them.
+describe('hand slots from the rules (rules.json "slots")', () => {
+  it('e9-core: the main hand takes anything but a shield, the off hand a shield or a light melee weapon', async () => {
+    const { fitsMainHand } = await import('./gear');
+    expect(e9.handSlots.map((s) => s.id)).toEqual(['main', 'off']);
+    expect(fitsMainHand(e9, newWeapon(e9, 'Shield'))).toBe(false);
+    expect(fitsMainHand(e9, newWeapon(e9, 'Longsword'))).toBe(true);
+    const dagger = newWeapon(e9, 'Dagger');
+    expect(fitsOffHand(e9, undefined, ['', ''], dagger)).toBe(true);
+    expect(fitsOffHand(e9, undefined, ['', ''], newWeapon(e9, 'Longsword'))).toBe(false);
+  });
+  it('a module can change what a slot accepts', async () => {
+    const { registerRuleset } = await import('../rules/rules');
+    const { fitsMainHand } = await import('./gear');
+    const r = registerRuleset({ ...e9.options, id: 'slots-test', name: 'Slots test', slots: [...e9.slots.map((s) => (s.id === 'off' ? { ...s, accepts: 'item.size != \'heavy\'' } : s))] });
+    expect(fitsOffHand(r, undefined, ['', ''], newWeapon(r, 'Longsword'))).toBe(true);
+    expect(fitsMainHand(r, newWeapon(r, 'Shield'))).toBe(false);
+  });
+  it('the validator reads a slot formula', async () => {
+    const { validateRules } = await import('../rules/validate');
+    const { errors } = validateRules({ ...e9.options, slots: [{ id: 'x', label: 'X', holds: 'weapon', accepts: 'itme.size == 1' }] });
+    expect(errors.map((e) => e.where).join()).toMatch(/slots › x/);
+  });
+});
