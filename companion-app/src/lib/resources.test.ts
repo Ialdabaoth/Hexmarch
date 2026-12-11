@@ -28,26 +28,29 @@ describe('checkPreparations', () => {
 });
 
 describe('pool effects (wizard armor)', () => {
-  const effects = (light: number[], blocked: string[]): ClassResources => ({
-    effects: [{ pool: 'prepared', less: light, when: { armor: ['light'] } }, { block: 'prepared', when: { armor: blocked } }]
+  const rules = RULESETS[0];
+  const LIGHT = "me.slots.armor and me.slots.armor.type == 'light'";
+  const effects = (light: number[], blocked: string): ClassResources => ({
+    effects: [{ pool: 'prepared', less: light, if: LIGHT }, { block: 'prepared', if: blocked, by: "if(me.slots.off and me.slots.off.shield, me.slots.off.name, me.slots.armor.name)" }]
   });
-  const MM = effects([1, 1, 1, 1, 1], ['medium', 'heavy']);
-  const E9 = effects([1, 1], ['medium', 'heavy', 'shield']);
-  const wearing = (type?: string, shield = false) => ({ armor: type ? { type, name: `${type} coat` } : undefined, held: shield ? [{ shield: true, name: 'Buckler' }] : [] });
+  const MM = effects([1, 1, 1, 1, 1], "me.slots.armor and has(['medium', 'heavy'], me.slots.armor.type)");
+  const E9 = effects([1, 1], "me.slots.armor and has(['medium', 'heavy'], me.slots.armor.type) or me.slots.off and me.slots.off.shield");
+  // What the effects read: me.slots (worn armor, a held shield).
+  const wearing = (type?: string, shield = false) => ({ slots: { armor: type ? { type, name: `${type} coat` } : false, off: shield ? { shield: true, name: 'Buckler' } : false } });
   it('light armor costs one of each circle (MM)', () => {
-    const { penalty, blockedBy } = poolEffect(MM, 'prepared', wearing('light'));
+    const { penalty, blockedBy } = poolEffect(rules, MM, 'prepared', wearing('light'));
     expect(blockedBy).toBeUndefined();
     expect(checkPreparations(STD, 5, [], penalty).allowed).toEqual([1, 1, 0]);
   });
   it('light armor costs a first and second (E9)', () => {
-    expect(checkPreparations(STD, 5, [], poolEffect(E9, 'prepared', wearing('light')).penalty).allowed).toEqual([1, 1, 1]);
+    expect(checkPreparations(STD, 5, [], poolEffect(rules, E9, 'prepared', wearing('light')).penalty).allowed).toEqual([1, 1, 1]);
   });
   it('heavier armor or an E9 shield blocks casting, named by the item', () => {
-    expect(poolEffect(MM, 'prepared', wearing('heavy')).blockedBy).toBe('heavy coat');
-    expect(poolEffect(MM, 'prepared', wearing(undefined, true)).blockedBy).toBeUndefined();
-    expect(poolEffect(E9, 'prepared', wearing(undefined, true)).blockedBy).toBe('Buckler');
-    expect(poolEffect(undefined, 'prepared', wearing('heavy', true))).toEqual({ penalty: [], blockedBy: undefined, lessened: false });
-    expect(poolEffect(E9, 'other', wearing('heavy')).blockedBy).toBeUndefined();
+    expect(poolEffect(rules, MM, 'prepared', wearing('heavy')).blockedBy).toBe('heavy coat');
+    expect(poolEffect(rules, MM, 'prepared', wearing(undefined, true)).blockedBy).toBeUndefined();
+    expect(poolEffect(rules, E9, 'prepared', wearing(undefined, true)).blockedBy).toBe('Buckler');
+    expect(poolEffect(rules, undefined, 'prepared', wearing('heavy', true))).toEqual({ penalty: [], blockedBy: undefined, lessened: false });
+    expect(poolEffect(rules, E9, 'other', wearing('heavy')).blockedBy).toBeUndefined();
   });
 });
 
@@ -126,5 +129,28 @@ describe('lists known whole and pools prepared by tag (2E priests and druids)', 
   it('offers each first tag, and casts any entry of the tag up to the slot circle', () => {
     expect(prepTags(mm, glamours)).toEqual(['Air', 'Beast', 'Dream', 'Flame', 'Song', 'Stone', 'Water', 'Wood', 'Wyrd']);
     expect(slotCasts(mm, glamours, undefined, { tag: 'Stone', circle: 2 }).map((e) => e.magic)).toEqual(['Iron Ward', 'Tremorsense']);
+  });
+});
+
+describe('pool effects read the slots (e9-core wizard)', () => {
+  it('blocks a wizard in medium armor or with a shield, and names what does it; reads pools', async () => {
+    const { createSheet } = await import('./sheet');
+    const { Character, defaultTalents, freshState, meOf } = await import('./character');
+    const { newArmor, newWeapon } = await import('./gear');
+    const e9 = RULESETS.find((r) => r.id === 'e9')!;
+    const a = { con: 0, str: 0, dex: 1, int: 2, wis: 0, cha: 0 };
+    const s = createSheet({ name: 'W', origin: 'human', classId: 'wizard', abilities: a, talentBase: defaultTalents(a), rules: 'e9' } as never);
+    const res = e9.getClass('wizard').resources;
+    const chain = newArmor(e9, 'medium', 'Chain shirt');
+    s.inventory.armor.push(chain);
+    s.inventory.equipped.armor = chain.id;
+    expect(poolEffect(e9, res, 'prepared', meOf(new Character(s, freshState()))).blockedBy).toBe('Chain shirt');
+    delete s.inventory.equipped.armor;
+    const shield = newWeapon(e9, 'Shield');
+    s.inventory.weapons.push(shield);
+    s.inventory.equipped.off = shield.id;
+    const c = new Character(s, freshState());
+    expect(poolEffect(e9, res, 'prepared', meOf(c)).blockedBy).toBe(shield.name);
+    expect(e9.value('me.pools.prepared.spent', meOf(c))).toBe(0);
   });
 });

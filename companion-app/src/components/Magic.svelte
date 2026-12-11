@@ -35,7 +35,7 @@
   let mLevel = $derived(classLevel(c, prep.owner));
   // What this level may prepare, and which preparations don't fit it.
   let gear = $derived(equipment(c));
-  let effect = $derived(poolEffect(prep.res, pool.id, { armor: gear.worn, held: [gear.main, gear.off].filter((h) => !!h) }));
+  let effect = $derived(poolEffect(c.rules, prep.res, pool.id, meOf(c)));
   let limits = $derived(checkPreparations(table, mLevel, prepared, effect.penalty, pool.holds));
   // Some lists hold only so many at each level.
   let knownMax = $derived(listLimit(list, mLevel));

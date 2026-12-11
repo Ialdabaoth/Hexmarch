@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
-  import { classLevel, equipment, type Character } from '../lib/character';
+  import { classLevel, equipment, meOf, type Character } from '../lib/character';
   import { byCircle, checkPreparations, entriesOf, listEntries, prepTags, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
   import type { Preparation } from '../lib/sheet';
   import { resolveMagic } from '../equipment/equipment';
@@ -11,7 +11,7 @@
   let prep = $derived(preparedOf(c.rules.getClass(c.classId))!);
   let pool = $derived(prep.pool);
   let gear = $derived(equipment(c));
-  let effect = $derived(poolEffect(prep.res, pool.id, { armor: gear.worn, held: [gear.main, gear.off].filter((h) => !!h) }));
+  let effect = $derived(poolEffect(c.rules, prep.res, pool.id, meOf(c)));
   let label = $derived(rankName(c.rules, pool.rank, circle));
 
   function fits(n: number) {

@@ -65,33 +65,25 @@ export function listLimit(list: ResourceList, level: number): number | null | un
   return list.size ? (atLevel(list.size, level) ?? null) : undefined;
 }
 
-// What the character has on that a pool's effects look at: worn armor's type, and held things (a shield).
-export interface Wearing {
-  armor?: { type?: string; name?: string };
-  held: { shield?: boolean; name?: string }[];
-}
-
 // What a class's resource effects do to a pool now: slots taken off each rank, and what stops it being spent
-// (named by the item, e.g. "Chain mail"). An effect's "armor" condition matches the worn armor's type, or
-// "shield" for a held shield.
-export function poolEffect(res: ClassResources | undefined, pool: string, on: Wearing): { penalty: number[]; blockedBy?: string; lessened: boolean } {
+// (named by the effect's "by" formula, e.g. the worn armor's name). Each effect's "if" is a formula over me, which
+// reads the slots (me.slots.armor.type).
+export function poolEffect(rules: Ruleset, res: ClassResources | undefined, pool: string, me: Record<string, unknown>): { penalty: number[]; blockedBy?: string; lessened: boolean } {
   let penalty: number[] = [];
   let blockedBy: string | undefined;
   for (const e of res?.effects ?? []) {
     if ((e.pool ?? e.block) !== pool) continue;
-    const by = e.when?.armor ? matchArmor(e.when.armor, on) : '';
-    if (by === undefined) continue;
-    if (e.block) blockedBy ??= by || pool;
+    let on = true;
+    if (e.if) { try { on = !!rules.value(e.if, me); } catch { on = false; } }
+    if (!on) continue;
+    if (e.block) {
+      let by = '';
+      if (e.by) { try { by = String(rules.value(e.by, me) ?? ''); } catch { by = ''; } }
+      blockedBy ??= by || pool;
+    }
     if (e.less) penalty = e.less.map((n, k) => n + (penalty[k] ?? 0)).concat(penalty.slice(e.less.length));
   }
   return { penalty, blockedBy, lessened: penalty.some((n) => n > 0) };
-}
-
-// The name of what meets an armor condition, or undefined when nothing does.
-function matchArmor(types: string[], on: Wearing): string | undefined {
-  if (on.armor?.type && types.includes(on.armor.type)) return on.armor.name ?? on.armor.type;
-  const shield = types.includes('shield') ? on.held.find((h) => h.shield) : undefined;
-  return shield ? (shield.name ?? 'shield') : undefined;
 }
 
 // A class's resources and the class part they belong to, whose level sizes them (dual-classing).
