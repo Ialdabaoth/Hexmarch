@@ -15,6 +15,9 @@ import { FormulaError, formula, namedScope, parseFormula, type Node } from './fo
 import type { AttributeGroup, RulesetOptions } from './rules';
 import { NAME_TOKENS, nameTokens } from './names';
 
+// Where a slot kind's contents can come from (rules.json "slotKinds" source): what the app knows how to fill.
+export const SLOT_SOURCES: string[] = ['items'];
+
 export interface Issue {
   // Where it is: "attributes › saves › death › formula".
   where: string;
@@ -28,7 +31,7 @@ export interface Validation {
 type T = 'number' | 'string' | 'bool' | 'any';
 
 // What the app puts in me for every character: its level, class id, the class's kinds (fighter, expert...) and hit die bonus.
-const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number', kindlevel: 'any', levelling: 'any', catchup: 'bool', origin: 'string' };
+const BUILT_IN_ME: Record<string, T> = { level: 'number', class: 'string', kinds: 'any', hitdiebonus: 'number', kindlevel: 'any', levelling: 'any', catchup: 'bool', origin: 'string', slots: 'any' };
 const ARITY: Record<string, [number, number]> = {
   if: [3, 3], min: [1, 99], max: [1, 99], floor: [1, 1], ceil: [1, 1], round: [1, 1], abs: [1, 1],
   clamp: [3, 3], mod: [2, 2], lookup: [2, 99], sum: [1, 1], count: [1, 1], has: [2, 2], try: [2, 2]
@@ -146,7 +149,7 @@ function check(n: Node, env: Env, problems: string[]): Found {
   return { type, reads };
 }
 
-export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'> & Partial<Pick<RulesetOptions, 'hands' | 'load' | 'names' | 'slots'>>): Validation {
+export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'> & Partial<Pick<RulesetOptions, 'hands' | 'load' | 'names' | 'slots' | 'slotKinds' | 'attacks'>>): Validation {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
   const groups = o.attributes ?? [];
@@ -253,6 +256,37 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
     const problems: string[] = [];
     check(n, { me, mechanics, groups, named }, problems);
     for (const p of problems) errors.push({ where, message: p });
+  }
+  // Attacks: each pattern's formulas read the slots by id; each band's "when" reads band. A slot kind's fields
+  // read item.
+  const slotVars: Record<string, 'any'> = Object.fromEntries((o.slots ?? []).map((s) => [s.id, 'any' as const]));
+  const handFormulas: [string, string | undefined, Record<string, 'any'>][] = [
+    ...(o.attacks?.patterns ?? []).flatMap((p) => (['when', 'from', 'to', 'throw'] as const).map((k): [string, string | undefined, Record<string, 'any'>] => [`attacks › ${p.id} › ${k}`, p[k], slotVars])),
+    ...(o.attacks?.bands ?? []).map((b, i): [string, string | undefined, Record<string, 'any'>] => [`attacks › bands › ${i + 1}`, b.when, { band: 'any' }]),
+    ...Object.entries(o.slotKinds ?? {}).flatMap(([k, kind]) => Object.entries(kind.fields ?? {}).filter(([f]) => !f.startsWith('_')).map(([f, src]): [string, string | undefined, Record<string, 'any'>] => [`slotKinds › ${k} › ${f}`, src, { item: 'any' }]))
+  ];
+  // An attack's damage uses only the slots that hold weapons and {unarmed}; its uses and notes name slots.
+  const weaponSlots = (o.slots ?? []).filter((s) => s.holds === 'weapon').map((s) => s.id);
+  for (const p of o.attacks?.patterns ?? []) {
+    const known = [...weaponSlots, 'unarmed'];
+    for (const t of nameTokens(p.damage ?? '')) if (!known.includes(t)) errors.push({ where: `attacks › ${p.id} › damage`, message: `no "{${t}}"${didYouMean(t, known)}` });
+    for (const u of [...(p.uses ?? []), ...Object.keys(p.notes ?? {})]) if (!(o.slots ?? []).some((s) => s.id === u)) errors.push({ where: `attacks › ${p.id}`, message: `no slot "${u}"${didYouMean(u, (o.slots ?? []).map((s) => s.id))}` });
+  }
+  for (const [where, src, extra] of handFormulas) {
+    if (!src) continue;
+    try {
+      const problems: string[] = [];
+      check(parseFormula(src), { me, mechanics, groups, named, extra }, problems);
+      for (const p of problems) errors.push({ where, message: p });
+    } catch (e) { errors.push({ where, message: (e as Error).message }); }
+  }
+  // Slot kinds: each slot's kind is one the rules name, from a source the app knows.
+  for (const [k, kind] of Object.entries(o.slotKinds ?? {})) {
+    if (k.startsWith('_')) continue;
+    if (!SLOT_SOURCES.includes(kind.source)) errors.push({ where: `slotKinds › ${k}`, message: `source is one of ${SLOT_SOURCES.join(', ')}` });
+  }
+  for (const s of o.slots ?? []) {
+    if (s.kind && !o.slotKinds?.[s.kind]) errors.push({ where: `slots › ${s.id}`, message: `no slot kind "${s.kind}"${didYouMean(s.kind, Object.keys(o.slotKinds ?? {}))}` });
   }
   // Slots: what each accepts reads the item.
   for (const s of o.slots ?? []) {

@@ -8,7 +8,7 @@ import {
   RARITIES, resolveMagic,
   type Amount, type DamageKind, type DamageType, type EffectTarget, type MagicEffect, type MagicEntry
 } from '../equipment/equipment';
-import { armorWornOf, handsOf, type Enchantment, type WeaponItem } from './gear';
+import { armorWornOf, handsOf, magicFormOf, slotsFor, type CarriedItem, type Enchantment, type WeaponItem } from './gear';
 import type { SheetData } from './sheet';
 
 export type Slot = 'armor' | 'main' | 'off' | 'carried';
@@ -65,11 +65,18 @@ export function activeEffects(rules: Ruleset, inv: SheetData['inventory']): Acti
   const worn = inv.armor.find((a) => a.id === armorWornOf(rules, inv.equipped));
   const main = inv.weapons.find((w) => w.id === mainId);
   const off = inv.weapons.find((w) => w.id === offId && w.id !== main?.id);
+  const works = (id: string | undefined) => rules.slotEffects(rules.slots.find((s) => s.id && inv.equipped[s.id] === id));
+  // Items: one in a slot whose kind has effects works (a worn ring); one no slot could take works from the pack
+  // (a wondrous item); one a slot could take but isn't in one (a ring in the pack) doesn't.
+  const itemWorks = (i: CarriedItem) => {
+    const slot = rules.itemSlots.find((s) => inv.equipped[s.id] === i.id);
+    return slot ? rules.slotEffects(slot) : slotsFor(rules, magicFormOf(i)).length === 0;
+  };
   return [
-    ...(worn ? effectsOf(worn, 'armor') : []),
-    ...(main ? effectsOf(main, 'main') : []),
-    ...(off ? effectsOf(off, 'off') : []),
-    ...inv.items.flatMap((i) => effectsOf(i, 'carried'))
+    ...(worn && works(worn.id) ? effectsOf(worn, 'armor') : []),
+    ...(main && works(main.id) ? effectsOf(main, 'main') : []),
+    ...(off && works(off.id) ? effectsOf(off, 'off') : []),
+    ...inv.items.filter(itemWorks).flatMap((i) => effectsOf(i, 'carried'))
   ];
 }
 

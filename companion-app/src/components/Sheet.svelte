@@ -222,11 +222,15 @@
       <strong>{gear.bothHands ? c!.rules.handSlots[1]?.both : gear.off?.name ?? c!.rules.handSlots[1]?.empty}</strong>
     </button>
   </div>
-  <div class="row">
-    <button onclick={() => rollDamage(`${gear.main?.name ?? 'Unarmed'} damage`, gear.damageParts)}>Damage {gear.damage}</button>
-    <span class="small muted">{gear.damageTypes}</span>
-    {#if gear.off?.shield}<span class="small muted">Shield: attacks you see coming are harder.</span>{/if}
-  </div>
+  <!-- One attack per distance the hands cover (a melee and a ranged weapon never strike together). -->
+  {#each gear.attacks as a, i (i)}
+    {@const name = a.names.join(' + ') || 'Unarmed'}
+    <div class="row">
+      <button onclick={() => rollDamage(`${name} damage${gear.attacks.length > 1 && a.band ? ` (${a.band})` : ''}`, a.damageParts)}>Damage {a.damage}</button>
+      <span class="small muted">{gear.attacks.length > 1 ? `${name}, ${a.band}: ` : ''}{a.damageTypes}</span>
+    </div>
+  {/each}
+  {#if gear.off?.shield}<p class="small muted">Shield: attacks you see coming are harder.</p>{/if}
   {/snippet}
 
   {#snippet features(_value?: unknown)}

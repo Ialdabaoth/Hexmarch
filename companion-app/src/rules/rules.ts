@@ -403,14 +403,13 @@ export type Grip = 'one' | 'two';
 
 // How weapons are held and what they deal (rules.json "hands", E9 2E p. 35). Damage rows are tried in order and
 // the first that matches the weapon's size, grip and ranged-ness wins; "add" is a formula (damagebonus) and the
-// weapon's own bonus is always added. A row with "offhand" lets a weapon in the off hand add offhandDice.
+// weapon's own bonus is always added. This is one weapon's own damage; attacks (rules.json "attacks") combine them.
 export interface DamageRow {
   sizes?: string[];
   grip?: Grip;
   ranged?: boolean;
   dice: string;
   add?: string;
-  offhand?: boolean;
 }
 export interface HandsRules {
   // Weapon sizes, smallest first.
@@ -418,9 +417,8 @@ export interface HandsRules {
   // How many hands each size can be held in; a shield always takes one.
   grips?: Record<string, Grip[]>;
   damage?: DamageRow[];
-  // With nothing in the main hand.
-  unarmed?: { dice: string; add?: string; offhand?: boolean };
-  offhandDice?: string;
+  // A bare hand's damage ({unarmed} in an attack's damage).
+  unarmed?: { dice: string; add?: string };
   // The words the hand pickers use: shield, melee, ranged, two (a two-handed weapon), granted (from magic), and the
   // full editor's one/two/either hands.
   words?: Record<string, string>;
@@ -433,6 +431,8 @@ export interface HandsRules {
 export interface SlotDef {
   id: string;
   label: string;
+  // The slot's kind (rules.json "slotKinds"): what holding something there does.
+  kind?: string;
   // weapon = a hand (weapons and shields), armor = armor worn, item = a carried item worn (item.form: ring, ...).
   holds?: 'weapon' | 'armor' | 'item';
   group?: string;
@@ -449,6 +449,40 @@ export interface SlotDef {
   // {bonus} {granted}, armor's {type} {defense}. "none": shown when nothing carried can go in it.
   detail?: string;
   none?: string;
+}
+
+// A kind of slot (rules.json "slotKinds", Heph 2026-12-11: the module names its kinds; the app knows only these
+// switches). source = where what it holds comes from (items: the carried weapons, armor and items); effects = the
+// held thing's magic works while it's there. A carried item that no slot could take works from the pack; one a slot
+// could take works only in a slot whose kind has effects.
+export interface SlotKind {
+  label?: string;
+  source: 'items';
+  effects?: boolean;
+  // More fields formulas read of what fills a slot of this kind: formulas over item.* (E9 wielded "distance": how
+  // far the weapon strikes, in paces).
+  fields?: Record<string, string>;
+}
+
+// The attacks the character can make (rules.json "attacks", Heph 2026-12-11): patterns over the slots. Each pattern
+// whose "when" holds is an attack. Formulas read me and each slot by id (main, off: what fills it, or false).
+// uses = the slots whose things it attacks with (their names, their magic); from/to = the distance it covers
+// (default 1); throw = the named formula giving its attack throw ("melee"); damage = dice with {<slot id>} for that
+// slot's weapon's own damage and {unarmed}; notes = a word for a slot while this attack uses it (the off hand's "+d6").
+export interface AttackPattern {
+  id: string;
+  uses?: string[];
+  when?: string;
+  from?: string;
+  to?: string;
+  throw?: string;
+  damage: string;
+  notes?: Record<string, string>;
+}
+export interface AttacksRules {
+  patterns?: AttackPattern[];
+  // What a distance is called: the first whose "when" (over band.from, band.to, band.throw) holds; {from} {to}.
+  bands?: { when?: string; format: string }[];
 }
 
 // How heavy a load gets: each state starts past its formula (encumbered past half your capacity).
@@ -627,6 +661,8 @@ export interface RulesetOptions {
   bestiary?: BestiaryRules;
   hands?: HandsRules;
   slots?: SlotDef[];
+  slotKinds?: Record<string, SlotKind>;
+  attacks?: AttacksRules;
   load?: LoadState[];
   attributes?: AttributeGroup[];
   checks?: Record<string, CheckDef>;
@@ -684,6 +720,10 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     events: { ...base.events, ...add.events },
     bestiary: { ...base.bestiary, ...add.bestiary },
     hands: { ...base.hands, ...add.hands },
+    // Attack patterns by id: one with a base pattern's id changes it field by field, new ones follow.
+    attacks: base.attacks || add.attacks ? { ...base.attacks, ...add.attacks, patterns: [...(base.attacks?.patterns ?? []).map((p) => ({ ...p, ...add.attacks?.patterns?.find((x) => x.id === p.id) })), ...(add.attacks?.patterns ?? []).filter((p) => !base.attacks?.patterns?.some((x) => x.id === p.id))] } : undefined,
+    // Slot kinds by name: one with a base kind's name changes it field by field.
+    slotKinds: Object.fromEntries([...new Set([...Object.keys(base.slotKinds ?? {}), ...Object.keys(add.slotKinds ?? {})])].filter((k) => !k.startsWith('_')).map((k) => [k, { ...base.slotKinds?.[k], ...add.slotKinds?.[k] } as SlotKind])),
     // Slots by id: one with a base slot's id changes it field by field, new ones follow.
     slots: [...(base.slots ?? []).map((s) => ({ ...s, ...add.slots?.find((x) => x.id === s.id) })), ...(add.slots ?? []).filter((s) => !base.slots?.some((x) => x.id === s.id))],
     // Steps: one with a base step's name changes that step field by field (an option can change just its "when"),
@@ -819,11 +859,24 @@ export class Ruleset {
   get armorSlot(): SlotDef | undefined { return this.slots.find((s) => s.holds === 'armor'); }
   get itemSlots(): SlotDef[] { return this.slots.filter((s) => s.holds === 'item'); }
   slot(id: string): SlotDef | undefined { return this.slots.find((s) => s.id === id); }
+  get slotKinds(): Record<string, SlotKind> { return this.options.slotKinds ?? {}; }
+  // Whether what a slot holds works there (its kind's "effects"; a slot with no kind: yes).
+  slotEffects(slot: SlotDef | undefined): boolean { return !!slot && (!slot.kind || !!this.slotKinds[slot.kind]?.effects); }
   // Whether a slot's "accepts" formula lets the item in (no formula: anything).
   accepts(slot: SlotDef | undefined, item: Record<string, unknown>): boolean {
     if (!slot) return false;
     if (!slot.accepts) return true;
     try { return !!this.value(slot.accepts, {}, { item }); } catch { return false; }
+  }
+  get attacks(): AttacksRules { return this.options.attacks ?? {}; }
+  // What an attack's distance is called (rules.json "attacks".bands).
+  band(band: { from: number; to: number; throw: string }): string {
+    for (const b of this.attacks.bands ?? []) {
+      let ok = true;
+      if (b.when) { try { ok = !!this.value(b.when, {}, { band }); } catch { ok = false; } }
+      if (ok) return fillName(b.format, { from: band.from, to: band.to });
+    }
+    return '';
   }
   get load(): LoadState[] { return this.options.load ?? []; }
   get ranks(): Record<string, RankDef> { return this.options.ranks ?? {}; }
@@ -984,7 +1037,8 @@ export class Ruleset {
   // hit die bonus. Anything else the formulas name comes from the rules' own attributes.
   // kindlevel: each class kind at its class's level (all at the character's level unless dual-classed);
   // levelling: the kinds gaining a level in a level-up step; catchup: a second class catching up (no hit die).
-  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number, more: { kindlevel?: Record<string, number>; levelling?: string[]; catchup?: boolean; origin?: string } = {}): Record<string, unknown> {
+  // slots: what fills each of the rules' slots, by id (me.slots.main.reach), false when empty.
+  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number, more: { kindlevel?: Record<string, number>; levelling?: string[]; catchup?: boolean; origin?: string; slots?: Record<string, unknown> } = {}): Record<string, unknown> {
     const cls = classId && this.hasClass(classId) ? this.getClass(classId) : undefined;
     const kinds = cls ? (cls.parts ?? [cls]).map((p) => p.kind) : [];
     return {
@@ -996,7 +1050,8 @@ export class Ruleset {
       hitdiebonus: cls?.hitDieBonus ?? 0,
       kindlevel: more.kindlevel ?? Object.fromEntries(kinds.map((k) => [k, level])),
       levelling: more.levelling ?? kinds,
-      catchup: more.catchup ?? false
+      catchup: more.catchup ?? false,
+      slots: more.slots ?? Object.fromEntries(this.slots.map((x) => [x.id, false]))
     };
   }
 

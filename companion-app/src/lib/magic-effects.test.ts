@@ -29,10 +29,11 @@ describe('magic item effects', () => {
 
   it('counts only the best bonus, and lifts abilities past +3', () => {
     const s = warrior();
-    s.inventory.items.push(
-      { id: itemId(), name: 'Belt', qty: 1, enchantment: { ref: 'mm:belt-of-feral-might', name: 'Belt of Feral Might', rarity: 'legendary' } },
-      { id: itemId(), name: 'Lesser belt', qty: 1, enchantment: { ref: 'mm:belt-of-feral-might', name: 'Belt of Feral Might', rarity: 'uncommon' } }
-    );
+    const belt = { id: itemId(), name: 'Belt', qty: 1, enchantment: { ref: 'mm:belt-of-feral-might', name: 'Belt of Feral Might', rarity: 'legendary' as const } };
+    s.inventory.items.push(belt, { id: itemId(), name: 'Lesser belt', qty: 1, enchantment: { ref: 'mm:belt-of-feral-might', name: 'Belt of Feral Might', rarity: 'uncommon' } });
+    // Only the worn belt works (a worn slot's kind has effects); the other stays in the pack.
+    expect(live(s).abilities.str).toBe(2);
+    s.inventory.equipped.belt = belt.id;
     const c = live(s);
     expect(c.abilities.str).toBe(5);
     expect(c.abilities.con).toBe(3);
@@ -64,7 +65,9 @@ describe('magic item effects', () => {
 
   it('checks what armor is worn and which attack is made', () => {
     const s = warrior();
-    s.inventory.items.push({ id: itemId(), name: 'Golem leg', qty: 1, enchantment: { ref: 'mm:golem-prosthesis-leg', name: 'Golem Prosthesis (leg)', rarity: 'rare' } });
+    const leg = { id: itemId(), name: 'Golem leg', qty: 1, enchantment: { ref: 'mm:golem-prosthesis-leg', name: 'Golem Prosthesis (leg)', rarity: 'rare' as const } };
+    s.inventory.items.push(leg);
+    s.inventory.equipped.boots = leg.id;
     expect(equipment(live(s)).defense).toBe(3);
     s.inventory.equipped.armor = '';
     expect(equipment(live(s)).defense).toBe(2);
