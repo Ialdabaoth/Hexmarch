@@ -1,0 +1,1 @@
+- A light ranged weapon can go in the off hand (E9 2E p. 30: light ranged weapons are "off- or one-handed").
