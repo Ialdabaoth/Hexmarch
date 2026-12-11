@@ -8,7 +8,7 @@
   import { isWebhook, pingChoice, pingFrom, testPost, type PingKind } from './lib/discord';
   import type { UploadCheck, UploadReport } from '../../engine';
   import { BACKLOG_SCRIPT, BACKLOG_URLS, BOT_TOKENS, backlogUrls, botAppId, botTokens, inviteLink as botInviteLink, isBacklogUrl, readBacklog, testBot, webhookInfo, withBacklogUrl, withBotToken, type GatewayStatus } from '../../engine';
-  import { TABLE_DEPLOY, TABLE_SERVER, readTableHash, tableChannels, tableCheck, tableServer, tableSetupLink, tableUrl, tableWebhook, type TableChannel, type TableDiscord, type TableGithub, type TableServer } from '../../engine';
+  import { TABLE_SERVER, readTableHash, tableChannels, tableCheck, tableServer, tableSetupLink, tableWebhook, type TableChannel, type TableDiscord, type TableGithub, type TableServer } from '../../engine';
   import { appsScriptCode, appsScriptStore, githubStore, gitlabStore, handOff, messageLink, takeHandOffs, newKey, readMessageHash, servicesFor, staticServices, upload, type Services, type StoreKind } from '../../engine';
 
   const VERSION = __SCRIBE_VERSION__;
@@ -258,7 +258,6 @@
   // The table server: address and app secret on this device only (engine/table.ts). Its setup page hands them back
   // to Scribe as #table=...&secret=..., possibly in a new window, so every window reads them again on focus.
   let table = $state<TableServer | null>(null);
-  let tableTyped = $state('');
   let tableGithub = $state<TableGithub | null>(null);
   let tableDiscord = $state<TableDiscord | null>(null);
   let tableError = $state('');
@@ -270,7 +269,6 @@
     }
     const t = tableServer(await idbGet(TABLE_SERVER));
     if (t?.url !== table?.url || t?.secret !== table?.secret) table = t;
-    if (t) tableTyped = t.url;
     tableError = '';
     if (!t) return (tableGithub = tableDiscord = null);
     try {
@@ -282,11 +280,6 @@
   }
   loadTable();
   addEventListener('focus', () => void loadTable());
-  async function forgetTable() {
-    await idbSet(TABLE_SERVER, null);
-    table = tableGithub = tableDiscord = null;
-    tableTyped = '';
-  }
   // The campaign channel, picked from the channels the table server's bot can see; the bot makes the webhook.
   let channels = $state<TableChannel[] | null>(null);
   let channelPick = $state('');
@@ -317,7 +310,6 @@
     }
     channelBusy = false;
   }
-  const tableSetup = $derived(tableUrl(tableTyped) ? tableSetupLink(tableTyped, location.href) : '');
   // GitLab (Heph 2026-11-17): the same four steps, on gitlab.com or a GitLab of the referee's own (Advanced).
   let glUser = $state('');
   let glName = $state('');
@@ -710,37 +702,6 @@
 
   {#if built && !built.problems.length && isBuilt}
     <section>
-      <h2><button type="button" class="tip" data-tip="Your own small server: a free Cloudflare Worker under your own account, set up once for all your campaigns. It publishes to GitHub for Scribe without a pasted key, runs your Discord bot, and reads what was posted while your apps were closed. Its address and app secret stay on this device.">Table server</button> (recommended)</h2>
-      {#if !table}
-        <ol class="small gh">
-          <li>
-            <a href={TABLE_DEPLOY} target="_blank" rel="noopener">Deploy your table server</a> on Cloudflare: sign in or make a free account,
-            keep the name, and press <button type="button" class="tip" data-tip="The first time, Cloudflare asks you to connect a Git account: press New GitHub connection and Install &amp; Authorize (GitHub may ask for your passkey), so it can copy the Hexmarch table server into a new repository on your GitHub account. It then runs it under your own Cloudflare account, for free. It takes a minute or two."><strong>Deploy</strong></button>.
-          </li>
-          <li>
-            When it's done, press <button type="button" class="tip" data-tip="On the Worker's page in Cloudflare. If its page says nothing is there yet, open Settings › Domains &amp; Routes and Enable workers.dev, then try again."><strong>Visit</strong></button>, from this device: the first browser to open it claims it. Press <strong>Open Scribe</strong> there to come back here.
-          </li>
-        </ol>
-        <details class="small">
-          <summary>Already have one?</summary>
-          <label class="field">Its address <input type="url" bind:value={tableTyped} placeholder="https://hexmarch-table.you.workers.dev" autocapitalize="off" autocomplete="off" /></label>
-          {#if tableSetup}<a href={tableSetup} target="_blank" rel="noopener">Open its setup page</a> from this device and press <strong>Back to the app</strong>.{:else if tableTyped.trim()}<p class="bad small">That isn't a whole https address. Copy it again from Cloudflare.</p>{/if}
-        </details>
-      {:else}
-        <p class="small"><a href={tableSetupLink(table.url, location.href)} target="_blank" rel="noopener">{table.url.replace(/^https:\/\//, '')}</a> <button class="quiet" onclick={forgetTable}>Forget</button></p>
-        {#if tableError}<p class="bad small">{tableError}</p>
-        {:else if !tableGithub || !tableDiscord}<p class="small muted">Checking…</p>
-        {:else}
-          <ul class="small test">
-            <li class="ok">Claimed by this device</li>
-            <li class={tableGithub.ready ? 'ok' : 'bad'}>{#if tableGithub.ready}GitHub App <a href={tableGithub.html_url} target="_blank" rel="noopener">{tableGithub.slug}</a>{:else}GitHub: <a href={tableSetupLink(table.url, location.href)} target="_blank" rel="noopener">{tableGithub.slug ? 'pick repositories' : 'Create my GitHub App'}</a> on its page{/if}</li>
-            <li class={tableDiscord.ready ? 'ok' : 'bad'}>{#if tableDiscord.ready}Discord bot {tableDiscord.name}, in {tableDiscord.guilds?.map((g) => g.name).join(', ')}{:else if tableDiscord.app_id}Discord: <a href={tableDiscord.invite} target="_blank" rel="noopener">add {tableDiscord.name} to your server</a>{:else}Discord: paste your bot's token <a href={tableSetupLink(table.url, location.href)} target="_blank" rel="noopener">on its page</a>{/if}</li>
-          </ul>
-        {/if}
-      {/if}
-    </section>
-
-    <section>
       <h2><button type="button" class="tip">Hosting<span class="tip-body">Once the campaign is built, hosting it is how your players and co-referees find it.  Once you choose where to host your campaign, <b>Publish</b> will push the campaign files there from this device.</span></button></h2>
       {#if !record}
         <p class="small muted">Save the campaign on this device first (above). Players can't join until it is published.</p>
@@ -773,7 +734,7 @@
             </li>
             {#if ghVia === 'table'}
               <li>
-                {#if !table}Set up your <button type="button" class="tip" data-tip="Your own free Cloudflare Worker, set up once for all your campaigns. See Table server, above.">table server</button> (above) first.
+                {#if !table}Set up your <button type="button" class="tip" data-tip="Your own free Cloudflare Worker, set up once for all your campaigns, in Hexmarch (the front page of these apps). Scribe sees it as soon as it is set up on this device.">table server</button> <a href="../" target="_blank" rel="noopener">in Hexmarch</a> first.
                 {:else if tableError}<span class="bad">{tableError}</span>
                 {:else if !tableGithub}<span class="muted">Checking your table server…</span>
                 {:else if !tableGithub.slug}Next: <a href={tableSetupLink(table.url, location.href)} target="_blank" rel="noopener">open your table server's page</a> and press <strong>Create my GitHub App</strong>.
