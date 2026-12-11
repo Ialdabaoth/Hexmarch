@@ -6,7 +6,7 @@
 import { roll, rollDie, describe as describeRoll, type Rng } from '../lib/dice';
 import type { LogEntry } from '../lib/checks';
 import { BESTIARY, levelOf, rollHp, type AbilityKey, type Monster, type SaveKind, type WithRef } from './bestiary';
-import { ABILITIES, ATTITUDES, DEFAULT_RULES, primesOf, rulesFor, type Ruleset } from '../rules/rules';
+import { ABILITIES, ATTITUDES, DEFAULT_RULES, primesOf, rulesFor, type RetinueKind, type Ruleset } from '../rules/rules';
 import { FORMAT, readSheet, type Follower, type SheetData } from '../lib/sheet';
 import { saveThreshold, type Character } from '../lib/character';
 
@@ -403,14 +403,15 @@ export function rollNpcSheet(rules: Ruleset, campaign: string, rng: Rng = Math.r
 }
 
 // One member of a creature, as a follower or beast companion in a character's retinue. An attitude the rules'
-// table doesn't name becomes its middle row (E9 Indifferent).
-export function creatureFollower(c: Creature, member = 0, attitudes: string[] = ATTITUDES): Follower {
+// table doesn't name becomes its middle row (E9 Indifferent). A companion creature joins the rules' retinue kind
+// taken from the companions (MM beast), anyone else their first kind counted by level.
+export function creatureFollower(c: Creature, member = 0, attitudes: string[] = ATTITUDES, kinds: RetinueKind[] = rulesFor(DEFAULT_RULES).retinueKinds): Follower {
   const s = c.stats;
   const lvl = Math.max(0, Math.floor(s.level));
   return {
     id: c.hp.length > 1 ? crypto.randomUUID() : c.id,
     name: c.hp.length > 1 ? `${c.name} ${member + 1}` : c.name,
-    kind: c.kind === 'beast' ? 'beast' : 'follower',
+    kind: (c.kind === 'beast' ? kinds.find((k) => k.from === 'companions') : undefined)?.id ?? kinds.find((k) => k.by !== 'hd')?.id ?? kinds[0]?.id ?? '',
     ...(s.ref ? { ref: s.ref } : {}),
     ...(s.classId ? { classId: s.classId as never } : {}),
     ...(s.origin ? { origin: s.origin as never } : {}),

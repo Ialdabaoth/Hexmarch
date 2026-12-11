@@ -87,7 +87,8 @@ export interface Preparation {
 export interface Follower {
   id: string;
   name: string;
-  kind: 'follower' | 'beast';
+  // Its retinue kind's id (rules.json "retinue".kinds: E9 follower, MM beast).
+  kind: string;
   // A beast taken from the bestiary, e.g. "mm:wolf-mastiff"; its name and level come from there.
   ref?: string;
   classId?: ClassId;
@@ -745,13 +746,15 @@ function circle(v: unknown): number {
 }
 
 // What a follower or beast starts with where its saved entry gives nothing (rules "retinue".start).
-function blankFollowerFields(rules: Ruleset, kind: Follower['kind']): Follower {
-  const start = rules.retinue.start?.[kind] ?? {};
+function blankFollowerFields(rules: Ruleset, kindId?: string): Follower {
+  const k = rules.retinueKind(kindId);
+  const start = k?.start ?? {};
   const hp = start.hp ?? 1;
   return {
     id: newId(),
-    name: kind === 'beast' ? 'Beast companion' : 'Follower',
-    kind,
+    name: k?.one ?? 'Follower',
+    // A saved kind the rules don't have (yet) is kept as written.
+    kind: kindId ?? k?.id ?? '',
     level: 1,
     abilities: zeroAbilities(),
     hitDice: 1,
@@ -859,7 +862,7 @@ export function readSheet(raw: unknown, existing?: (id: string) => SheetData | u
     resources: readHoldings(rules, cls, f.resources),
     ...(readAttributes(f.attributes) ? { attributes: readAttributes(f.attributes) } : {}),
     followers: (Array.isArray(f.followers) ? f.followers : []).map((x: any) => {
-      const base = blankFollowerFields(rules, x?.kind === 'beast' ? 'beast' : 'follower');
+      const base = blankFollowerFields(rules, typeof x?.kind === 'string' ? x.kind : undefined);
       return { ...base, ...x, kind: base.kind, id: typeof x?.id === 'string' ? x.id : base.id, abilities: { ...base.abilities, ...x?.abilities } };
     }),
     knowledge: readKnowledge(f.knowledge),

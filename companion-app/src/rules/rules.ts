@@ -722,6 +722,9 @@ export function extendRules(base: RulesetOptions, add: Partial<RulesetOptions> &
     ranks: Object.fromEntries([...new Set([...Object.keys(base.ranks ?? {}), ...Object.keys(add.ranks ?? {})])].filter((k) => !k.startsWith('_')).map((k) => [k, { ...base.ranks?.[k], ...add.ranks?.[k] }])),
     events: { ...base.events, ...add.events },
     bestiary: { ...base.bestiary, ...add.bestiary },
+    // Retinue kinds by id: one with a base kind's id changes it field by field (mm-core can give followers another
+    // count), new ones follow (mm-core's beast companions).
+    retinue: base.retinue || add.retinue ? { ...base.retinue, ...add.retinue, kinds: [...(base.retinue?.kinds ?? []).map((k) => ({ ...k, ...add.retinue?.kinds?.find((x) => x.id === k.id) })), ...(add.retinue?.kinds ?? []).filter((k) => !base.retinue?.kinds?.some((x) => x.id === k.id))] } : undefined,
     hands: { ...base.hands, ...add.hands },
     // Attack patterns by id: one with a base pattern's id changes it field by field, new ones follow.
     attacks: base.attacks || add.attacks ? { ...base.attacks, ...add.attacks, patterns: [...(base.attacks?.patterns ?? []).map((p) => ({ ...p, ...add.attacks?.patterns?.find((x) => x.id === p.id) })), ...(add.attacks?.patterns ?? []).filter((p) => !base.attacks?.patterns?.some((x) => x.id === p.id))] } : undefined,
@@ -885,6 +888,9 @@ export class Ruleset {
   get ranks(): Record<string, RankDef> { return this.options.ranks ?? {}; }
   get events(): Record<string, string> { return this.options.events ?? {}; }
   get retinue(): RetinueRules { return this.options.retinue ?? {}; }
+  get retinueKinds(): RetinueKind[] { return this.retinue.kinds ?? []; }
+  // A member's kind; one the rules don't name reads as their first.
+  retinueKind(id: string | undefined): RetinueKind | undefined { return this.retinueKinds.find((k) => k.id === id) ?? this.retinueKinds[0]; }
   get creation(): CreationStep[] { return this.options.creation ?? []; }
   // Whether a creation step applies to a character so far (its "when" formula on me).
   get levelup(): LevelStep[] { return this.options.levelup ?? []; }
@@ -1041,7 +1047,7 @@ export class Ruleset {
   // kindlevel: each class kind at its class's level (all at the character's level unless dual-classed);
   // levelling: the kinds gaining a level in a level-up step; catchup: a second class catching up (no hit die).
   // slots: what fills each of the rules' slots, by id (me.slots.main.reach), false when empty.
-  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number, more: { kindlevel?: Record<string, number>; levelling?: string[]; catchup?: boolean; origin?: string; slots?: Record<string, unknown>; pools?: Record<string, unknown> } = {}): Record<string, unknown> {
+  me(classId: ClassId | undefined, scores: Record<string, unknown>, level: number, more: { kindlevel?: Record<string, number>; levelling?: string[]; catchup?: boolean; origin?: string; slots?: Record<string, unknown>; pools?: Record<string, unknown>; retinue?: Record<string, number> } = {}): Record<string, unknown> {
     const cls = classId && this.hasClass(classId) ? this.getClass(classId) : undefined;
     const kinds = cls ? (cls.parts ?? [cls]).map((p) => p.kind) : [];
     return {
@@ -1055,7 +1061,8 @@ export class Ruleset {
       levelling: more.levelling ?? kinds,
       catchup: more.catchup ?? false,
       slots: more.slots ?? Object.fromEntries(this.slots.map((x) => [x.id, false])),
-      pools: more.pools ?? {}
+      pools: more.pools ?? {},
+      retinue: more.retinue ?? Object.fromEntries(this.retinueKinds.map((k) => [k.id, 0]))
     };
   }
 
@@ -1231,11 +1238,31 @@ export function maxFollowers(bearingThreshold: number): number {
 // disgruntled: the attitudes that make managing the rest of a retinue harder.
 export interface AttitudeRules { roll: string; table: { max: number; name: string }[]; direct?: Record<string, string>; disgruntled?: string[] }
 
-// Which attributes run a retinue (rules.json "retinue"): the skill that directs followers, the save a follower's
-// morale is, the skill beast companions are managed by.
+// A character's retinue (rules.json "retinue", Heph 2026-12-11: the module defines its kinds). morale = the attribute
+// a member's morale save is. Each kind is a group of slots for creatures: count = a formula for how many (by "level":
+// members; by "hd": their hit dice added up); direct = the skill that directs them (a Direct button); from = the
+// bestiary list they can be taken from ("companions"); roll = they can be rolled on the quick NPC table; wage = they
+// draw pay; managed = being over the count, or a disgruntled member, makes managing the rest harder; name = the line
+// under a member's name ({hd}; a "level" kind uses names.follower); start = what a new one starts with.
+export interface RetinueKind {
+  id: string;
+  label: string;
+  one: string;
+  count?: string;
+  by?: 'level' | 'hd';
+  direct?: string;
+  from?: 'companions';
+  roll?: boolean;
+  wage?: boolean;
+  managed?: boolean;
+  name?: string;
+  about?: string;
+  start?: { hp?: number; attitude?: string; wage?: string };
+}
 export interface RetinueRules {
-  // What a saved follower or beast starts with where its entry gives nothing.
-  start?: Partial<Record<'follower' | 'beast', { hp?: number; attitude?: string; wage?: string }>>; direct?: string; morale?: string; beasts?: string }
+  morale?: string;
+  kinds?: RetinueKind[];
+}
 export const ATTITUDES: string[] = ROOT.attitudes!.table.map((r) => r.name);
 export type Attitude = string;
 

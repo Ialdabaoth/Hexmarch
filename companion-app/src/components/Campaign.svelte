@@ -61,7 +61,7 @@
           <button class="link" onclick={() => open(me.id)}>{me.name}</button> <span class="small muted">{className(me)} {me.level} · you</span>
           {#if me.data.followers.length}
             <ul>
-              {#each me.data.followers as f (f.id)}<li class="small">{f.name} <span class="muted">· {f.kind === 'beast' ? 'beast' : 'follower'}, level {f.level}</span></li>{/each}
+              {#each me.data.followers as f (f.id)}<li class="small">{f.name} <span class="muted">· {(me.rules.retinueKind(f.kind)?.one ?? '').toLowerCase()}, level {f.level}</span></li>{/each}
             </ul>
           {/if}
         </li>
@@ -97,7 +97,7 @@
               {#if c.data.followers.length}
                 <ul>
                   {#each c.data.followers as f (f.id)}
-                    <li class="small">{f.name} <span class="muted">· {f.kind === 'beast' ? 'beast' : 'follower'}, level {f.level}</span></li>
+                    <li class="small">{f.name} <span class="muted">· {(c.rules.retinueKind(f.kind)?.one ?? '').toLowerCase()}, level {f.level}</span></li>
                   {/each}
                 </ul>
               {/if}

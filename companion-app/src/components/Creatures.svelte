@@ -162,7 +162,7 @@
     const ch = app.characters.find((x) => x.id === target);
     if (!ch) return;
     const many = c.hp.length > 1;
-    ch.data.followers.push(creatureFollower(c, 0, ch.rules.attitudeNames));
+    ch.data.followers.push(creatureFollower(c, 0, ch.rules.attitudeNames, ch.rules.retinueKinds));
     if (many) {
       c.hp.splice(0, 1);
       c.hpMax.splice(0, 1);

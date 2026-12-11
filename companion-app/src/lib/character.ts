@@ -12,7 +12,7 @@ import {
 import { armorWornOf, defense, gearLoad, handsOf, setHands, slotContents, usesBothHands, weaponDamage, type WeaponItem } from './gear';
 import { attackPatterns, type Attack } from './attacks';
 import { fillName } from '../rules/names';
-import type { Grip } from '../rules/rules';
+import type { Grip, RetinueKind } from '../rules/rules';
 import { grantedWeapons } from './grants';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
 import { dualXpToNext, kindLevels, partLevel, tracks } from './dualclass';
@@ -179,7 +179,9 @@ export function meOf(c: Pick<Character, 'rules' | 'classId' | 'abilities' | 'lev
   const slots = c.data ? slotContents(c.rules, c.data.inventory, [...c.data.inventory.weapons, ...grantedWeapons(c.rules, c.rules.getClass(c.classId), c.data)]) : undefined;
   // What each pool holds: me.pools.prepared.spent (a slots pool's prepared and spent counts), me.pools.song.used.
   const pools = c.data ? poolsOf(c.data) : undefined;
-  return c.rules.me(c.classId, { ...c.data?.attributes, ...c.abilities, ...c.talents }, c.level, { ...(kindlevel ? { kindlevel } : {}), origin: c.origin, ...(slots ? { slots } : {}), ...(pools ? { pools } : {}) });
+  // How many of each retinue kind the character has (by hit dice for a kind counted that way): me.retinue.follower.
+  const retinue = c.data ? Object.fromEntries(c.rules.retinueKinds.map((k) => [k.id, c.data!.followers.filter((f) => f.kind === k.id).reduce((n, f) => n + (k.by === 'hd' ? f.hitDice : 1), 0)])) : undefined;
+  return c.rules.me(c.classId, { ...c.data?.attributes, ...c.abilities, ...c.talents }, c.level, { ...(kindlevel ? { kindlevel } : {}), origin: c.origin, ...(slots ? { slots } : {}), ...(pools ? { pools } : {}), ...(retinue ? { retinue } : {}) });
 }
 
 // A sheet's pools as formulas read them: a slots pool's prepared and spent counts, a counter's used.
@@ -336,9 +338,22 @@ export function rollTraits(rng: Rng = Math.random, table: string[][] = NPC_TRAIT
 }
 
 // A beast companion from the bestiary: its book level, ability adjustments and a rolled hit point total.
+// The retinue kind taken from the bestiary's companions (MM beast companions), if the rules have one.
+export function companionKind(rules: Ruleset): RetinueKind | undefined {
+  return rules.retinueKinds.find((k) => k.from === 'companions');
+}
+
+// The line under a retinue member's name: its kind's "name" ({hd}) for a kind counted by hit dice, else the rules'
+// follower name ("Level 2 Human Fighter").
+export function memberLine(rules: Ruleset, f: Follower): string {
+  const k = rules.retinueKind(f.kind);
+  if (k?.by === 'hd') return fillName(k.name ?? rules.names.beast, { hd: f.hitDice });
+  return rules.characterName(rules.me(f.classId, {}, f.level, { origin: f.origin }), undefined, undefined, 'follower');
+}
+
 export function beastFollower(rules: Ruleset, m: WithRef<Monster>, rng: Rng = Math.random): Follower {
   const hp = rollHp(m.hp, rng);
-  return { ...blankFollower(rules, 'beast'), name: m.name, ref: m.ref, abilities: { ...zeroAbilities(), ...m.adjustments }, hitDice: levelOf(m) ?? 1, hpMax: hp, hp };
+  return { ...blankFollower(rules, companionKind(rules)?.id), name: m.name, ref: m.ref, abilities: { ...zeroAbilities(), ...m.adjustments }, hitDice: levelOf(m) ?? 1, hpMax: hp, hp };
 }
 
 // One-roll minion (p. 258), from the ruleset's quick NPC table.
@@ -348,7 +363,7 @@ export function quickFollower(rules: Ruleset, rng: Rng = Math.random): Follower 
   for (const p of row.primes) abilities[p] = 1;
   const hp = rules.startingHp(rules.me(row.classId, abilities, 1));
   return {
-    ...blankFollower(rules, 'follower'),
+    ...blankFollower(rules, rules.retinueKinds.find((k) => k.roll)?.id),
     name: `${rules.getOrigin(row.origin).name} ${rules.getClass(row.classId).name}`,
     classId: row.classId,
     origin: row.origin,
