@@ -43,7 +43,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const prepShown = prepLines.length <= prepRows + 1 ? prepLines.length : prepRows;
   const blocked = !!v.magicBlockedBy;
 
-  const held = (w: WeaponItem) => (inv.wielded[0] === w.id ? (inv.wielded[1] === w.id || twoHandsOnly(rules, w) ? 'both hands' : 'main') : inv.wielded[1] === w.id ? 'off' : '');
+  const [mainSlot, offSlot] = v.c.rules.handSlots;
+  const held = (w: WeaponItem) => (inv.wielded[0] === w.id ? (inv.wielded[1] === w.id || twoHandsOnly(v.c.rules, w) ? mainSlot?.twohanded ?? '' : mainSlot?.short ?? '') : inv.wielded[1] === w.id ? offSlot?.short ?? '' : '');
   const weaponDamage = (w: WeaponItem) => (w.shield ? 'shield' : grips(rules, w).map((x) => dice(rules, w, undefined, x === 'two', (f) => rules.formula(f, meOf(v.c)))).filter((d, i, all) => all.indexOf(d) === i).join(' / '));
   const reach = (w: WeaponItem) => (w.ranged ? `range ${w.range}` : [w.reach ? `reach ${w.reach}` : '', w.range ? `thrown ${w.range}` : ''].filter(Boolean).join(', '));
   const rules = v.c.rules;
@@ -66,11 +67,12 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     attacks: v.attacks,
     // The sheet's Run Speed box is the ruleset's dash speed.
     carry: { load: v.carry.load, capacity: v.carry.capacity, threshold: v.carry.threshold, encumbered: v.carry.encumbered, run: v.carry.dash },
-    mainName: g.main?.name ?? (v.live ? 'Empty' : ''),
+    // The rules' hand slots name what's empty and what a weapon in both hands leaves in the off hand.
+    mainName: g.main?.name ?? (v.live ? rules.handSlots[0]?.empty ?? '' : ''),
     mainHeavy: twoHandsOnly(rules, g.main),
     bothHands: g.bothHands,
-    offName: g.bothHands ? 'Main weapon two-handed' : g.off?.name ?? (v.live ? 'Empty' : ''),
-    offNote: g.off ? (g.off.shield ? 'Shield' : '+d6') : '',
+    offName: g.bothHands ? rules.handSlots[1]?.both ?? '' : g.off?.name ?? (v.live ? rules.handSlots[1]?.empty ?? '' : ''),
+    offNote: g.off ? (g.off.shield ? g.off.type : rules.hands.offhandDice ? `+${rules.hands.offhandDice}` : '') : '',
     damage: g.damage,
     // What a damage roll on the card rolls: the main hand's weapon.
     mainDamage: 'main',

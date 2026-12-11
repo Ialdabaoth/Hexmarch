@@ -103,7 +103,7 @@
     save();
   }
 
-  const held = (id: string) => (inv.wielded[0] === id ? 'main hand' : inv.wielded[1] === id ? 'off hand' : '');
+  const held = (id: string) => (inv.wielded[0] === id ? c.rules.handSlots[0]?.label.toLowerCase() ?? '' : inv.wielded[1] === id ? c.rules.handSlots[1]?.label.toLowerCase() ?? '' : '');
   const hands = (w: WeaponItem) => (grips(c.rules, w).length > 1 ? 'one or two hands' : grips(c.rules, w)[0] === 'two' ? 'two hands' : 'one hand');
   const weaponLabel = (k: EquipmentItem) => `${k.name} (${k.shield ? 'shield' : `${k.size}${k.ranged ? ' ranged' : ''}`})`;
   const cost = (k: EquipmentItem) => (k.cost !== undefined ? ` · ${k.cost} ${file.currency ?? ''}`.trimEnd() : '');

@@ -17,9 +17,11 @@
   let main = $derived(weapons.find((w) => w.id === inv.wielded[0]));
   // A main weapon that can be held one- or two-handed: an empty off hand means both hands on it.
   let mediumMain = $derived(!!main && !main.shield && eitherGrip(c.rules, main));
-  let title = $derived({ armor: 'Wear armor', main: 'Main hand', off: 'Off hand' }[slot]);
+  // The rules' hand slots (rules.json "slots": E9's main hand, then off hand) name themselves and their choices.
+  let def = $derived(slot === 'armor' ? undefined : c.rules.handSlots[slot === 'main' ? 0 : 1]);
+  let title = $derived(slot === 'armor' ? 'Wear armor' : def?.label ?? slot);
   let current = $derived(slot === 'armor' ? inv.worn : slot === 'main' ? inv.wielded[0] : inv.wielded[1]);
-  let noneLabel = $derived(slot === 'armor' ? 'No armor' : slot === 'off' && mediumMain ? '(Wield main weapon two-handed)' : 'Empty hand');
+  let noneLabel = $derived(slot === 'armor' ? 'No armor' : slot === 'off' && mediumMain && def?.together ? def.together : def?.empty ?? '—');
   let noneOn = $derived(!current || (slot === 'off' && mediumMain && current === main?.id));
 
   let choices = $derived.by((): Choice[] => {
@@ -31,7 +33,7 @@
       id: w.id,
       name: w.name,
       detail: describe(w),
-      ok: slot === 'main' ? fitsMainHand(w) : fitsOffHand(c.rules, main, [inv.wielded[0], ''], w),
+      ok: slot === 'main' ? fitsMainHand(c.rules, w) : fitsOffHand(c.rules, main, [inv.wielded[0], ''], w),
       on: w.id === current
     }));
   });
@@ -75,7 +77,7 @@
     <div class="list">
       {#each choices as g}
         <button class="choice" class:on={g.on} disabled={!g.ok} onclick={() => choose(g.id)}>
-          <span>{g.name}</span><small>{g.ok ? g.detail : slot === 'off' ? 'needs a free hand' : 'off hand only'}</small>
+          <span>{g.name}</span><small>{g.ok ? g.detail : def?.refuse ?? ''}</small>
         </button>
       {/each}
       <button class="choice" class:on={noneOn} onclick={() => choose()}>

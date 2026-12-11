@@ -214,12 +214,12 @@
   {#snippet hands(_value?: unknown)}
   <div class="grid2 hands">
     <button class="pickbox" onclick={() => (pickingGear = 'main')}>
-      <span class="small muted">Main hand</span>
-      <strong>{gear.main?.name ?? 'Empty'}</strong>
+      <span class="small muted">{c!.rules.handSlots[0]?.label}</span>
+      <strong>{gear.main?.name ?? c!.rules.handSlots[0]?.empty}</strong>
     </button>
     <button class="pickbox" disabled={twoHandsOnly(c!.rules, gear.main)} onclick={() => (pickingGear = 'off')}>
-      <span class="small muted">Off hand</span>
-      <strong>{gear.bothHands ? 'Main weapon two-handed' : gear.off?.name ?? 'Empty'}</strong>
+      <span class="small muted">{c!.rules.handSlots[1]?.label}</span>
+      <strong>{gear.bothHands ? c!.rules.handSlots[1]?.both : gear.off?.name ?? c!.rules.handSlots[1]?.empty}</strong>
     </button>
   </div>
   <div class="row">

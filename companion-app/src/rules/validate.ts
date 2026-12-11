@@ -146,7 +146,7 @@ function check(n: Node, env: Env, problems: string[]): Found {
   return { type, reads };
 }
 
-export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'> & Partial<Pick<RulesetOptions, 'hands' | 'load' | 'names'>>): Validation {
+export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' | 'mechanics'> & Partial<Pick<RulesetOptions, 'hands' | 'load' | 'names' | 'slots'>>): Validation {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
   const groups = o.attributes ?? [];
@@ -253,6 +253,16 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
     const problems: string[] = [];
     check(n, { me, mechanics, groups, named }, problems);
     for (const p of problems) errors.push({ where, message: p });
+  }
+  // Slots: what each accepts reads the item.
+  for (const s of o.slots ?? []) {
+    if (!s.accepts) continue;
+    const where = `slots › ${s.id}`;
+    try {
+      const problems: string[] = [];
+      check(parseFormula(s.accepts), { me, mechanics, groups, named, extra: { item: 'any' } }, problems);
+      for (const p of problems) errors.push({ where, message: p });
+    } catch (e) { errors.push({ where, message: (e as Error).message }); }
   }
   // Name formats: only the tokens each one is given.
   for (const [key, choice] of Object.entries(o.names ?? {})) {
