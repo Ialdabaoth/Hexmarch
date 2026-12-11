@@ -84,9 +84,63 @@ export interface Saved {
 // History (Heph 2026-12-11): what has happened to a campaign on this device, newest last, kept as history:<id>.
 // A build records how its modules changed from the build before (and whether play started again); a publish
 // records the revision players got.
+//
+// Play entries (Heph 2026-12-11) come from comparing the play state before and after each change Scribe receives
+// (an Update link from the Companion, a party change in the embedded Atlas): who joined the campaign and which party,
+// sessions beginning and finishing, parties moving, deaths ("dead": true on a state character), and characters whose
+// data (name or knowledge) changed. The referee adds notes by hand. A publish ends a block.
 export type HistoryEntry =
   | { kind: 'built'; at: string; modules: string[]; added: string[]; removed: string[]; changed: string[]; restarted: boolean }
-  | { kind: 'published'; at: string; revision: number };
+  | { kind: 'published'; at: string; revision: number }
+  | { kind: 'play'; at: string; text: string }
+  | { kind: 'note'; at: string; text: string };
+
+type Who = { id?: unknown; name?: unknown; party?: unknown; dead?: unknown };
+type Band = { id?: unknown; name?: unknown; at?: { label?: unknown; hex?: unknown } | null; session?: { number?: unknown; open?: unknown } };
+const listOf = <T>(s: unknown, k: string): T[] => {
+  const v = (s as Record<string, unknown> | null | undefined)?.[k];
+  return Array.isArray(v) ? (v as T[]) : [];
+};
+const nameOf = (x: { id?: unknown; name?: unknown } | undefined) => String(x?.name || x?.id || 'Someone');
+const placeOf = (b: Band | undefined) => (b?.at ? String(b.at.label || b.at.hex || 'somewhere') : '');
+
+// What changed between two play states, in words, as History shows it.
+export function playChanges(before: unknown, after: unknown, knowBefore: Record<string, unknown> = {}, knowAfter: Record<string, unknown> = {}): string[] {
+  const out: string[] = [];
+  const pb = new Map(listOf<Band>(before, 'parties').map((p) => [String(p.id), p]));
+  const pa = listOf<Band>(after, 'parties');
+  const partyName = (id: unknown) => nameOf(pa.find((p) => p.id === id) ?? pb.get(String(id)));
+  const cb = new Map(listOf<Who>(before, 'characters').map((c) => [String(c.id), c]));
+  for (const c of listOf<Who>(after, 'characters')) {
+    const was = cb.get(String(c.id));
+    const party = pa.find((p) => p.id === c.party);
+    if (!was) out.push(`${nameOf(c)} has joined the campaign.`);
+    if (c.party && (!was || was.party !== c.party)) out.push(`${nameOf(c)} joined ${partyName(c.party)}${placeOf(party) ? ` at ${placeOf(party)}` : ''}.`);
+    if (c.dead === true && was?.dead !== true) out.push(`${nameOf(c)} died.`);
+    else if (was && (was.name !== c.name || JSON.stringify(knowBefore[String(c.id)] ?? null) !== JSON.stringify(knowAfter[String(c.id)] ?? null)))
+      out.push(`${nameOf(c)} data updated.`);
+  }
+  for (const p of pa) {
+    const was = pb.get(String(p.id));
+    const open = p.session?.open === true;
+    const wasOpen = was?.session?.open === true;
+    const n = Number(p.session?.number) || 0;
+    if (open && (!wasOpen || n !== Number(was?.session?.number))) out.push(`${nameOf(p)} session began.`);
+    if (!open && wasOpen) out.push(`${nameOf(p)} session finished.`);
+    if (placeOf(p) && was && placeOf(p) !== placeOf(was)) out.push(`${nameOf(p)} moved to ${placeOf(p)}.`);
+  }
+  return out;
+}
+
+async function addPlay(id: string, before: Partial<Play> | undefined, after: Partial<Play>, at: string): Promise<void> {
+  const lines = playChanges(before?.state, after.state, (before?.knowledge ?? {}) as Record<string, unknown>, (after.knowledge ?? before?.knowledge ?? {}) as Record<string, unknown>);
+  if (!lines.length) return;
+  await idbSet(`history:${id}`, [...(await campaignHistory(id)), ...lines.map((text) => ({ kind: 'play' as const, at, text }))].slice(-500));
+}
+
+export async function addNote(id: string, text: string, now = new Date()): Promise<void> {
+  if (text.trim()) await addHistory(id, { kind: 'note', at: now.toISOString(), text: text.trim() });
+}
 
 export function buildEntry(before: Lockfile | undefined, after: Lockfile, restarted: boolean, now = new Date()): HistoryEntry {
   const was = new Map((before?.modules ?? []).map((m) => [m.id, m.version]));
@@ -157,6 +211,7 @@ export async function applyUpdate(e: Envelope): Promise<UpdateResult> {
   const newer = !had || revisionOf(b.state) >= revisionOf(had.state);
   // A part the update leaves out is unchanged (the Atlas sends only the state), not empty.
   const kept = newer && (!b.knowledge || !Array.isArray(b.receipts)) ? await playFor(e.campaign) : null;
+  if (newer) await addPlay(e.campaign, had ?? (await playFor(e.campaign)), b, e.sent);
   if (newer)
     await idbSet(`play:${e.campaign}`, {
       state: b.state,
@@ -246,6 +301,7 @@ export async function secretFor(id: string, store: Store, f: typeof fetch = fetc
 // play:<id>, with the knowledge and receipts Publish would send, so Publish sees it even across browser profiles.
 export async function savePlayState(id: string, state: Record<string, unknown>, now = new Date()): Promise<void> {
   const p = await playFor(id);
+  await addPlay(id, p, { state }, now.toISOString());
   await idbSet(`play:${id}`, { ...p, state, at: now.toISOString() });
 }
 

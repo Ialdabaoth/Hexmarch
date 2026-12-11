@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEntry, campaignLink, campaignMessage, playFor, scribeRecord, withRefereeInvitation, type SavedCampaign } from './device';
+import { buildEntry, campaignLink, playChanges, campaignMessage, playFor, scribeRecord, withRefereeInvitation, type SavedCampaign } from './device';
 import type { Built } from './campaign';
 
 describe('saving on this device', () => {
@@ -62,5 +62,27 @@ describe('history', () => {
     expect(buildEntry(undefined, lock([['mm-core', '0.2.0']]), false, now)).toEqual({ kind: 'built', at: now.toISOString(), modules: ['mm-core 0.2.0'], added: ['mm-core 0.2.0'], removed: [], changed: [], restarted: false });
     const e = buildEntry(lock([['mm-core', '0.2.0'], ['hansa', '0.1.0']]), lock([['mm-core', '0.3.0'], ['isle-of-mists', '0.4.17']]), true, now);
     expect(e).toMatchObject({ added: ['isle-of-mists 0.4.17'], removed: ['hansa 0.1.0'], changed: ['mm-core 0.2.0 → 0.3.0'], restarted: true });
+  });
+});
+
+describe('play history', () => {
+  const party = (more = {}) => ({ id: 'p1', name: 'The Wanderers', at: { label: 'Pale Keep', hex: 'world:6847:8352' }, session: { number: 0, open: false }, ...more });
+  it('says who joined, where, and when sessions began and finished', () => {
+    const before = { parties: [party()], characters: [] };
+    const joined = { parties: [party()], characters: [{ id: 'c1', name: 'Meadowblossom', party: 'p1' }] };
+    expect(playChanges(before, joined)).toEqual(['Meadowblossom has joined the campaign.', 'Meadowblossom joined The Wanderers at Pale Keep.']);
+    const began = { ...joined, parties: [party({ session: { number: 1, open: true } })] };
+    expect(playChanges(joined, began)).toEqual(['The Wanderers session began.']);
+    const moved = { ...began, parties: [party({ session: { number: 1, open: true }, at: { label: 'Kells', hex: 'x' } })] };
+    expect(playChanges(began, moved)).toEqual(['The Wanderers moved to Kells.']);
+    const died = { ...moved, characters: [{ id: 'c1', name: 'Meadowblossom', party: 'p1', dead: true }] };
+    expect(playChanges(moved, died)).toEqual(['Meadowblossom died.']);
+    const done = { ...died, parties: [party({ session: { number: 1, open: false }, at: { label: 'Kells', hex: 'x' } })] };
+    expect(playChanges(died, done)).toEqual(['The Wanderers session finished.']);
+  });
+  it('notices a character whose data changed', () => {
+    const s = { parties: [], characters: [{ id: 'c1', name: 'Ann', party: null }] };
+    expect(playChanges(s, s, { c1: { a: 1 } }, { c1: { a: 2 } })).toEqual(['Ann data updated.']);
+    expect(playChanges(s, s, { c1: { a: 1 } }, { c1: { a: 1 } })).toEqual([]);
   });
 });

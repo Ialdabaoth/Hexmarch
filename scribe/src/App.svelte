@@ -3,7 +3,7 @@
   import { ROOTS, RULES_MANIFESTS, optionChoices, optionStatus, settleOptions, type RootChoice } from './lib/rules';
   import { loadSite, type SiteModule } from './lib/data';
   import { buildCampaign, describeProblem, startsOf, type Built, type Choices } from './lib/campaign';
-  import { applyUpdate, backUrl, campaignHistory, type HistoryEntry, campaignMessage, idbGet, idbSet, playFor, publishAgain, publishedMessage, type PublishResult, publishOnDevice, savePlayState, publishSecret, saveOnDevice, savePublishSecret, savedCampaign, secretFor, testUpload, type SavedCampaign, type UpdateResult } from './lib/device';
+  import { addNote, applyUpdate, backUrl, campaignHistory, type HistoryEntry, campaignMessage, idbGet, idbSet, playFor, publishAgain, publishedMessage, type PublishResult, publishOnDevice, savePlayState, publishSecret, saveOnDevice, savePublishSecret, savedCampaign, secretFor, testUpload, type SavedCampaign, type UpdateResult } from './lib/device';
   import { applyAtlas, atlasEvent, type State } from './lib/parties';
   import { isWebhook, pingChoice, pingFrom, testPost, type PingKind } from './lib/discord';
   import type { UploadCheck, UploadReport } from '../../engine';
@@ -148,8 +148,26 @@
     }
     void r.saved; // a new record object after every save and publish
     void r.published?.revision;
+    void historyTick;
     campaignHistory(r.id).then((h) => (past = h)).catch(() => (past = []));
   });
+  // History in blocks, oldest first, as Heph laid it out: each publish closes a block.
+  const blocks = $derived.by(() => {
+    const out: HistoryEntry[][] = [[]];
+    for (const h of past) {
+      out[out.length - 1].push(h);
+      if (h.kind === 'published') out.push([]);
+    }
+    return out.filter((b) => b.length);
+  });
+  let note = $state('');
+  let historyTick = $state(0);
+  async function saveNote() {
+    if (!record || !note.trim()) return;
+    await addNote(record.id, note);
+    note = '';
+    historyTick++;
+  }
   const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   let folder = $state('');
   let postUrl = $state('');
@@ -705,27 +723,34 @@
 
   {#if record}
     <section>
-      <h2><button type="button" class="tip" data-tip="What has happened to this campaign on this device, newest first: each build, with how its modules changed, and each publish.">History</button></h2>
+      <h2><button type="button" class="tip" data-tip="What has happened in this campaign, as this device has seen it: who joined, sessions, moves, deaths, changed characters, your notes, and each publish, which closes a block.">History</button></h2>
       {#if past.length}
-        <ol class="history small" reversed>
-          {#each [...past].reverse() as h}
-            <li>
-              <span class="muted">{when(h.at)}</span>
-              {#if h.kind === 'published'}
-                Published revision {h.revision}.
-              {:else}
-                {h.added.length === h.modules.length ? 'Built' : 'Built again'}{h.restarted ? ', play started again' : ''}.
-                {#if h.added.length && h.added.length !== h.modules.length}<br />Added {h.added.join(', ')}.{/if}
-                {#if h.removed.length}<br />Removed {h.removed.join(', ')}.{/if}
-                {#if h.changed.length}<br />Updated {h.changed.join(', ')}.{/if}
-                {#if h.added.length === h.modules.length}<br /><span class="muted">{h.modules.join(' · ')}</span>{/if}
-              {/if}
-            </li>
-          {/each}
-        </ol>
+        {#each blocks as b}
+          <ul class="history small">
+            {#each b as h}
+              <li title={when(h.at)}>
+                {#if h.kind === 'published'}Published revision {h.revision}.
+                {:else if h.kind === 'play'}{h.text}
+                {:else if h.kind === 'note'}<strong>Referee:</strong> {h.text}
+                {:else}
+                  {h.added.length === h.modules.length ? 'Campaign built' : 'Campaign built again'}{h.restarted ? ', play started again' : ''}.
+                  {#if h.added.length && h.added.length !== h.modules.length}Added {h.added.join(', ')}.{/if}
+                  {#if h.removed.length}Removed {h.removed.join(', ')}.{/if}
+                  {#if h.changed.length}Updated {h.changed.join(', ')}.{/if}
+                  {#if h.added.length === h.modules.length}<span class="muted">{h.modules.join(' · ')}</span>{/if}
+                {/if}
+                <span class="muted when">{when(h.at)}</span>
+              </li>
+            {/each}
+          </ul>
+        {/each}
       {:else}
-        <p class="small muted">Built {when(record.saved)}{record.published ? `; published revision ${record.published.revision}, ${when(record.published.at)}` : ''}. Scribe records each build and publish from now on.</p>
+        <p class="small muted">Built {when(record.saved)}{record.published ? `; published revision ${record.published.revision}, ${when(record.published.at)}` : ''}. Scribe records what happens from now on.</p>
       {/if}
+      <div class="row note">
+        <input type="text" bind:value={note} placeholder="Add a note" aria-label="Referee note" onkeydown={(e) => e.key === 'Enter' && saveNote()} />
+        <button class="quiet" disabled={!note.trim()} onclick={saveNote}>Add</button>
+      </div>
     </section>
   {/if}
 
