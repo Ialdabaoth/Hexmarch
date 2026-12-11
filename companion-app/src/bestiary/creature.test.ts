@@ -153,8 +153,11 @@ describe('NPCs', () => {
   it('moves one member of a troupe into a retinue', () => {
     const wolves = newCreature({ from: 'mm:wolf-mastiff' }, 2, undefined, MAX);
     wolves.notes = 'Found at the ford';
-    const f = creatureFollower(wolves, 1);
+    const kinds = [{ id: 'follower', label: 'Followers', one: 'Follower' }, { id: 'beast', label: 'Beast companions', one: 'Beast companion', by: 'hd' as const, from: 'companions' as const }];
+    const f = creatureFollower(wolves, 1, undefined, kinds);
     expect(f.kind).toBe('beast');
+    // Rules without a kind for companions take it as their first one.
+    expect(creatureFollower(wolves, 1, undefined, kinds.slice(0, 1)).kind).toBe('follower');
     expect(f.ref).toBe('mm:wolf-mastiff');
     expect(f.name).toBe('Wolf / Mastiff 2');
     expect(f.hp).toBe(wolves.hp[1]);

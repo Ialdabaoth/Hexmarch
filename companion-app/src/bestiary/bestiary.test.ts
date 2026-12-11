@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beastFollower } from '../lib/character';
 import { BESTIARY, isHuge, isRanged, levelOf, rollHp } from './bestiary';
-import { Ruleset, rulesFor } from '../rules/rules';
+import { Ruleset, registerRuleset, rulesFor } from '../rules/rules';
 
 const MAX = () => 0.99; // every die shows its top face
 
@@ -52,7 +52,10 @@ describe('bestiary', () => {
 
 describe('beast companions', () => {
   it('take their level and hit points from the book entry', () => {
-    const beast = beastFollower(rulesFor('mm'), BESTIARY.get('mm:dire-wolf')!, MAX);
+    // A retinue kind taken from the companions (mm-core's beast companions).
+    const mm = rulesFor('mm');
+    const rules = registerRuleset({ ...mm.options, id: 'beasts-test', name: 'Beasts test', retinue: { ...mm.retinue, kinds: [...mm.retinueKinds, { id: 'beast', label: 'Beast companions', one: 'Beast companion', count: 'beasts()', by: 'hd', from: 'companions', start: { hp: 4, attitude: 'Friendly' } }] } });
+    const beast = beastFollower(rules, BESTIARY.get('mm:dire-wolf')!, MAX);
     expect(beast).toMatchObject({ kind: 'beast', name: 'Dire Wolf', ref: 'mm:dire-wolf', hitDice: 3 });
     expect(beast.hpMax).toBe((3 * 6 + 6) * 2);
     expect(beast.hp).toBe(beast.hpMax);

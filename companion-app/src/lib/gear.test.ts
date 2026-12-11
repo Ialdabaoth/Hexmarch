@@ -191,6 +191,18 @@ describe('hand slots from the rules (rules.json "slots")', () => {
     expect(text).toMatch(/slotKinds › odd/);
     expect(text).toMatch(/slots › y: no slot kind "wieldd"; did you mean "wielded"/);
   });
+  it('counts each retinue kind for formulas, and checks the kinds (me.retinue)', async () => {
+    const { validateRules } = await import('../rules/validate');
+    const s = createSheet({ name: 'R', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
+    const { blankFollower } = await import('./sheet');
+    s.followers.push(blankFollower(e9, 'follower'), blankFollower(e9, 'follower'));
+    const me = meOf(new Character(s, freshState()));
+    expect(e9.value('me.retinue.follower', me)).toBe(2);
+    const k = e9.retinueKinds[0];
+    const text = validateRules({ ...e9.options, retinue: { ...e9.retinue, kinds: [k, { ...k, count: 'folowers()' }] } }).errors.map((x) => `${x.where}: ${x.message}`).join('\n');
+    expect(text).toMatch(/retinue › follower: two retinue kinds/);
+    expect(text).toMatch(/retinue › follower › count/);
+  });
   it('lets formulas read what fills each slot (me.slots)', () => {
     const s = createSheet({ name: 'F', origin: 'human', classId: 'fighter', abilities: a, talentBase: defaultTalents(a) });
     const c = new Character(s, freshState());

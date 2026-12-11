@@ -2,11 +2,11 @@
   import { wikiPage } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
-  import { beastFollower, blankFollower, meOf, quickFollower, talentThreshold, type Character, type Follower } from '../lib/character';
+  import { beastFollower, blankFollower, memberLine, meOf, quickFollower, talentThreshold, type Character, type Follower } from '../lib/character';
+  import type { RetinueKind } from '../rules/rules';
   import { BESTIARY, levelOf } from '../bestiary/bestiary';
   import { thresholdCheck } from '../lib/checks';
   import { loyaltyStep } from '../rules/rules';
-  import { fillName } from '../rules/names';
   import { holdRoll } from '../lib/hold.svelte';
   import { combine, stepMod, worst, type RollMod } from '../lib/roll-mods';
 
@@ -16,20 +16,19 @@
   // Animals and fey beasts a beast companion can be taken from (the bestiary, pp. 143-150).
   let companions = $derived(BESTIARY.companions(c.rules));
 
-  let followers = $derived(c.data.followers.filter((f) => f.kind === 'follower'));
-  let beasts = $derived(c.data.followers.filter((f) => f.kind === 'beast'));
-  // How many followers, and how many hit dice of beast companions, the rules' "followers" and "beasts" formulas
-  // allow (E9: by Bearing; MM druids by Survival). Without a "beasts" formula there are no beast companions.
+  // The rules' retinue kinds (rules.json "retinue".kinds: E9 followers, MM beast companions too). Each has a "count"
+  // formula: how many members, or for a kind counted by hit dice, how many hit dice of them.
   let me = $derived(meOf(c));
-  let limit = $derived(c.rules.named('followers', me));
-  let beastLimit = $derived(c.rules.hasFormula('beasts') ? c.rules.named('beasts', me) || null : null);
-  let beastHd = $derived(beasts.reduce((s, b) => s + b.hitDice, 0));
-  let disgruntled = $derived(followers.some((f) => c.rules.attitudes.disgruntled?.includes(f.attitude)));
-  // The skills and save the rules run a retinue by (rules.json "retinue").
+  let kinds = $derived(c.rules.retinueKinds);
+  const kindOf = (f: Follower) => c.rules.retinueKind(f.kind);
+  const membersOf = (k: RetinueKind) => c.data.followers.filter((f) => kindOf(f)?.id === k.id);
+  const used = (k: RetinueKind) => membersOf(k).reduce((n, f) => n + (k.by === 'hd' ? f.hitDice : 1), 0);
+  const limitOf = (k: RetinueKind): number | null => { if (!k.count) return null; try { return c.rules.formula(k.count, me); } catch { return null; } };
+  const overOf = (k: RetinueKind) => { const l = limitOf(k); return l !== null && used(k) > l; };
+  const disgruntledIn = (k: RetinueKind) => membersOf(k).some((f) => c.rules.attitudes.disgruntled?.includes(f.attitude));
+  // The skill and save the rules run a retinue by (rules.json "retinue").
   let ret = $derived(c.rules.retinue);
-  let directSkill = $derived(ret.direct ?? '');
-  let directAt = $derived(directSkill ? talentThreshold(c, directSkill) : 0);
-  let overLimit = $derived(followers.length > limit);
+  const directAt = (k: RetinueKind | undefined) => (k?.direct ? talentThreshold(c, k.direct) : 0);
 
   function save() {
     app.persist();
@@ -42,7 +41,8 @@
     const step = loyaltyStep(f.attitude, c.rules.attitudes);
     const d = step ? stepMod(mods, step) : worst(mods);
     const best = c.rules.attitudes?.table.at(-1)?.name;
-    if (f.kind === 'follower' && (overLimit || (disgruntled && f.attitude !== best))) return combine(mods, d, worst(mods));
+    const k = kindOf(f);
+    if (k?.managed && (overOf(k) || (disgruntledIn(k) && f.attitude !== best))) return combine(mods, d, worst(mods));
     return d;
   }
 
@@ -76,8 +76,9 @@
   }
 
   async function direct(f: Follower, circumstance: RollMod) {
+    const k = kindOf(f);
     await app.record(
-      thresholdCheck({ who: c.name, label: `Direct ${f.name} (${c.rules.attributeLabel(directSkill)})`, dice: c.rules.throwDice('skill'), threshold: directAt, mod: combine(c.rules.modifiers('skill'), followerMod(f), circumstance) })
+      thresholdCheck({ who: c.name, label: `Direct ${f.name} (${c.rules.attributeLabel(k?.direct ?? '')})`, dice: c.rules.throwDice('skill'), threshold: directAt(k), mod: combine(c.rules.modifiers('skill'), followerMod(f), circumstance) })
     );
   }
 
@@ -87,7 +88,7 @@
     save();
   }
 
-  // A beast from the bestiary; the picker goes back to its first line after each pick.
+  // A creature from the bestiary; the picker goes back to its first line after each pick.
   function addBeast(picker: HTMLSelectElement) {
     const m = BESTIARY.get(picker.value);
     if (m) add(beastFollower(c.rules, m));
@@ -105,19 +106,19 @@
   }
 </script>
 
-<p class="small muted">
-  Followers {followers.length} / {limit} (from {c.rules.attributeLabel(directSkill)} {directAt}+).
-  {#if beastLimit !== null}Beast companions {beastHd} / {beastLimit} HD (from {c.rules.attributeLabel(ret.beasts ?? '')}).{/if}
-</p>
-{#if overLimit}<p class="small failure">Over your {c.rules.attributeLabel(directSkill)} limit: managing followers is harder until some leave.</p>{/if}
-{#if disgruntled}<p class="small failure">A disgruntled follower makes managing the rest harder.</p>{/if}
+{#each kinds as k (k.id)}
+  {@const limit = limitOf(k)}
+  <p class="small muted">{`${k.label} ${used(k)}${limit !== null ? ` / ${limit}${k.by === 'hd' ? ' HD' : ''}` : ''}${k.direct ? ` (from ${c.rules.attributeLabel(k.direct)} ${directAt(k)}+)` : ''}.`}</p>
+  {#if k.managed && overOf(k)}<p class="small failure">Over your limit: managing {k.label.toLowerCase()} is harder until some leave.</p>{/if}
+  {#if k.managed && disgruntledIn(k)}<p class="small failure">A disgruntled member makes managing the rest harder.</p>{/if}
+{/each}
 
 {#each c.data.followers as f (f.id)}
   <div class="card follower">
     <button class="head" onclick={() => (open = open === f.id ? null : f.id)}>
       <span class="grow">
         <strong>{f.name}</strong>
-        <span class="small muted">{f.kind === 'beast' ? fillName(c.rules.names.beast, { hd: f.hitDice }) : c.rules.characterName(c.rules.me(f.classId, {}, f.level, { origin: f.origin }), undefined, undefined, 'follower')} · HP {f.hp}/{f.hpMax}</span>
+        <span class="small muted">{memberLine(c.rules, f)} · HP {f.hp}/{f.hpMax}</span>
       </span>
       <span class="chip">{f.attitude}</span>
     </button>
@@ -126,7 +127,7 @@
       <button onclick={() => hp(f, 1)} aria-label="Heal 1 HP">+HP</button>
       <button use:holdRoll={{ mods: c.rules.modifiers('attack'), onroll: (m) => attack(f, m) }}>Attack {followerAttack(f)}+</button>
       <button use:holdRoll={{ mods: c.rules.modifiers('save'), onroll: (m) => morale(f, m) }}>Morale</button>
-      {#if f.kind === 'follower'}<button use:holdRoll={{ mods: c.rules.modifiers('skill'), onroll: (m) => direct(f, m) }}>Direct</button>{/if}
+      {#if kindOf(f)?.direct}<button use:holdRoll={{ mods: c.rules.modifiers('skill'), onroll: (m) => direct(f, m) }}>Direct</button>{/if}
     </div>
     {#if open === f.id}
       <div class="edit">
@@ -138,7 +139,7 @@
               {#each c.rules.attitudeNames as a}<option value={a}>{a}</option>{/each}
             </select>
           </div>
-          {#if f.kind === 'beast'}
+          {#if kindOf(f)?.by === 'hd'}
             <div><label for="fh-{f.id}">Hit dice</label><input id="fh-{f.id}" type="number" min="1" bind:value={f.hitDice} onchange={save} /></div>
           {:else}
             <div><label for="fl-{f.id}">Level</label><input id="fl-{f.id}" type="number" min="0" max="10" bind:value={f.level} onchange={save} /></div>
@@ -147,7 +148,7 @@
         </div>
         {#if classOf(f)}<p class="small muted">{classOf(f)!.name}</p>{/if}
         {#if f.traits.length}<p class="small">Traits: {f.traits.join(', ')}</p>{/if}
-        {#if f.kind === 'follower'}
+        {#if kindOf(f)?.wage}
           <label for="fw-{f.id}">Pay</label><input id="fw-{f.id}" bind:value={f.wage} onchange={save} />
         {/if}
         <label for="fnotes-{f.id}">Notes</label>
@@ -159,13 +160,16 @@
 {/each}
 
 <div class="row">
-  <button onclick={() => add(quickFollower(c.rules))}>Roll a follower</button>
-  <button onclick={() => add(blankFollower(c.rules, 'follower'))}>Add follower</button>
-  <select aria-label="Add a beast from the bestiary" onchange={(e) => addBeast(e.currentTarget)}>
-    <option value="">Add a beast…</option>
-    {#each companions as m (m.ref)}<option value={m.ref}>{m.name} · {levelOf(m)} HD · p. {m.page}</option>{/each}
-  </select>
-  <button onclick={() => add(blankFollower(c.rules, 'beast'))}>Blank beast</button>
+  {#each kinds as k (k.id)}
+    {#if k.roll}<button onclick={() => add(quickFollower(c.rules))}>Roll a {k.one.toLowerCase()}</button>{/if}
+    {#if k.from === 'companions'}
+      <select aria-label="Add a {k.one.toLowerCase()} from the bestiary" onchange={(e) => addBeast(e.currentTarget)}>
+        <option value="">Add a {k.one.toLowerCase()}…</option>
+        {#each companions as m (m.ref)}<option value={m.ref}>{m.name} · {levelOf(m)} HD · p. {m.page}</option>{/each}
+      </select>
+    {/if}
+    <button onclick={() => add(blankFollower(c.rules, k.id))}>{k.from === 'companions' ? `Blank ${k.one.toLowerCase()}` : `Add ${k.one.toLowerCase()}`}</button>
+  {/each}
 </div>
 <p class="small muted">Rolled followers use the one-roll NPC table (<PageRef page={258} href={wikiPage('Tables-NPCs')} />). Morale and directing get harder as loyalty drops.</p>
 
