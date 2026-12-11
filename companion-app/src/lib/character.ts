@@ -9,7 +9,8 @@ import {
   ABILITIES, TALENTS, NPC_TRAITS, DEFAULT_RULES, rulesFor,
   abilityFromRoll, type AbilityId, type CreationStep, type ClassId, type Origin, type OriginId, type Ruleset, type TalentId
 } from '../rules/rules';
-import { damage, defense, gearLoad, usesBothHands } from './gear';
+import { damage, defense, gearLoad, usesBothHands, type WeaponItem } from './gear';
+import { grantedWeapons } from './grants';
 import { Magic, damageTypeName, physicalType } from './magic-effects';
 import { dualXpToNext, kindLevels, partLevel, tracks } from './dualclass';
 import { CharacterSheet, blankFollower, newId, skillSpec, zeroAbilities, type Abilities, type Follower, type SheetData } from './sheet';
@@ -217,14 +218,20 @@ const twice = (expr: string, yes: boolean) => (yes ? `(${expr})×2` : expr);
 
 // What the character is wearing and wielding, and what that does in a fight, magic
 // included. damage is a dice expression; damageTypes says what kind of harm it does.
+// What the character can take in hand: the weapons carried, and those its preparations and magic items grant.
+export function heldWeapons(c: Pick<Character, 'rules' | 'classId' | 'data'>): WeaponItem[] {
+  return [...c.data.inventory.weapons, ...grantedWeapons(c.rules.getClass(c.classId), c.data)];
+}
+
 export function equipment(c: Character) {
   const inv = c.data.inventory;
   const worn = inv.armor.find((a) => a.id === inv.worn);
-  const main = inv.weapons.find((w) => w.id === inv.wielded[0]);
-  const off = inv.weapons.find((w) => w.id === inv.wielded[1]);
+  const weapons = heldWeapons(c);
+  const main = weapons.find((w) => w.id === inv.wielded[0]);
+  const off = weapons.find((w) => w.id === inv.wielded[1]);
   const bothHands = usesBothHands(c.rules, main, inv.wielded);
   const attack = main?.ranged ? 'ranged' : 'melee';
-  const kind = (c.magic.damageTypes() ?? [physicalType(main)]).map(damageTypeName).join(' or ');
+  const kind = (c.magic.damageTypes() ?? [main?.damage ?? physicalType(main)]).map(damageTypeName).join(' or ');
   const extra = c.magic.extraDamage(attack).map((x) => ({ ...x, type: x.types.map(damageTypeName).join(' or ') }));
   // A firearm-style "equal" effect deals the weapon's damage again: the roll counts twice.
   const equal = extra.filter((x) => x.dice === 'equal');
