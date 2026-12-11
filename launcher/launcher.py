@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Put the Hexmarch Launcher at the site's root (Heph 2026-11-10): links to the three apps, the campaigns this device
-holds, and backup, restore and reset of what the apps keep in the browser. The apps sit beside it in companion/,
-atlas/ and scribe/.
+"""Put ⬢ Hexmarch, the apps' front page, at the site's root (the Launcher, Heph 2026-11-10; "Hexmarch is your table",
+2026-12-11): links to the three apps, the campaigns this device holds, the referee's table server, and backup, restore
+and reset of what the apps keep in the browser. The apps sit beside it in companion/, atlas/ and scribe/.
 
-usage: python3 -I launcher/launcher.py <site dir>     (after scripts/changes.py stamp, so the versions are current)
+usage: (cd launcher && npm ci && npm run build) && python3 -I launcher/launcher.py <site dir>
+       (after scripts/changes.py stamp, so the versions are current)
 """
 import json, os, shutil, sys
 
@@ -15,11 +16,15 @@ versions = {
     'COMPANION': json.loads(read('companion-app', 'package.json'))['version'],
     'ATLAS': read('modules', 'tools', 'ATLAS_VERSION').strip(),
     'SCRIBE': read('scribe', 'VERSION').strip(),
+    'HEXMARCH': read('launcher', 'VERSION').strip(),
 }
-html = read('launcher', 'index.html').replace('{{NAME}}', NAME)
+DIST = os.path.join(HERE, 'dist')
+if not os.path.isfile(os.path.join(DIST, 'index.html')): sys.exit('launcher/dist/ is missing: run npm ci && npm run build in launcher/ first')
+html = read('launcher', 'dist', 'index.html').replace('{{NAME}}', NAME)
 for k, v in versions.items(): html = html.replace('{{' + k + '}}', v)
 os.makedirs(site, exist_ok=True)
 open(os.path.join(site, 'index.html'), 'w', encoding='utf-8').write(html)
+shutil.copytree(os.path.join(DIST, 'assets'), os.path.join(site, 'assets'), dirs_exist_ok=True)
 shutil.copy(os.path.join(HERE, 'sw.js'), os.path.join(site, 'sw.js'))
 # Heph 2026-11-10: the die that was the Companion's icon is now the Launcher's (icons/launcher.svg)
 shutil.copy(os.path.join(REPO, 'icons', 'launcher.svg'), os.path.join(site, 'launcher.svg'))
@@ -37,4 +42,4 @@ json.dump({'name': f'⬢ {NAME}', 'short_name': NAME, 'description': 'Hexcrawl C
            'icons': [{'src': 'launcher-192.png', 'sizes': '192x192', 'type': 'image/png'}, {'src': 'launcher-512.png', 'sizes': '512x512', 'type': 'image/png'},
                      {'src': 'launcher-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]},
           open(os.path.join(site, 'manifest.webmanifest'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-print(f'{NAME} Launcher -> {site}/index.html ({", ".join(f"{k.title()} {v}" for k, v in versions.items())})')
+print(f'{NAME} {versions["HEXMARCH"]} -> {site}/index.html ({", ".join(f"{k.title()} {v}" for k, v in versions.items())})')

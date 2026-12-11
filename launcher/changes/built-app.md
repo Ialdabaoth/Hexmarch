@@ -1,0 +1,1 @@
+**Hexmarch is a built app** (Heph 2026-12-11: "Hexmarch is your table"). The front page now builds with Vite like Scribe, has its own version and change notes, and can use the shared engine, so deploying campaigns can move here from Scribe next. Nothing changes on the page itself.

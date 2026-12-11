@@ -15,7 +15,7 @@ import json, os, re, sys, urllib.error, urllib.request
 API = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY']
 CONTEXT = 'merge order'
 # the app or module a path belongs to (CONTRIBUTING.md "How work is organised")
-APPS = {'companion-app/': 'Companion', 'modules/tools/': 'Atlas', 'scribe/': 'Scribe', 'engine/': 'the engine',
+APPS = {'companion-app/': 'Companion', 'modules/tools/': 'Atlas', 'scribe/': 'Scribe', 'launcher/': 'Hexmarch', 'engine/': 'the engine',
         'modules/e9-core/': 'e9-core', 'vtt/': 'the VTT bridges', 'icons/': 'the icons'}
 AFTER = re.compile(r'(?:merge\s+after|depends\s+on)\s*:?\s*((?:#\d+[\s,]*(?:and\s*)?)+)', re.I)
 ANY = re.compile(r'^\s*merge\s+order\s*:\s*any\b', re.I | re.M)
