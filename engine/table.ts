@@ -15,7 +15,13 @@ export const TABLE_DEPLOY = `https://deploy.workers.cloudflare.com/?url=${TABLE_
 export interface TableServer {
   url: string;
   secret: string;
+  // On the shared Hexmarch server (Heph 2026-12-11), which table of the many it holds; absent on a referee's own.
+  table?: string;
 }
+
+// The shared Hexmarch table server: the default, so a referee starts with one button (Heph 2026-12-11: "a shared
+// hexmarch server feels like the correct option for now, if a sad one"). A referee's own server stays possible.
+export const TABLE_SHARED = 'https://hexmarch-shared.hephaistosfnord.workers.dev';
 export interface TableDiscord {
   ready: boolean;
   name?: string;
@@ -56,7 +62,8 @@ export function tableServer(v: unknown): TableServer | null {
   const o = v as Record<string, unknown>;
   const url = typeof o.url === 'string' ? tableUrl(o.url) : '';
   const secret = typeof o.secret === 'string' && /^hxt_[\w-]{20,}$/.test(o.secret) ? o.secret : '';
-  return url && secret ? { url, secret } : null;
+  const table = typeof o.table === 'string' && /^[a-z0-9]{12}$/.test(o.table) ? o.table : '';
+  return url && secret ? { url, secret, ...(table ? { table } : {}) } : null;
 }
 
 // The setup page's way back: "#table=<address>&secret=<secret>".
@@ -77,7 +84,7 @@ async function call<T>(server: TableServer, body: Record<string, unknown>, f: ty
   let res: Response;
   try {
     // Plain text, so the browser sends it without a CORS preflight.
-    res = await f(`${server.url}/api`, { method: 'POST', body: JSON.stringify({ ...body, secret: server.secret }) });
+    res = await f(`${server.url}/api`, { method: 'POST', body: JSON.stringify({ ...body, ...(server.table ? { table: server.table } : {}), secret: server.secret }) });
   } catch {
     throw new PublishError("Couldn't reach your table server. Check your connection, and that its address is right.");
   }
@@ -129,4 +136,26 @@ export async function tablePublish(server: TableServer, campaign: string, files:
   if (r.auth === false) throw new PublishError(REFUSED);
   if (r.error && /unknown action/.test(r.error)) throw new PublishError('Your table server is older than campaign hosting. In Cloudflare, open the Worker\'s repository on GitHub and sync it with the template, or deploy a new one.');
   if (!r.ok) throw new PublishError(`Your table server couldn't keep the files: ${r.error ?? 'no answer'}`);
+}
+
+// A new table on the shared server: one call, nothing to set up. The answer is what this device keeps.
+export async function tableCreate(url = TABLE_SHARED, f: typeof fetch = fetch): Promise<TableServer> {
+  let r: { ok?: boolean; table?: string; secret?: string; error?: string };
+  try {
+    r = await (await f(`${url}/api`, { method: 'POST', body: JSON.stringify({ action: 'table-create' }) })).json();
+  } catch {
+    throw new PublishError("Couldn't reach Hexmarch's table server. Check your connection and try again.");
+  }
+  const t = r.ok ? tableServer({ url, secret: r.secret, table: r.table }) : null;
+  if (!t) throw new PublishError(`Hexmarch's table server couldn't start a table: ${r.error ?? 'no answer'}`);
+  return t;
+}
+
+// Discord's own "add to server" page for the shared Hexmarch bot; Discord sends the referee back to `back` with
+// #table-discord=added:<server> or #table-discord=error:<why>.
+export async function tableDiscordInvite(server: TableServer, back: string, f: typeof fetch = fetch): Promise<string> {
+  const r = await call<{ url?: string }>(server, { action: 'discord-invite', back }, f);
+  if (r.auth === false) throw new PublishError(REFUSED);
+  if (!r.ok || !r.url) throw new PublishError(`Hexmarch's table server couldn't make the Discord link: ${r.error ?? 'no answer'}`);
+  return r.url;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { githubStore, servicesFor, tableStore, upload } from './adapters';
-import { readTableHash, tableChannels, tableCheck, tablePublishKey, tableServer, tableSetupLink, tableUrl, tableWebhook } from './table';
+import { readTableHash, tableCreate, tableDiscordInvite, tableChannels, tableCheck, tablePublishKey, tableServer, tableSetupLink, tableUrl, tableWebhook } from './table';
 
 const SECRET = 'hxt_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
 const SERVER = { url: 'https://hexmarch-table.me.workers.dev', secret: SECRET };
@@ -84,5 +84,24 @@ describe('campaigns hosted on the table server', () => {
   it('says when the server is too old', async () => {
     const { f } = answering({ ok: false, error: 'unknown action "publish"' });
     await expect(upload(tableStore(SERVER.url, 'kells'), SECRET, { 'campaign.json': {}, 'snapshot.json': {} }, 'x', f)).rejects.toThrow(/older/);
+  });
+});
+
+describe('the shared Hexmarch server', () => {
+  it('starts a table with one call and sends the table id with every call after', async () => {
+    const { f, asked } = answering({ ok: true, table: 'abcdefghij12', secret: SECRET });
+    const t = await tableCreate('https://hexmarch-shared.me.workers.dev', f);
+    expect(t).toEqual({ url: 'https://hexmarch-shared.me.workers.dev', secret: SECRET, table: 'abcdefghij12' });
+    expect(asked[0].body).toEqual({ action: 'table-create' });
+    const g = answering({ ok: true, url: 'https://discord.com/oauth2/authorize?x' });
+    expect(await tableDiscordInvite(t, 'https://ialdabaoth.github.io/Hexmarch/', g.f)).toMatch(/^https:\/\/discord\.com\//);
+    expect(g.asked[0].body).toEqual({ action: 'discord-invite', back: 'https://ialdabaoth.github.io/Hexmarch/', table: 'abcdefghij12', secret: SECRET });
+  });
+  it('reads and publishes under /t/<table>/', async () => {
+    const st = tableStore('https://hexmarch-shared.me.workers.dev', 'kells', 'abcdefghij12');
+    expect(servicesFor(st).pointer).toBe('https://hexmarch-shared.me.workers.dev/t/abcdefghij12/c/kells/campaign.json');
+    const { f, asked } = answering({ ok: true });
+    await upload(st, SECRET, { 'campaign.json': {}, 'snapshot.json': {} }, 'x', f);
+    expect(asked[0].body.table).toBe('abcdefghij12');
   });
 });

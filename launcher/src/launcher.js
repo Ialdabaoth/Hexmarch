@@ -1,5 +1,6 @@
 
 // The front page's own logic: plain JS, moved out of index.html when Hexmarch became a built app (Heph 2026-12-11).
+import { tableCreate, tableDiscordInvite } from '../../engine/table';
 // The Launcher (Heph 2026-11-10): the site's front page. The apps sit side by side at companion/, atlas/ and scribe/, each
 // installed as its own app, and share this site's browser storage. The Launcher opens them, lists and picks the campaigns
 // this device holds, and backs up, restores or clears that storage. The storage is a cache: apps still talk by links.
@@ -189,6 +190,7 @@ $('reset').addEventListener('click', async () => {
 // "hexmarch-table-server" {url, secret}, which Scribe reads (engine/table.ts); its setup page hands them back here
 // as #table=<address>&secret=<secret>.
 const TABLE = 'hexmarch-table-server';
+const sayTable = (t, bad) => { $('table-status').textContent = t; $('table-status').className = 'small' + (bad ? ' bad' : ''); };
 const tableUrl = v => { try { const u = new URL(String(v).trim()); const local = u.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(u.hostname);
   return (u.protocol === 'https:' || local) && !u.search && !u.hash ? (u.origin + u.pathname).replace(/\/+$/, '') : ''; } catch (e) { return ''; } };
 const here = () => location.href.replace(/#.*$/, '');
@@ -199,24 +201,52 @@ async function showTable() {
     await kv('put', TABLE, { url: tableUrl(p.get('table')), secret: p.get('secret') });
     history.replaceState(null, '', location.pathname + location.search);
   }
+  // Back from Discord's "add to server" page (shared server): #table-discord=added:<server> or error:<why>.
+  const dcBack = p.get('table-discord');
+  if (dcBack) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (dcBack.startsWith('added:')) sayTable(`Hexmarch joined ${dcBack.slice(6)}. Pick its channel when you deploy a campaign.`);
+    else sayTable(dcBack.replace(/^error:/, 'Discord: '), true);
+  }
   const t = await kv('get', TABLE).catch(() => null);
   $('table-none').hidden = !!t; $('table-some').hidden = !t;
   if (!t) return;
-  $('table-link').href = setupLink(t.url); $('table-link').textContent = t.url.replace(/^https:\/\//, '');
+  const shared = !!t.table;
+  $('table-link').href = shared ? t.url : setupLink(t.url);
+  $('table-link').textContent = shared ? "Hexmarch's shared server" : t.url.replace(/^https:\/\//, '');
   const rows = $('table-rows');
   let r;
-  try { r = await (await fetch(t.url + '/api', { method: 'POST', body: JSON.stringify({ action: 'check', secret: t.secret }) })).json(); }
+  try { r = await (await fetch(t.url + '/api', { method: 'POST', body: JSON.stringify({ action: 'check', secret: t.secret, ...(shared ? { table: t.table } : {}) }) })).json(); }
   catch (e) { rows.innerHTML = `<li class="bad">Couldn't reach it: ${esc(e.message)}</li>`; return; }
-  if (!r.ok) { rows.innerHTML = `<li class="bad">${r.auth === false ? "It didn't accept this device's app secret. Open its page from this device, or make a new secret there." : esc(r.error)}</li>`; return; }
+  if (!r.ok) { rows.innerHTML = `<li class="bad">${r.auth === false ? (shared ? "The server doesn't know this table any more. Press Forget and start a new one." : "It didn't accept this device's app secret. Open its page from this device, or make a new secret there.") : esc(r.error)}</li>`; return; }
   const gh = r.github || {}, dc = r.discord || {}, page = `<a href="${esc(setupLink(t.url))}" target="_blank" rel="noopener">its page</a>`;
+  if (shared) {
+    rows.innerHTML = '<li>✓ Your table is ready: campaigns you deploy are kept here for your players</li>'
+      + (dc.ready ? `<li>✓ Hexmarch is in ${esc((dc.guilds || []).map(g => g.name).join(', '))} · <button class="quiet" data-discord>Add to another server</button></li>`
+        : `<li>○ Discord <span class="muted">(optional)</span>: <button data-discord title="Opens Discord's own page: pick your server and press Authorize. Hexmarch says hello there when it arrives.">Add Hexmarch to my Discord</button></li>`);
+    return;
+  }
   rows.innerHTML = '<li>✓ Claimed by this device</li>'
     + (gh.ready ? `<li>✓ GitHub App <a href="${esc(gh.html_url)}" target="_blank" rel="noopener">${esc(gh.slug)}</a> · <a href="${esc(gh.install_url)}" target="_blank" rel="noopener">pick repositories</a></li>`
-      : `<li>○ GitHub: ${gh.slug ? `<a href="${esc(gh.install_url)}" target="_blank" rel="noopener">pick the repositories</a> your app may write to` : `press Create my GitHub App on ${page}`}</li>`)
+      : `<li>○ GitHub <span class="muted">(optional)</span>: ${gh.slug ? `<a href="${esc(gh.install_url)}" target="_blank" rel="noopener">pick the repositories</a> your app may write to` : `press Create my GitHub App on ${page}`}</li>`)
     + (dc.ready ? `<li>✓ Discord bot ${esc(dc.name)}, in ${esc((dc.guilds || []).map(g => g.name).join(', '))} · <a href="${esc(dc.invite)}" target="_blank" rel="noopener">add to another server</a></li>`
       : `<li>○ Discord: ${dc.app_id ? `<a href="${esc(dc.invite)}" target="_blank" rel="noopener">add ${esc(dc.name)} to your server</a>` : `paste your bot's token on ${page}`}</li>`);
 }
+$('table-start').addEventListener('click', async () => {
+  $('table-start').disabled = true; sayTable('Starting your table…');
+  try { await kv('put', TABLE, await tableCreate()); sayTable('Your table is ready.'); await showTable(); }
+  catch (e) { sayTable(e.message || String(e), true); }
+  $('table-start').disabled = false;
+});
+$('table-rows').addEventListener('click', async e => {
+  if (!e.target.closest('button[data-discord]')) return;
+  const t = await kv('get', TABLE).catch(() => null);
+  if (!t) return;
+  // In this window: Discord sends the referee straight back here.
+  try { location.assign(await tableDiscordInvite(t, here())); } catch (x) { sayTable(x.message || String(x), true); }
+});
 $('table-url').addEventListener('input', () => { const u = tableUrl($('table-url').value); $('table-open').hidden = !u; if (u) $('table-open').href = setupLink(u); });
-$('table-forget').addEventListener('click', async () => { await kv('put', TABLE, null); showTable(); });
+$('table-forget').addEventListener('click', async () => { await kv('put', TABLE, null); sayTable(''); showTable(); });
 addEventListener('focus', () => showTable().catch(() => {}));
 
 function refresh() { showTable().catch(e => say(e.message, true)); showCampaigns(); showStores(); }
