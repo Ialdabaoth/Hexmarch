@@ -1,5 +1,5 @@
 {
-  "_about": "What this layout's surfaces are for (Heph 2026-12-08: the card layout is the module's). sizes: each printed surface's size in inches; cards: the entry cards, each a front surface and maybe a back. A module that extends this one adds to or replaces these by name.",
+  "_about": "What this layout's surfaces are for (Heph 2026-12-08: the card layout is the module's). sizes: each printed surface's size in inches; cards: the entry cards, each a front surface and maybe a back. A module that extends this one adds to or replaces these by name. art: a surface drawn on another surface's art (the paper editor, paper-N, on the printed pages' art).",
   "sizes": {
     "card-front": {"width": 5, "height": 3},
     "card-back": {"width": 5, "height": 3},
@@ -7,5 +7,6 @@
     "page-1": {"width": 8.5, "height": 11},
     "page-2": {"width": 8.5, "height": 11},
     "page-3": {"width": 8.5, "height": 11}
-  }
+  },
+  "art": {"paper-1": "page-1", "paper-2": "page-2"}
 }

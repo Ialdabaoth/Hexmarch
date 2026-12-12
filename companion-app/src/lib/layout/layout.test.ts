@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LayoutError, keysIn, linksIn, parseLayout } from './parse';
 import { scopeCss } from './css';
 import { has, lookup, show, truthy } from './values';
-import { LAYOUTS, buildLayout, entrySurfaces, layer, layoutFor, pagesOf, sizeStyle } from './layouts';
+import { LAYOUTS, buildLayout, entrySurfaces, layer, layoutFor, pagesOf, papersOf, inkAndPaper, sizeStyle } from './layouts';
 import { sheetScope } from './sheet-scope';
 import { sheetView } from '../render';
 import { createSheet } from '../sheet';
@@ -132,7 +132,7 @@ describe('the E9 layout', () => {
     const e9 = LAYOUTS['e9-core'];
     expect(e9.problems).toEqual([]);
     expect(layoutFor('mm')?.problems).toEqual([]);
-    expect(Object.keys(e9.surfaces).sort()).toEqual(['card-back', 'card-front', 'creature-back', 'page-1', 'page-2', 'page-3', 'quick-armor', 'quick-features', 'quick-hp', 'quick-main', 'quick-off', 'quick-prep', 'quick-worn', 'quick-xp', 'screen']);
+    expect(Object.keys(e9.surfaces).sort()).toEqual(['card-back', 'card-front', 'creature-back', 'page-1', 'page-2', 'page-3', 'paper-1', 'paper-2', 'quick-armor', 'quick-features', 'quick-hp', 'quick-main', 'quick-off', 'quick-prep', 'quick-worn', 'quick-xp', 'screen']);
     expect(pagesOf(e9)).toEqual(['page-1', 'page-2', 'page-3']);
     expect(e9.sizes['card-front']).toEqual({ width: 5, height: 3 });
     expect(e9.cards).toEqual({});
@@ -155,13 +155,24 @@ describe('the E9 layout', () => {
 
   it('prints its pages on the art, which holds no scripts, links or embedded files', () => {
     const e9 = LAYOUTS['e9-core'];
-    expect(Object.keys(e9.art).sort()).toEqual(['page-1', 'page-2']);
+    expect(Object.keys(e9.art).sort()).toEqual(['page-1', 'page-2', 'paper-1', 'paper-2']);
     const files = import.meta.glob<string>(['../../../../modules/*/layout/*.svg', '../../../../modules/*/layout/icons/*.svg'], { eager: true, query: '?raw', import: 'default' });
     expect(Object.keys(files).length).toBeGreaterThan(0);
     for (const [name, svg] of Object.entries(files)) {
       expect(svg, name).not.toMatch(/<script|<foreignObject|<image|\bon[a-z]+\s*=|href\s*=\s*["'](?!#)/i);
       expect(svg, `${name}: text should be converted to curves`).not.toMatch(/<text/);
     }
+  });
+
+  it('draws the paper editor on the printed pages\' art, in the app\'s colours', () => {
+    const e9 = LAYOUTS['e9-core'];
+    expect(papersOf(e9)).toEqual(['paper-1', 'paper-2']);
+    expect(e9.artSvg['paper-1']).toBe(e9.artSvg['page-1']);
+    expect(e9.sizes['paper-2']).toEqual({ width: 8.5, height: 11 });
+    expect(e9.artSvg['paper-1']).toContain('var(--art-paper,#fff)');
+    expect(e9.artSvg['paper-1']).toContain('var(--art-ink,#000)');
+    expect(inkAndPaper('<path style="fill:#fff;stroke:#282828"/><path style="fill:#9b9b9b"/>')).toBe('<path style="fill:var(--art-paper,#fff);stroke:var(--art-ink,#282828)"/><path style="fill:#9b9b9b"/>');
+    expect(buildLayout('x', {}, '', {}, {}, { art: { 'paper-1': 'page-1' } }).problems[0]).toMatch(/borrows art from "page-1"/);
   });
 
   it('carries a full form onto the next page', () => {

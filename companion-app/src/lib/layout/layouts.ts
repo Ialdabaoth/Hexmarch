@@ -13,15 +13,19 @@ import { LayoutError, linksIn, parseLayout, type LNode } from './parse';
 export const SURFACE_NAME = /^[a-z][a-z0-9-]*$/;
 export type Surface = string;
 // The letter pages of a layout, in order; a page after the first prints only when its layout shows something.
-export const pagesOf = (lay: Layout | undefined): string[] =>
-  Object.keys(lay?.surfaces ?? {}).filter((s) => /^page-\d+$/.test(s)).sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
+export const pagesOf = (lay: Layout | undefined): string[] => numbered(lay, 'page');
+// The paper editor's pages (paper-N, Heph 2026-12-12): the full editor drawn on the record sheet's art, live.
+export const papersOf = (lay: Layout | undefined): string[] => numbered(lay, 'paper');
+const numbered = (lay: Layout | undefined, kind: string): string[] =>
+  Object.keys(lay?.surfaces ?? {}).filter((s) => new RegExp(`^${kind}-\\d+$`).test(s)).sort((a, b) => Number(a.slice(kind.length + 1)) - Number(b.slice(kind.length + 1)));
 
 // A printed surface's size in inches (layout.json "sizes").
 export interface Size { width: number; height: number }
 // An entry card: the surface its front is drawn on and, when it has one, its back.
 export interface EntryCard { front: string; back?: string }
-// layout/layout.json: the surfaces' printed sizes and the entry cards.
-export interface LayoutInfo { sizes?: Record<string, Size>; cards?: Record<string, EntryCard> }
+// layout/layout.json: the surfaces' printed sizes, the entry cards, and art one surface borrows from another
+// ("art": {"paper-1": "page-1"}: the paper editor's page 1 is drawn on page 1's art).
+export interface LayoutInfo { sizes?: Record<string, Size>; cards?: Record<string, EntryCard>; art?: Record<string, string> }
 
 export interface Layout {
   module: string;
@@ -34,7 +38,8 @@ export interface Layout {
   // A page's printed art (layout/page-N.svg, drawn for US letter): the page shows it full size and the
   // layout's values sit on top. Shown as a picture, so nothing in it can run; tests check it anyway.
   art: Partial<Record<Surface, string>>;
-  // An entry card's art as SVG source, drawn inline so layout.css can colour it (--card-ornament, --card-line).
+  // An entry card's or a page's art as SVG source, drawn inline so layout.css can colour it (--card-ornament,
+  // --card-line; a page's whites and blacks become --art-paper and --art-ink, see inkAndPaper).
   artSvg: Partial<Record<Surface, string>>;
   sizes: Record<string, Size>;
   cards: Record<string, EntryCard>;
@@ -62,7 +67,21 @@ export function sizeLabel(lay: Layout | undefined, surface: string): string {
 
 const html = import.meta.glob<string>('../../../../modules/*/layout/*.html', { eager: true, query: '?raw', import: 'default' });
 const artFiles = import.meta.glob<string>(['../../../../modules/*/layout/page-*.svg', '../../../../modules/*/layout/card-*.svg'], { eager: true, query: '?url', import: 'default' });
-const cardSvgs = import.meta.glob<string>('../../../../modules/*/layout/card-*.svg', { eager: true, query: '?raw', import: 'default' });
+const cardSvgs = import.meta.glob<string>(['../../../../modules/*/layout/card-*.svg', '../../../../modules/*/layout/page-*.svg'], { eager: true, query: '?raw', import: 'default' });
+
+// A page's art drawn in the app's colours (Heph 2026-12-12: the paper editor matches the app): white becomes
+// --art-paper and black or near-black becomes --art-ink, each falling back to the printed colour. Greys stay.
+export function inkAndPaper(svg: string): string {
+  return svg.replace(/(fill|stroke)\s*:\s*(#[0-9a-f]{3}\b|#[0-9a-f]{6}\b|white|black)/gi, (m, prop: string, col: string) => {
+    const c = col.toLowerCase();
+    const hex = c === 'white' ? 'ffffff' : c === 'black' ? '000000' : c.length === 4 ? [...c.slice(1)].map((x) => x + x).join('') : c.slice(1);
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    if (light > 0.97) return `${prop}:var(--art-paper,${col})`;
+    if (light < 0.2) return `${prop}:var(--art-ink,${col})`;
+    return m;
+  });
+}
 const styles = import.meta.glob<string>('../../../../modules/*/layout/layout.css', { eager: true, query: '?raw', import: 'default' });
 const infos = import.meta.glob<LayoutInfo>('../../../../modules/*/layout/layout.json', { eager: true, import: 'default' });
 
@@ -99,6 +118,16 @@ export function buildLayout(module: string, files: Record<string, string>, css =
   for (const [k, c] of Object.entries(info.cards ?? {})) {
     if (c && typeof c.front === 'string') cards[k] = { front: c.front, ...(typeof c.back === 'string' ? { back: c.back } : {}) };
     else problems.push(`layout.json: the "${k}" card needs a front`);
+  }
+  // Art one surface borrows from another (the paper editor's pages draw on the printed pages' art), and its size.
+  for (const [k, from] of Object.entries(info.art ?? {})) {
+    if (typeof from !== 'string' || !(art[from] || artSvg[from])) {
+      problems.push(`layout.json: "${k}" borrows art from "${from}", which has none`);
+      continue;
+    }
+    if (art[from]) art[k] = art[from];
+    if (artSvg[from]) artSvg[k] = artSvg[from];
+    if (!sizes[k] && sizes[from]) sizes[k] = sizes[from];
   }
   const out: Layout = { module, modules: [module], scope, surfaces, css: scoped, art, artSvg, sizes, cards, problems };
   // A module with its own screen layout must link only to panels it has; one without may be layered over a base's.
@@ -141,8 +170,10 @@ function fromFiles(): Record<string, Layout> {
     }
     const artSvg: Layout['artSvg'] = {};
     for (const [p, src] of Object.entries(cardSvgs)) {
-      const m = new RegExp(`/modules/${module}/layout/(card-[a-z0-9-]+)\\.svg$`).exec(p);
-      if (m) artSvg[m[1]] = src.replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<!--[^]*?-->/g, '').trim();
+      const m = new RegExp(`/modules/${module}/layout/(card-[a-z0-9-]+|page-\\d+)\\.svg$`).exec(p);
+      if (!m) continue;
+      const svg = src.replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<!--[^]*?-->/g, '').trim();
+      artSvg[m[1]] = m[1].startsWith('page-') ? inkAndPaper(svg) : svg;
     }
     const info = Object.entries(infos).find(([p]) => p.includes(`/modules/${module}/layout/`))?.[1] ?? {};
     out[module] = buildLayout(module, files, css, art, artSvg, info);
