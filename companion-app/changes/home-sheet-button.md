@@ -1,0 +1,1 @@
+Party: a Sheet button left of Front / Back puts the full letter-size record sheet (the paper editor) where the card is; it turns into Card to go back, and Front / Back turn the sheet's pages (Heph 2026-12-12). Remembered on the device.

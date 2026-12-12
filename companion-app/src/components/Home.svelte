@@ -6,13 +6,19 @@
   import { classLevel, meOf } from '../lib/character';
   import type { Preparation } from '../lib/sheet';
   import { app } from '../lib/app.svelte';
-  import { rollEntry } from '../lib/layout/roll';
+  import { layoutMods, layoutRoll, rollEntry } from '../lib/layout/roll';
+  import type { Check } from '../lib/layout/parse';
+  import type { RollMod } from '../lib/roll-mods';
+  import { characterEdits } from '../lib/layout/edits';
+  import { sheetScope } from '../lib/layout/sheet-scope';
+  import PaperPages from './PaperPages.svelte';
+  import { tick } from 'svelte';
   import { sheetView, type RollRequest } from '../lib/render';
   import { exportSheets } from '../lib/campaign';
   import { downloadJson } from '../lib/storage';
   import Postcard from './Postcard.svelte';
   import QuickPopup from './QuickPopup.svelte';
-  import { layoutFor } from '../lib/layout/layouts';
+  import { layoutFor, papersOf } from '../lib/layout/layouts';
   import RollLog from './RollLog.svelte';
 
   let fileInput = $state<HTMLInputElement>();
@@ -66,6 +72,42 @@
   let choices = $derived(app.mode === 'player' && !app.me ? app.characters.filter((c) => c.data.owner !== 'referee') : []);
   let view = $derived(active ? sheetView(active.data, active.state) : undefined);
   let lay = $derived(active ? layoutFor(active.rules.id) : undefined);
+
+  // Card or Sheet (Heph 2026-12-12): Sheet puts the module's letter-size paper editor (paper-N) where the card is,
+  // turned with the same Front / Back buttons. Remembered on this device.
+  const HOME_VIEW_KEY = 'hexmarch-home-view';
+  let sheetMode = $state((() => {
+    try {
+      return localStorage.getItem(HOME_VIEW_KEY) === 'sheet';
+    } catch {
+      return false;
+    }
+  })());
+  let hasSheet = $derived(papersOf(lay).length > 0);
+  let showSheet = $derived(sheetMode && hasSheet);
+  async function setSheet(on: boolean) {
+    sheetMode = on;
+    try {
+      localStorage.setItem(HOME_VIEW_KEY, on ? 'sheet' : 'card');
+    } catch {
+      // storage blocked: the switch still works, just not remembered
+    }
+    if (!on) {
+      await tick();
+      card?.showPage(page);
+    }
+  }
+  let paperScope = $derived(view ? sheetScope(view, { live: true, edit: false }) : undefined);
+  let paperEdit = $derived(active ? characterEdits(active, () => app.persist(), (e) => void app.record(e)) : undefined);
+  function paperRoll(check: Check, value: unknown, o: { label?: string; min?: number; mod?: RollMod }) {
+    if (!view) return;
+    try {
+      const r = layoutRoll(view, check, value, o);
+      if (r) void roll(r);
+    } catch (e) {
+      app.notify((e as Error).message);
+    }
+  }
 
   // Player mode: the character goes to the referee as a join request until it is in the party (WORKFLOWS.md "Joining").
   let joining = $derived(app.mode === 'player' && !!app.me && !app.state.characters.some((c) => c.id === app.me!.id));
@@ -218,14 +260,25 @@
 {#if active && view}
   {#if active.data.owner === 'referee'}<p class="small muted elsewhere-note">{active.name} is an NPC you run. <button class="link" onclick={() => (app.view = { name: 'campaign' })}>Back to Creatures</button></p>{/if}
   {#if elsewhere(active)}<p class="small muted elsewhere-note">From {campaignName(active.data.campaign)}, not the campaign you're in.</p>{/if}
-  <Postcard bind:this={card} {view} layout="carousel" onroll={roll} onpage={(i) => (page = i)} onportraitfile={setPortrait} ongo={go} onprep={togglePrep} />
+  {#snippet paperPortrait(cls: string)}
+    <label class="{cls} paper-portrait" title="Set portrait">
+      {#if app.portraitSrc(active!.data.portrait)}<img src={app.portraitSrc(active!.data.portrait)} alt="Portrait of {active!.name}" />{/if}
+      <input class="pick" type="file" accept="image/*" aria-label="Set portrait" onchange={(e) => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) void setPortrait(f); (e.currentTarget as HTMLInputElement).value = ''; }} />
+    </label>
+  {/snippet}
+  {#if showSheet && lay && paperScope}
+    <PaperPages {lay} scope={paperScope} bind:side={page} pager={false} frame={{ roll: paperRoll, modifiers: (check) => layoutMods(active!.rules, check), actions: {}, go, edit: paperEdit, portrait: paperPortrait }} />
+  {:else}
+    <Postcard bind:this={card} {view} layout="carousel" onroll={roll} onpage={(i) => (page = i)} onportraitfile={setPortrait} ongo={go} onprep={togglePrep} />
+  {/if}
   {#if quick && lay && view}
     <QuickPopup character={active} {view} {lay} quick={quick.quick} value={quick.value} onclose={() => (quick = null)} onfull={() => { const to = quick!.to; quick = null; app.view = { name: 'sheet', id: active!.id, section: to }; }} />
   {/if}
 
   <div class="pager">
+    {#if hasSheet}<button class="view-switch" onclick={() => setSheet(!showSheet)} title={showSheet ? 'Back to the card' : 'The full letter-size record sheet: tap a number to roll it, a box to change it'}>{showSheet ? 'Card' : 'Sheet'}</button>{/if}
     {#each ['Front', 'Back'] as label, i}
-      <button class:on={page === i} onclick={() => { page = i; card?.showPage(i); }}>{label}</button>
+      <button class:on={page === i} onclick={() => { page = i; if (!showSheet) card?.showPage(i); }}>{label}</button>
     {/each}
     <button class="print" onclick={() => (app.view = { name: 'render', id: active!.id, mode: 'page' })} title="Print the card or the full sheet, or save it as a PDF">Print</button>
   </div>
@@ -302,6 +355,10 @@
   .pager { position: relative; display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.6rem; }
   /* Front and Back stay centred; Print sits at the right end of the same line. */
   .pager .print { position: absolute; right: 0; top: 0; }
+  .pager .view-switch { position: absolute; left: 0; top: 0; }
+  .paper-portrait { display: block; position: relative; cursor: pointer; }
+  .paper-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .paper-portrait .pick { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
   .pager button { min-height: 32px; padding: 0.2rem 0.9rem; border-radius: 999px; font-size: 0.85rem; }
   .pager button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .actions { margin-bottom: 0.75rem; }
