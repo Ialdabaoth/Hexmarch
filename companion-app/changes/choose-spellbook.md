@@ -1,0 +1,1 @@
+A creation step that rolls on a procedure (a wizard's spellbook, a dweomersmith's craftbook) can also be chosen: a dropdown of the results beside the Roll button. The names come from the procedure (each range's "label", else the roll's own label "Spellbook (1 Ars Aether, 2 ...)"). Choosing a custom book still rolls its spells.

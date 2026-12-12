@@ -10,6 +10,8 @@ export interface ProcedureRoll {
   // A roll step with "need": the number to meet or beat, and whether it did.
   need?: number;
   pass?: boolean;
+  // Picked by the player instead of rolled.
+  chosen?: boolean;
 }
 
 export interface ProcedureEntry {
@@ -34,7 +36,15 @@ export interface ProcedureLib {
 
 interface Runner {
   load(ruleset: string, rules: unknown[], mod: unknown): ProcedureLib;
-  run(lib: ProcedureLib, name: string, ctx: { rng: { die(sides: number): number }; vars?: Record<string, unknown> }): ProcedureEntry;
+  run(lib: ProcedureLib, name: string, ctx: { rng: { die(sides: number): number }; vars?: Record<string, unknown>; chosen?: Record<string, number> }): ProcedureEntry;
+  choices(lib: ProcedureLib, name: string): ProcedureChoices | null;
+}
+
+// What a player may pick instead of rolling a procedure's first branching roll (a starting spellbook): see choices() in
+// procedures.js.
+export interface ProcedureChoices {
+  as: string;
+  options: { value: number; label: string }[];
 }
 
 const runner = (globalThis as unknown as { HexmarchProcedures: Runner }).HexmarchProcedures;
@@ -54,6 +64,11 @@ export function hasProcedure(lib: ProcedureLib, name: string): boolean {
 
 // Runs one procedure, rolling each die with rollDie (1..sides).
 // `vars` are what the procedure's steps can read ({circle}, {magic}).
-export function runProcedure(lib: ProcedureLib, name: string, rollDie: (sides: number) => number, vars: Record<string, unknown> = {}): ProcedureEntry {
-  return runner.run(lib, name, { rng: { die: rollDie }, vars });
+// `chosen` sets a roll the player picked instead ({<as>: value}, from procedureChoices).
+export function runProcedure(lib: ProcedureLib, name: string, rollDie: (sides: number) => number, vars: Record<string, unknown> = {}, chosen?: Record<string, number>): ProcedureEntry {
+  return runner.run(lib, name, { rng: { die: rollDie }, vars, ...(chosen ? { chosen } : {}) });
+}
+
+export function procedureChoices(lib: ProcedureLib, name: string): ProcedureChoices | null {
+  return hasProcedure(lib, name) ? runner.choices(lib, name) : null;
 }
