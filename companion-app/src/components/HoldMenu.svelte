@@ -66,11 +66,11 @@
   <div class="choose-cards no-print" role="dialog" tabindex="-1" bind:this={panel}
     onclick={(e) => { if (!(e.target as Element).closest('.entry-card, .pager')) holdMenu.close(); }}
     onkeydown={(e) => e.key === 'Escape' && holdMenu.close()}>
-    {#if cards.length > 1}<button class="ghost pager" onclick={() => (at = (at + cards.length - 1) % cards.length)} aria-label="Previous">◀︎</button>{/if}
+    {#if cards.length > 1}<button class="primary pager" onclick={() => (at = (at + cards.length - 1) % cards.length)} aria-label="Previous">◀︎</button>{/if}
     {#key at}
       <EntryCards rules={cards[at].rules} entries={[cards[at].entry]} stack={cards.length - 1} onpick={() => holdMenu.choose(holdMenu.choices[at].id)} />
     {/key}
-    {#if cards.length > 1}<button class="ghost pager" onclick={() => (at = (at + 1) % cards.length)} aria-label="Next">▶︎</button>{/if}
+    {#if cards.length > 1}<button class="primary pager" onclick={() => (at = (at + 1) % cards.length)} aria-label="Next">▶︎</button>{/if}
   </div>
 {:else if holdMenu.open === 'choose'}
   <!-- What a held action can be done as: tap one. -->
@@ -132,10 +132,14 @@
     padding: 0.6rem;
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
   }
-  .choose-cards { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding: 0 0.25rem; background: transparent; }
-  .choose-cards :global(.cards.row) { flex: 0 1 auto; padding: 0.5rem 0.4rem 1.5rem 0; }
-  /* The same look as the easy/hard bubbles, so they stand out over the screen. */
-  .choose-cards .pager { flex: none; min-width: 2.6rem; height: 3.4rem; padding: 0; font-size: 1.1rem; background: #111; color: #fff; border: 2px solid #111; box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
+  /* The screen behind darkens as for other popups (Heph 2026-12-11). */
+  .choose-cards { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; gap: 0; padding: 0 0.25rem; background: rgb(0 0 0 / 0.35); }
+  .choose-cards :global(.cards.row) { flex: 0 1 auto; padding: 0.5rem 0.4rem 1.5rem 0; position: relative; z-index: 1; }
+  /* Red like the other buttons, in front of the stacked cards' edges (Heph 2026-12-11): they overlap the stack a little
+     and sit on top of it. */
+  .choose-cards .pager { flex: none; position: relative; z-index: 2; min-width: 2.6rem; height: 3.4rem; padding: 0; font-size: 1.1rem; box-shadow: 0 4px 16px rgb(0 0 0 / 0.35); }
+  .choose-cards .pager:first-child { margin-right: -0.6rem; }
+  .choose-cards .pager:last-child { margin-left: -1.2rem; }
   .picks label { display: flex; gap: 0.5rem; align-items: center; justify-content: flex-start; margin: 0; font-size: 1rem; }
   .picks input { width: 1.1rem; height: 1.1rem; flex: none; margin: 0; }
 </style>
