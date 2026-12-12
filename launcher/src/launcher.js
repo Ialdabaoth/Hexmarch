@@ -1,6 +1,7 @@
 
 // The front page's own logic: plain JS, moved out of index.html when Hexmarch became a built app (Heph 2026-12-11).
 import { tableCreate, tableDiscordInvite } from '../../engine/table';
+import { invitationLink, readInvite, withReplyFromHash } from '../../engine/invite';
 // The Launcher (Heph 2026-11-10): the site's front page. The apps sit side by side at companion/, atlas/ and scribe/, each
 // installed as its own app, and share this site's browser storage. The Launcher opens them, lists and picks the campaigns
 // this device holds, and backs up, restores or clears that storage. The storage is a cache: apps still talk by links.
@@ -81,17 +82,42 @@ async function showCampaigns() {
     return `<li class="${c.id === cur ? 'current' : ''}"><b>${esc(c.title)}</b>${c.id === cur ? ' <span class="small muted">(picked)</span>' : ''}<br><span class="small muted">${esc(what)}</span><br>`
       + choices(c) + `<button data-pick="${esc(c.id)}" data-open="companion">Companion</button><button data-pick="${esc(c.id)}" data-open="atlas">Atlas</button>`
       + (c.scribe ? `<button class="quiet" data-pick="${esc(c.id)}" data-open="scribe">Scribe</button>`
-        + `<a class="button quiet" href="?deploy=${encodeURIComponent(c.id)}" title="Where the campaign's files are hosted, Publish, and where players' requests and rolls go">Deploy</a>` : '') + `</li>`;
+        + `<a class="button quiet" href="?deploy=${encodeURIComponent(c.id)}" title="Where the campaign's files are hosted, Publish, and where players' requests and rolls go">Deploy</a>`
+        + `<a class="button quiet" href="?invite=${encodeURIComponent(c.id)}" title="Make a player's invitation to one of its parties and send it by email, text, QR code or any app">Invite</a>` : '')
+      + seatsLine(c) + `</li>`;
   };
   $('campaigns').innerHTML = (list.length ? list.map(row).join('') : '<li class="muted small">No campaigns on this device yet.</li>')
     + `<li class="${cur === null ? 'current' : ''}"><b>All local data</b><br><span class="small muted">The apps offer every module this device has.</span><br>`
     + `<button class="quiet" data-pick="" data-open="companion">Companion</button><button class="quiet" data-pick="" data-open="atlas">Atlas</button></li>`;
+}
+// This device's invitations to the campaign (the Companion's "invitations"), each with Remove (Heph 2026-12-12: invitation
+// management lives in Hexmarch). Scribe's own campaign has no Remove: Scribe made it here.
+function seatsLine(c) {
+  if (!c.seats.length) return '';
+  const nameOf = id => c.characters.find(x => x.id === id)?.name;
+  const one = s => `${s.role === 'referee' ? 'Referee' : `Player${s.character ? `, ${esc(nameOf(s.character) || s.name || s.character)}` : ''}`}`
+    + (String(s.url).startsWith('scribe:') ? '' : ` <button class="quiet" data-forget="${esc(s.id)}" title="Takes this invitation off this device. The campaign stays where it is published; open the invitation again to come back.">Remove</button>`);
+  return `<details class="small"><summary>Invitations on this device (${c.seats.length})</summary><ul>${c.seats.map(s => `<li>${one(s)}</li>`).join('')}</ul></details>`;
+}
+// Removes one invitation; the Companion's copy of the campaign goes too once no invitation uses it. The Companion takes the
+// new list when it next opens or comes back to the front.
+async function forgetSeat(id) {
+  const seats = (await kv('get', 'invitations')) || [], seat = seats.find(s => s.id === id); if (!seat) return;
+  const left = seats.filter(s => s.id !== id);
+  await kv('put', 'invitations', left);
+  if (!left.some(s => s.url === seat.url)) { const cache = (await kv('get', 'campaigns')) || {}; if (seat.url in cache) { delete cache[seat.url]; await kv('put', 'campaigns', cache); } }
+  const settings = await kv('get', 'settings');
+  if (settings && settings.invitation === id) await kv('put', 'settings', { ...settings, campaign: '', invitation: '' });
+  const cur = await kv('get', CURRENT);
+  if (cur && cur.seat === id) await kv('put', CURRENT, { campaign: null, at: new Date().toISOString() });
 }
 // the last pick per campaign, on this device (a convenience: the apps read hexmarch-current, not this)
 const PICK = 'hexmarch-launcher-pick:';
 function lastPick(id) { try { return localStorage.getItem(PICK + id) || ''; } catch (e) { return ''; } }
 $('campaigns').addEventListener('change', e => { const s = e.target.closest('select[data-as]'); if (s) try { localStorage.setItem(PICK + s.dataset.as, s.value); } catch (x) {} });
 $('campaigns').addEventListener('click', async e => {
+  const f = e.target.closest('button[data-forget]');
+  if (f) { try { await forgetSeat(f.dataset.forget); say('Invitation removed from this device.'); } catch (x) { say(x.message || String(x), true); } showCampaigns(); return; }
   const b = e.target.closest('button[data-open]'); if (!b) return;
   const id = b.dataset.pick || null, app = b.dataset.open;
   const v = id ? (b.closest('li').querySelector('select[data-as]')?.value || '') : '';
@@ -103,6 +129,18 @@ $('campaigns').addEventListener('click', async e => {
   if (app === 'atlas' && pick.character) q.set('as', pick.character);
   // a new window, so an installed app takes it (never this page turning into the app)
   const url = `${app}/${q.size ? '?' + q : ''}`;
+  if (!window.open(url, '_blank')) location.href = url;
+});
+
+// Add a campaign from its link (was the Companion's Settings › Add a campaign): an invitation link names its own seat; a
+// plain campaign link takes the one picked here. The Companion opens it and keeps the invitation.
+$('join-add')?.addEventListener('click', () => {
+  const text = $('join-url').value.trim(); if (!text) return;
+  let i = null; try { const u = new URL(text); if (u.searchParams.has('campaign')) i = readInvite(withReplyFromHash(u.search, u.hash)); } catch (x) {}
+  if (!i && !/^https:\/\//.test(text)) { say("That isn't a campaign or invitation link.", true); return; }
+  const role = document.querySelector('input[name="join-role"]:checked')?.value === 'referee' ? 'referee' : 'player';
+  const url = invitationLink(new URL('companion/', location.href).href, i ?? { url: text, role });
+  $('join-url').value = '';
   if (!window.open(url, '_blank')) location.href = url;
 });
 

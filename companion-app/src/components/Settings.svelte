@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { renderSVG } from 'uqr';
   import { app, siteRoot } from '../lib/app.svelte';
   import { isWebhookUrl } from '../lib/discord';
   import { RULESETS, isPickableRules, settingsRules } from '../rules/rules';
   import { DEFAULT_DICE_COLOR, DEFAULT_DICE_INK, showDice } from '../lib/dice3d';
-  import { inviteLink, readContact, readInvite, invitationLabel, type Role } from '../lib/invitations';
-  import { canShare as shareable, mailLink, share, textLink } from '../lib/compose';
+  import { invitationLabel } from '../lib/invitations';
+  import { invitePage } from '../../../engine/invite';
   import { isScribeLink } from '../lib/campaign';
 
   const d20 = () => ({ sides: 20, value: 1 + Math.floor(Math.random() * 20), kept: true });
@@ -34,75 +33,10 @@
   }
   let invitations = $derived(app.invitations.slice().sort((a, b) => label(a).localeCompare(label(b))));
 
-  // Until invitations arrive by sign-in, an invitation is a link, pasted here or opened.
-  let joinUrl = $state('');
-  let joinRole = $state<Role>('player');
-  // A pasted invitation link names its own seat; a plain campaign link takes the one picked here.
-  function invitation(text: string) {
-    try {
-      const u = new URL(text);
-      if (u.searchParams.has('campaign')) return readInvite(u.search);
-    } catch {
-      // not a link with an invitation in it
-    }
-    return null;
-  }
-  const join = () => run(async () => {
-    const i = invitation(joinUrl.trim());
-    await app.useCampaign(i?.url ?? joinUrl.trim(), i?.role ?? joinRole, i?.character, i?.party);
-    joinUrl = '';
-  });
-
-  // The referee's invitation link for a player: the campaign, the party they join (Heph 2026-11-10: invitations are
-  // to a party) and, optionally, the character they play.
-  let inviteFor = $state('');
-  let inviteTo = $state('');
-  // Handed here by the Atlas's party builder: that party's invitation, open and in view.
-  let inviteOpen = $state(false);
-  let inviteBox = $state<HTMLDetailsElement>();
-  $effect(() => {
-    const v = app.view;
-    if (v.name !== 'settings' || !v.invite) return;
-    inviteTo = v.invite;
-    inviteOpen = true;
-    app.view = { name: 'settings' };
-    queueMicrotask(() => inviteBox?.scrollIntoView({ block: 'start' }));
-  });
-  // Where players' answers come back to (Heph 2026-12-11: invitations round-trip by email or text).
-  let replyInput = $state(app.settings.replyTo ?? '');
-  let replyTo = $derived(readContact(replyInput));
-  function keepReplyTo() {
-    if (replyTo !== (app.settings.replyTo ?? '') && (replyTo || !replyInput.trim())) void app.updateSettings({ replyTo });
-  }
-  let toParty = $derived(app.state.parties.some((p) => p.id === inviteTo) ? inviteTo : app.state.active);
-  let invite = $derived(
-    app.campaign
-      ? inviteLink(location.origin + location.pathname, {
-          url: app.campaign.published?.pointer ?? app.settings.campaign, role: 'player',
-          ...(toParty ? { party: toParty } : {}), ...(inviteFor ? { character: inviteFor } : {}), ...(replyTo ? { reply: replyTo } : {})
-        })
-      : ''
-  );
-  async function copyInvite() {
-    try {
-      await navigator.clipboard.writeText(invite);
-      app.notify('Invitation link copied');
-    } catch {
-      app.notify("Couldn't copy; select the link and copy it instead");
-    }
-  }
-
-  // Sending the invitation (Heph 2026-12-11: "options to send an invite via a Discord DM or an email"). Email opens
-  // the referee's own mail app with the message written; Share opens the device's share sheet (Discord, messages…).
-  const inviteMessage = $derived({
-    subject: `Join ${app.campaign?.campaign.name ?? 'my campaign'}`,
-    body: `You're invited to ${app.campaign?.campaign.name ?? 'a campaign'}${app.state.parties.find((p) => p.id === toParty) ? `, to join ${app.state.parties.find((p) => p.id === toParty)!.name}` : ''}. Open this link on the phone or computer you'll play on:\n\n${invite}`
-  });
-  // A QR code to scan from the player's phone across the table (Heph 2026-12-11).
-  let showQr = $state(false);
-  const inviteQr = $derived(showQr && invite ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderSVG(invite, { border: 2 })) : '');
-  const canShare = shareable();
-  const shareInvite = () => share(inviteMessage).catch((e) => app.notify((e as Error).message));
+  // Invitations are sent from Hexmarch (Heph 2026-12-12: "any invitation management that happens in Companion should
+  // also come out and go into Hexmarch"); this links to its Invite page for the campaign.
+  const invitesAt = $derived(invitePage(siteRoot(), app.campaignId, app.state.active || undefined));
+  // Adding a campaign from its link, and removing one from this device, are in Hexmarch too.
 
   let url = $state(app.settings.webhookUrl);
   let valid = $derived(!url.trim() || isWebhookUrl(url));
@@ -152,7 +86,6 @@
       {app.mode === 'player' ? 'Player mode: your character, your party and what your character knows.' : app.asCharacter ? `Referee, as ${app.me?.name ?? 'a character'}: what they know and carry, as their player would see it.` : 'Referee mode: everything in the campaign.'}
       Run by {app.campaign.campaign.referee || 'your referee'}. Checked {new Date(app.campaign.fetchedAt).toLocaleDateString()}.
       <button class="link" disabled={busy} onclick={refresh}>Check for changes</button>
-      {#if app.invitation}<button class="link" disabled={busy} onclick={() => app.invitation && run(() => app.forgetInvitation(app.invitation!.id))}>Remove from this device</button>{/if}
     </p>
     {#if app.mode === 'referee' && app.canUpdate}
       <p class="small muted">
@@ -160,57 +93,13 @@
         <button class="link" disabled={busy} onclick={() => run(() => app.sendToScribe())}>Send to Scribe to publish</button>
       </p>
     {/if}
-    {#if app.mode === 'referee'}
-      <details bind:open={inviteOpen} bind:this={inviteBox}>
-        <summary class="small">Invite a player</summary>
-        {#if isScribeLink(app.settings.campaign) && !app.campaign.published}
-          <p class="small muted">This campaign is kept only on this device, where Scribe saved it, so a player can't open it yet. Invitations open once the campaign is published.</p>
-        {:else}
-        <p class="small muted">Send this link to a player. Opening it adds the campaign to their switcher in player mode.</p>
-        {#if !app.state.parties.length}
-          <p class="small muted">Make a party first (Maps › the Atlas's Party › New party): every invitation is to a party.</p>
-        {:else}
-        <select aria-label="Party the player joins" value={toParty} onchange={(e) => (inviteTo = (e.target as HTMLSelectElement).value)}>
-          {#each app.state.parties as p (p.id)}<option value={p.id}>To join {p.name}</option>{/each}
-        </select>
-        <select aria-label="Character the player plays" bind:value={inviteFor}>
-          <option value="">They pick or make a character</option>
-          {#each app.characters.filter((c) => c.data.owner !== 'referee') as c (c.id)}<option value={c.id}>To play {c.name}</option>{/each}
-        </select>
-        {#if app.needsPublish}
-          <p class="small muted">Not published yet: the player wouldn't find {app.state.parties.find((p) => p.id === toParty)?.name ?? 'the party'} or your latest changes.</p>
-          {#if app.canUpdate}<button class="primary" disabled={busy} onclick={() => run(() => app.sendToScribe(toParty))}>Send to Scribe to publish</button>{/if}
-        {:else}
-          <label class="small">Answers come back to
-            <input type="text" inputmode="email" autocomplete="email" placeholder="Your email or phone number" bind:value={replyInput} onchange={keepReplyTo}
-              title="When the player accepts, their app writes the answer to this address or number for them to send. It travels inside the link only." />
-          </label>
-          {#if replyInput.trim() && !replyTo}<p class="small bad-note">That isn't an email address or phone number.</p>{/if}
-          <input readonly value={invite} aria-label="Invitation link" onfocus={(e) => (e.target as HTMLInputElement).select()} />
-          <button onclick={copyInvite}>Copy link</button>
-          <a class="button" href={mailLink('', inviteMessage)} title="Opens your mail app with the invitation written; add the player's address and send">Email it</a>
-          <a class="button" href={textLink('', inviteMessage)} title="Opens your messages app with the invitation written; pick the player and send">Text it</a>
-          <button onclick={() => (showQr = !showQr)} title="A code the player scans with their phone's camera">{showQr ? 'Hide QR code' : 'QR code'}</button>
-          {#if canShare}<button onclick={shareInvite} title="Send it with any app on this device, such as a Discord direct message">Share…</button>{/if}
-          {#if inviteQr}<img class="invite-qr" src={inviteQr} alt="QR code of the invitation link" width="220" height="220" />{/if}
-        {/if}
-        {/if}
-        {/if}
-      </details>
+    {#if app.mode === 'referee' && app.campaignId}
+      <p class="small"><a href={invitesAt} target="_blank" rel="noopener" title="Hexmarch makes the invitation link and sends it by email, text, QR code or any app">Invite a player in Hexmarch</a></p>
     {/if}
   {:else}
     <p class="small muted">Your characters, maps and notes on this phone, in referee mode.</p>
   {/if}
-  <details>
-    <summary class="small">Add a campaign</summary>
-    <label for="join">Campaign or invitation link</label>
-    <input id="join" bind:value={joinUrl} placeholder="https://…/campaign.json" autocapitalize="off" autocomplete="off" />
-    <div class="row" style="margin-top:0.5rem">
-      <label class="check small"><input type="radio" bind:group={joinRole} value="player" /> As a player</label>
-      <label class="check small"><input type="radio" bind:group={joinRole} value="referee" /> As the referee</label>
-      <button class="primary" disabled={busy || !joinUrl.trim()} onclick={join}>Add</button>
-    </div>
-  </details>
+  <p class="small"><a href={siteRoot()} target="_blank" rel="noopener" title="Hexmarch adds a campaign from its link, removes one from this device, and sends invitations">Add or remove campaigns in Hexmarch</a></p>
 </section>
 
 <section class="card" style="margin-top:0.75rem">
@@ -328,5 +217,4 @@
   .swatch { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 6px; font: 700 0.95rem Georgia, serif; }
   .dice-color input[type='color'] { width: 3rem; height: 2.2rem; padding: 0.1rem; border-radius: 8px; cursor: pointer; }
   .bad-note { color: var(--bad); }
-  .invite-qr { display: block; margin: 8px 0; background: #fff; border-radius: 6px; image-rendering: pixelated; }
 </style>
