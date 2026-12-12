@@ -6,10 +6,10 @@
   // The paper editor (Heph 2026-12-12): the full editor drawn on the record sheet's art. The pages and what each box
   // does are the module's (layout/paper-N.html, on the art layout.json "art" names); the art is drawn inline in the
   // app's colours (--art-paper, --art-ink), so dark mode works too. Zoom doubles the page for a phone.
-  let { lay, scope, frame }: { lay: Layout; scope: Scope; frame: LayoutFrame } = $props();
+  // side: the page shown (bindable, so a pager outside, like the card's Front / Back, can turn it); pager: show our own.
+  let { lay, scope, frame, side = $bindable(0), pager = true }: { lay: Layout; scope: Scope; frame: LayoutFrame; side?: number; pager?: boolean } = $props();
   let pages = $derived(papersOf(lay));
   // One side at a time, turned with Front / Back buttons like the card (Heph 2026-12-12); more than two are numbered.
-  let side = $state(0);
   const label = (i: number) => (pages.length === 2 ? (i ? 'Back' : 'Front') : `Page ${i + 1}`);
   // Each page's art keeps its own ids (two pages may share names).
   const ownIds = (svg: string, pre: string) =>
@@ -33,8 +33,11 @@
   }
 </script>
 
+<!-- The module's own stylesheet (layout.css, scoped to its layout), wherever the paper is shown. -->
+<svelte:head>{#if lay.css}{@html `<style data-layout="${lay.module}">${lay.css}</style>`}{/if}</svelte:head>
+
 <div class="pager">
-  {#if pages.length > 1}
+  {#if pager && pages.length > 1}
     {#each pages as p, i (p)}
       <button class:on={side === i} aria-pressed={side === i} onclick={() => (side = i)}>{label(i)}</button>
     {/each}
