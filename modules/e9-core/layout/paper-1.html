@@ -15,17 +15,17 @@
   <hexmarch-go to="status" quick="hp" class="at x-hpmax"><hexmarch-value key="me.hpMax"></hexmarch-value></hexmarch-go>
   <div class="at x-portrait"><hexmarch-portrait class="portrait"></hexmarch-portrait></div>
   <hexmarch-roll check="ability" key="me.ab.con.id" hexmarch-title="me.ab.con.name" class="at score big x-score1"><hexmarch-value key="me.ab.con.score" format="signed"></hexmarch-value></hexmarch-roll>
-  <hexmarch-roll check="save" key="me.ab.con.save" class="at save big x-save1"><hexmarch-value key="me.ab.con.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.con.saveId" class="at save big x-save1"><hexmarch-value key="me.ab.con.threshold"></hexmarch-value>+</hexmarch-roll>
   <hexmarch-roll check="ability" key="me.ab.str.id" hexmarch-title="me.ab.str.name" class="at score big x-score2"><hexmarch-value key="me.ab.str.score" format="signed"></hexmarch-value></hexmarch-roll>
-  <hexmarch-roll check="save" key="me.ab.str.save" class="at save big x-save2"><hexmarch-value key="me.ab.str.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.str.saveId" class="at save big x-save2"><hexmarch-value key="me.ab.str.threshold"></hexmarch-value>+</hexmarch-roll>
   <hexmarch-roll check="ability" key="me.ab.dex.id" hexmarch-title="me.ab.dex.name" class="at score big x-score3"><hexmarch-value key="me.ab.dex.score" format="signed"></hexmarch-value></hexmarch-roll>
-  <hexmarch-roll check="save" key="me.ab.dex.save" class="at save big x-save3"><hexmarch-value key="me.ab.dex.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.dex.saveId" class="at save big x-save3"><hexmarch-value key="me.ab.dex.threshold"></hexmarch-value>+</hexmarch-roll>
   <hexmarch-roll check="ability" key="me.ab.int.id" hexmarch-title="me.ab.int.name" class="at score big x-score4"><hexmarch-value key="me.ab.int.score" format="signed"></hexmarch-value></hexmarch-roll>
-  <hexmarch-roll check="save" key="me.ab.int.save" class="at save big x-save4"><hexmarch-value key="me.ab.int.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.int.saveId" class="at save big x-save4"><hexmarch-value key="me.ab.int.threshold"></hexmarch-value>+</hexmarch-roll>
   <hexmarch-roll check="ability" key="me.ab.wis.id" hexmarch-title="me.ab.wis.name" class="at score big x-score5"><hexmarch-value key="me.ab.wis.score" format="signed"></hexmarch-value></hexmarch-roll>
-  <hexmarch-roll check="save" key="me.ab.wis.save" class="at save big x-save5"><hexmarch-value key="me.ab.wis.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.wis.saveId" class="at save big x-save5"><hexmarch-value key="me.ab.wis.threshold"></hexmarch-value>+</hexmarch-roll>
   <hexmarch-roll check="ability" key="me.ab.cha.id" hexmarch-title="me.ab.cha.name" class="at score big x-score6"><hexmarch-value key="me.ab.cha.score" format="signed"></hexmarch-value></hexmarch-roll>
-  <hexmarch-roll check="save" key="me.ab.cha.save" class="at save big x-save6"><hexmarch-value key="me.ab.cha.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.cha.saveId" class="at save big x-save6"><hexmarch-value key="me.ab.cha.threshold"></hexmarch-value>+</hexmarch-roll>
   <hexmarch-roll check="dice" key="me.hitDie" label="Hit die" min="1" class="at x-hitdie big"><hexmarch-value key="me.hitDie"></hexmarch-value></hexmarch-roll>
   <hexmarch-go to="inventory" class="at box x-enc1"><hexmarch-value key="me.carry.threshold"></hexmarch-value></hexmarch-go>
   <hexmarch-go to="inventory" class="at box x-enc2"><hexmarch-value key="me.carry.capacity"></hexmarch-value></hexmarch-go>
@@ -46,8 +46,13 @@
   <hexmarch-go to="attacks.hands" quick="off" off="me.mainHeavy" class="line x-left"><hexmarch-value key="me.offName"></hexmarch-value></hexmarch-go>
   <hexmarch-go to="status" quick="armor" class="line x-worn"><hexmarch-value key="me.wornName"></hexmarch-value></hexmarch-go>
   <hexmarch-go to="inventory" class="line x-weight" hexmarch-class="over:me.carry.encumbered"><hexmarch-value key="me.carry.load"></hexmarch-value> / <hexmarch-value key="me.carry.capacity"></hexmarch-value></hexmarch-go>
-  <hexmarch-go to="magic" class="lines x-magic">
-    <hexmarch-each list="me.prepLines" as="p" max="6"><span class="row"><hexmarch-value key="p.text"></hexmarch-value></span></hexmarch-each>
-    <hexmarch-if key="me.prepMore"><span class="row more"><hexmarch-value key="me.prepMore"></hexmarch-value></span></hexmarch-if>
-  </hexmarch-go>
+  <!-- Magic: the card's own prepare buttons, one per ruled line (Heph 2026-12-12). Tap to use, hold to pick the cast;
+       a spent one prepares again; an empty slot opens the prepare popup. -->
+  <div class="lines x-magic">
+    <hexmarch-each list="me.prepLines" as="p" max="6">
+      <hexmarch-if key="p.filled"><hexmarch-action do="prep" key="p.i" off="p.off" class="row prep" hexmarch-class="spent:p.spent"><span class="tag"><hexmarch-value key="p.tag"></hexmarch-value></span><hexmarch-if key="p.spent"><span class="act">Prepare</span></hexmarch-if><span class="what"><hexmarch-value key="p.magic"></hexmarch-value></span></hexmarch-action></hexmarch-if>
+      <hexmarch-if key="p.filled" not><hexmarch-go to="magic" quick="prep" key="p.circle" off="p.off" class="row prep empty"><span class="tag"><hexmarch-value key="p.tag"></hexmarch-value></span><span class="act">Prepare</span></hexmarch-go></hexmarch-if>
+    </hexmarch-each>
+    <hexmarch-if key="me.prepMore"><hexmarch-go to="magic" class="row more"><hexmarch-value key="me.prepMore"></hexmarch-value></hexmarch-go></hexmarch-if>
+  </div>
 </div>

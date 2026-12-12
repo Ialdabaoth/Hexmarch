@@ -222,6 +222,11 @@
 .form.live .lines .tap.row { display: flex; }
 .form.live .over { color: var(--accent); }
 .form.live .lines .row .note, .form.live .lines .row .tag, .form.live .lines .more { color: var(--muted); }
+.form.live .prep { gap: 0.8cqw; align-items: flex-end; }
+.form.live .prep .act { flex: none; font-size: 1.4cqw; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); font-weight: 700; }
+.form.live .prep .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.form.live .prep.spent, .form.live .prep.empty { color: var(--muted); }
+.form.live .prep.empty .act, .form.live .prep.spent .act { color: var(--good); }
 .form .x-hp { left: 44.2%; top: 21.9%; width: 8%; height: 4.9%; }
 .form.live .x-magic { height: 22.7%; }
 .form.live .x-hirelings { height: 22.7%; }

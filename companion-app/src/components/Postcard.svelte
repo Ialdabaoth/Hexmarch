@@ -7,11 +7,7 @@
   import { sheetScope } from '../lib/layout/sheet-scope';
   import type { Check } from '../lib/layout/parse';
   import LayoutNodes, { type LayoutFrame } from './layout/LayoutNodes.svelte';
-  import { entriesOf, rankShort, slotCasts } from '../lib/resources';
-  import { meOf } from '../lib/character';
-  import type { Preparation } from '../lib/sheet';
-  import type { Choice } from '../lib/hold.svelte';
-  import { atCircle, resolveMagic } from '../equipment/equipment';
+  import { prepCasts } from '../lib/prep';
 
   // The index card's two faces. The Companion owns the card (its size, swiping, print); what goes on
   // each face comes from the ruleset's module layout (SHEET_LAYOUT.md: card-front and card-back).
@@ -58,23 +54,13 @@
     if (r) onroll!(r);
   }
 
-  function prepCasts(i: number): Choice[] {
-    const prep = v.prep;
-    const p = prep ? entriesOf<Preparation>(v.c.data.resources, prep.pool.id)[i] : undefined;
-    if (!prep || !p || p.spent) return [];
-    return slotCasts(v.c.rules, prep.list, prep.pool, p, meOf(v.c)).map((m) => {
-      const found = m.ref ? resolveMagic(m.ref) : undefined;
-      const entry = found && atCircle(found, m.circle, v.c.rules.magicSystem(found.system));
-      return { id: m.magic, label: `${m.magic} (${rankShort(v.c.rules, prep.pool.rank, m.circle)})`, ...(entry ? { card: { rules: v.c.rules, entry } } : {}) };
-    });
-  }
 
   let frame: LayoutFrame = $derived({
     roll: onroll ? roll : undefined,
     modifiers: (check) => layoutMods(v.c.rules, check),
     actions: { prep: onprep && ((i, cast) => onprep(Number(i), cast)) },
     // Holding a preparation offers what it can be cast as (the pool's "casts"; nothing once spent).
-    choices: { prep: (i) => prepCasts(Number(i)) },
+    choices: { prep: (i) => prepCasts(v, Number(i)) },
     go: ongo,
     portrait: portraitSlot
   });

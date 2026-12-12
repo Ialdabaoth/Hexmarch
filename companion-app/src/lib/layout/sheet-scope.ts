@@ -50,6 +50,10 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
   const weaponDamage = (w: WeaponItem) => (w.shield ? 'shield' : grips(rules, w).map((x) => dice(rules, w, x, (f: string) => rules.formula(f, meOf(v.c)))).filter((d, i, all) => all.indexOf(d) === i).join(' / '));
   const reach = (w: WeaponItem) => (w.ranged ? `range ${w.range}` : [w.reach ? `reach ${w.reach}` : '', w.range ? `thrown ${w.range}` : ''].filter(Boolean).join(', '));
   const rules = v.c.rules;
+  const saveIdOf = (id: string): string => {
+    const ref = v.groups.flatMap((g) => g.items).find((x) => x.id === id)?.ref?.save;
+    return ref?.id ?? '';
+  };
   const talentName = (id: string) => v.talents.find((x) => x.id === id)?.name ?? id;
 
   const d = {
@@ -117,7 +121,9 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     ),
     // The same, by id, for a form that puts each ability or talent in its own place (me.ab.con.save, me.tal.lore.threshold).
     // Each carries its own id, for a roll in that place (hexmarch-roll check="skill" key="me.tal.lore.id").
-    ab: Object.fromEntries(v.abilities.map((a) => [a.id, { id: a.id, name: a.name, score: a.score, save: a.save, threshold: a.threshold }])),
+    // saveId: the save attribute's id, for a roll in that place (hexmarch-roll check="save" key="me.ab.con.saveId");
+    // save is its name.
+    ab: Object.fromEntries(v.abilities.map((a) => [a.id, { id: a.id, name: a.name, score: a.score, save: a.save, saveId: saveIdOf(a.id), threshold: a.threshold }])),
     tal: Object.fromEntries(v.talents.map((t) => [t.id, { id: t.id, name: t.name, threshold: t.threshold, expert: !!t.expert }])),
     abilities: v.abilities.map((a) => ({ id: a.id, name: a.name, short: a.short, score: a.score, save: a.save, threshold: a.threshold })),
     talents: v.talents.map((t) => ({ id: t.id, name: t.name, label: t.name + (t.expert ? '*' : ''), threshold: t.threshold, use: t.use, ability: t.ability })),

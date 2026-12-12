@@ -1,10 +1,7 @@
 <script lang="ts">
   import { canShare, mailLink, share, textLink } from '../lib/compose';
   import { isEmail } from '../lib/invitations';
-  import { entriesOf, preparedOf, slotCasts } from '../lib/resources';
-  import { usePool } from '../lib/use';
-  import { classLevel, meOf } from '../lib/character';
-  import type { Preparation } from '../lib/sheet';
+  import { prepCasts, usePrep } from '../lib/prep';
   import { app } from '../lib/app.svelte';
   import { layoutMods, layoutRoll, rollEntry } from '../lib/layout/roll';
   import type { Check } from '../lib/layout/parse';
@@ -34,27 +31,9 @@
   let jsonText = $state<string | null>(null);
   let tab = $state<'log' | 'backup'>('log');
 
-  // Use a preparation (as the cast chosen by holding it, else its default: the first it can be cast as), or
-  // prepare a spent one again (it keeps its slot).
+  // Use or prepare again a preparation (the card's and the paper sheet's prepare buttons).
   function togglePrep(i: number, castName?: string) {
-    const prep = active && preparedOf(active.rules.getClass(active.classId));
-    const p = prep ? entriesOf<Preparation>(active.data.resources, prep.pool.id)[i] : undefined;
-    if (!p || !prep) return;
-    if (p.spent) {
-      p.spent = false;
-      app.persist();
-      app.notify(`Prepared: ${p.magic || p.tag || prep.pool.label.toLowerCase()}`);
-      return;
-    }
-    const me = meOf(active);
-    const casts = slotCasts(active.rules, prep.list, prep.pool, p, me);
-    const cast = (castName ? casts.find((m) => m.magic === castName) : undefined) ?? casts[0];
-    // The pool's "use" procedure (rules) rolls and says whether it is spent.
-    const r = usePool(active.rules, active.name, prep.pool, { magic: cast?.magic ?? p.magic, ref: cast?.ref ?? p.ref, circle: cast?.circle ?? p.circle, tag: p.tag }, classLevel(active, prep.owner), me);
-    if (r.spend) p.spent = true;
-    app.persist();
-    if (r.log) void app.record(r.log);
-    else app.notify(`Used: ${cast?.magic || p.magic || prep.pool.label.toLowerCase()}`);
+    if (active) usePrep(active, i, castName);
   }
 
   async function setPortrait(file: File) {
@@ -267,7 +246,7 @@
     </label>
   {/snippet}
   {#if showSheet && lay && paperScope}
-    <PaperPages {lay} scope={paperScope} bind:side={page} pager={false} frame={{ roll: paperRoll, modifiers: (check) => layoutMods(active!.rules, check), actions: {}, go, edit: paperEdit, portrait: paperPortrait }} />
+    <PaperPages {lay} scope={paperScope} bind:side={page} pager={false} frame={{ roll: paperRoll, modifiers: (check) => layoutMods(active!.rules, check), actions: { prep: (i, cast) => togglePrep(Number(i), cast) }, choices: { prep: (i) => prepCasts(view!, Number(i)) }, go, edit: paperEdit, portrait: paperPortrait }} />
   {:else}
     <Postcard bind:this={card} {view} layout="carousel" onroll={roll} onpage={(i) => (page = i)} onportraitfile={setPortrait} ongo={go} onprep={togglePrep} />
   {/if}
