@@ -12,14 +12,15 @@ interface Editable {
 function editables(c: Character): Record<string, Editable> {
   return {
     // Current HP is max HP minus damage taken (plus temporary HP effects), so a change is a change to the damage.
-    'd.hp': { label: 'Hit points', set: (n) => { c.state.damage = Math.max(0, Math.min(2 * c.sheet.hp(), c.state.damage - (n - c.hp))); } }
+    'd.hp': { label: 'Hit points', set: (n) => { c.state.damage = Math.max(0, Math.min(2 * c.sheet.hp(), c.state.damage - (n - c.hp))); } },
+    'd.xpNow': { label: 'Experience', set: (n) => { c.data.class.xp = Math.max(0, n); } }
   };
 }
 
 // What a layout frame's `edit` gets: `save` stores the change, `record` puts a roll-and-change roll in the log.
 export function characterEdits(c: Character, save: () => void, record: (e: LogEntry) => void) {
   const all = editables(c);
-  const current: Record<string, () => number> = { 'd.hp': () => c.hp };
+  const current: Record<string, () => number> = { 'd.hp': () => c.hp, 'd.xpNow': () => c.data.class.xp };
   return {
     can: (key: string) => key in all,
     set: (key: string, value: number) => {

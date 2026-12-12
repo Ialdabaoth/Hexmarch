@@ -9,7 +9,7 @@
   import PrepPicker from './PrepPicker.svelte';
   import { characterEdits } from '../lib/layout/edits';
   import { app } from '../lib/app.svelte';
-  import XpEditor from './XpEditor.svelte';
+  import XpPanel from './XpPanel.svelte';
 
   // A quick popup over the card (Heph 2026-12-09): the module's layout/quick-<name>.html, holding the Companion's own
   // pickers as widgets, with a link on to the full editor at the deep link's panel or spot.
@@ -28,7 +28,7 @@
   let edit = $derived(characterEdits(c, () => app.persist(), (e) => void app.record(e)));
 </script>
 
-{#snippet xpEditor()}<XpEditor character={c} inline {onclose} />{/snippet}
+{#snippet levelup()}<XpPanel character={c} />{/snippet}
 <!-- A rules slot (hexmarch-slot): a worn item's picker, or the one for hands and armor. -->
 {#snippet slotPicker(id: string)}
   {#if c.rules.slot(id)?.holds === 'item'}<EquipPicker character={c} slot={id} inline {onclose} />{:else}<GearPicker character={c} slot={id} inline {onclose} />{/if}
@@ -40,7 +40,7 @@
     <LayoutNodes
       nodes={lay.surfaces[`quick-${quick}`] ?? []}
       {scope}
-      frame={{ actions: {}, value, edit, close: onclose, slot: slotPicker, widgets: { 'xp-editor': xpEditor, 'prep-picker': prepPicker } }}
+      frame={{ actions: {}, value, edit, close: onclose, slot: slotPicker, widgets: { levelup, 'prep-picker': prepPicker } }}
     />
     <button class="ghost full" onclick={onfull}>Full editor ›</button>
   </div>

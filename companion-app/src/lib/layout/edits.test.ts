@@ -24,5 +24,9 @@ describe('layout edits (the ruleset builds its own HP popup, Heph 2026-12-12)', 
     expect(log[1].label).toBe('Hit points');
     expect(c.state.damage).toBe(0);
     expect(saved).toBe(3);
+    edit.set('d.xpNow', 4);
+    expect(c.data.class.xp).toBe(4);
+    edit.set('d.xpNow', -2);
+    expect(c.data.class.xp).toBe(0);
   });
 });

@@ -34,6 +34,8 @@ export type LNode =
   | ({ t: 'field'; key: string; label?: string; focus: boolean } & Common)
   // Closes the quick popup it sits in.
   | ({ t: 'close'; children: LNode[] } & Common)
+  // Opens the picker for one of the rules' slots (a hand, armor); off disables it.
+  | ({ t: 'pick'; slot: string; off?: string; children: LNode[] } & Common)
   // from: start at that entry (0-based), so a later page can carry on where a fixed form ran out of lines.
   | ({ t: 'each'; list: string; as: string; from?: number; max?: number; min?: number; more?: string; children: LNode[] } & Common)
   // over: true when the list has more than that many entries (a fixed form overflowing).
@@ -54,7 +56,7 @@ export type LNode =
   // out, the slot the quick popup was opened for (the link's key).
   | ({ t: 'slot'; name?: string } & Common);
 
-export const VERBS = ['roll', 'prepare', 'add', 'set', 'close'];
+export const VERBS = ['roll', 'prepare', 'add', 'set', 'close', 'pick'];
 export const PLAIN = new Set(['div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'small', 'b', 'i', 'br', 'hr', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'header', 'footer', 'section']);
 const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget', 'hexmarch-anchor', 'hexmarch-slot', 'hexmarch-field']);
 // The Companion's own rolls; any other check is one the rules name (rules.json "checks": "save", "skill"), a single
@@ -66,12 +68,12 @@ const RULES_CHECK = /^[a-z][a-z0-9-]*$/;
 // pickers are reached by deep links (hexmarch-go) instead. On paper they are plain text.
 export const ACTIONS = ['prep'] as const;
 export type Action = (typeof ACTIONS)[number];
-// The Companion's own editors a screen layout can place (hexmarch-widget name="…"). They are app features, not rules:
-// status = HP, armor, carry and conditions; hands = what each hand holds and the damage roll; magic = preparations;
-// features = XP, level-up and class features; gear = inventory, magic items and notes; retinue = followers.
-// The editors a quick popup holds: xp-editor and prep-picker (the circle the link's key names). Slots
-// (hands, armor, worn items) have their own element, hexmarch-slot.
-export const WIDGETS = ['status', 'hands', 'magic', 'features', 'gear', 'retinue', 'xp-editor', 'prep-picker'] as const;
+// The Companion's own editors a layout can place (hexmarch-widget name="…"), for what the layout pieces can't build
+// yet (Heph 2026-12-12: move everything we can to the ruleset): effects = temporary boosts; levelup = the Level up
+// button, its steps and taking a second class; magic = lists and preparations; gear = inventory, magic items and notes;
+// retinue = followers; prep-picker = what fills a prepared slot (the circle the link's key names). Slots (hands,
+// armor, worn items) have their own element, hexmarch-slot, and verb="pick".
+export const WIDGETS = ['effects', 'levelup', 'magic', 'gear', 'retinue', 'prep-picker'] as const;
 export type Widget = (typeof WIDGETS)[number];
 
 const KEY = /^[a-zA-Z][\w]*(\.[\w]+)*$/;
@@ -199,6 +201,12 @@ function node(tag: Tag, children: LNode[]): LNode {
         return { t: 'edit', op: 'set', key: key(tag, 'key'), to, children, ...common(tag, ['verb', 'key', 'to']) };
       }
       if (verb === 'close') return { t: 'close', children, ...common(tag, ['verb']) };
+      if (verb === 'pick') {
+        const slot = attrs.slot ?? '';
+        if (!/^[A-Za-z][\w-]*$/.test(slot)) throw new LayoutError(`line ${tag.line}: verb="pick" needs slot="…", a slot id from the rules`);
+        const off = key(tag, 'off', false);
+        return { t: 'pick', slot, ...(off ? { off } : {}), children, ...common(tag, ['verb', 'slot', 'off']) };
+      }
       throw new LayoutError(`line ${tag.line}: verb is one of ${VERBS.join(', ')}`);
     }
     case 'hexmarch-action': {

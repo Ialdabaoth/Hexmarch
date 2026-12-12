@@ -30,6 +30,8 @@
     edit?: { can: (key: string) => boolean; set: (key: string, value: number) => void; roll?: (key: string, dice: string, label?: string) => void };
     // Closes the quick popup (hexmarch-do verb="close").
     close?: () => void;
+    // Opens the picker for a rules slot (hexmarch-do verb="pick"): the slot's id.
+    pick?: (slot: string) => void;
     // Folding panels (hexmarch-panel) on the screen; without it a panel is a plain section, always open.
     panels?: { open: (name: string) => boolean; toggle: (name: string, open: boolean) => void };
   }
@@ -105,6 +107,8 @@
   {:else if n.t === 'field'}
     <input type="number" inputmode="numeric" class={classes(n, 'field') || undefined} title={tip(n)} aria-label={n.label} value={num(n.key)} disabled={!frame.edit?.can(n.key)} use:selectOnOpen={n.focus}
       onchange={(e) => { const v = Math.round(+(e.currentTarget as HTMLInputElement).value); if (Number.isFinite(v)) frame.edit?.set(n.key, v); }} />
+  {:else if n.t === 'pick'}
+    <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.pick || (!!n.off && truthy(lookup(scope, n.off)))} onclick={() => frame.pick?.(n.slot)}><Self nodes={n.children} {scope} {frame} /></button>
   {:else if n.t === 'close'}
     <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.close} onclick={() => frame.close?.()}><Self nodes={n.children} {scope} {frame} /></button>
   {:else if n.t === 'each'}

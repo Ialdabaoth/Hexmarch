@@ -27,12 +27,12 @@ describe('layout markup', () => {
   });
 
   it('reads screen panels, widgets and tooltips (the screen sheet is the module layout, Heph 2026-12-09)', () => {
-    const nodes = parseLayout(`<hexmarch-panel name="abilities"><h2>Abilities</h2><hexmarch-roll check="save" key="a.save" hexmarch-title="a.hint">x</hexmarch-roll><hexmarch-widget name="status"></hexmarch-widget></hexmarch-panel>`);
+    const nodes = parseLayout(`<hexmarch-panel name="abilities"><h2>Abilities</h2><hexmarch-roll check="save" key="a.save" hexmarch-title="a.hint">x</hexmarch-roll><hexmarch-widget name="effects"></hexmarch-widget></hexmarch-panel>`);
     expect(nodes[0]).toMatchObject({ t: 'panel', name: 'abilities' });
     const panel = nodes[0] as Extract<(typeof nodes)[0], { t: 'panel' }>;
     expect(panel.children.map((n) => n.t)).toEqual(['el', 'roll', 'widget']);
     expect(panel.children[1]).toMatchObject({ title: 'a.hint' });
-    expect(panel.children[2]).toMatchObject({ t: 'widget', name: 'status' });
+    expect(panel.children[2]).toMatchObject({ t: 'widget', name: 'effects' });
     expect(keysIn(nodes).map((k) => k.key)).toEqual(['a.save', 'a.hint']);
     for (const b of ['<hexmarch-widget name="console"></hexmarch-widget>', '<hexmarch-panel>x</hexmarch-panel>', '<div hexmarch-title="a b">x</div>']) expect(() => parseLayout(b), b).toThrow(LayoutError);
   });
@@ -54,6 +54,8 @@ describe('layout markup', () => {
     expect(kinds).toEqual(['number', 'value', 'value', 'dice', 'dice']);
     expect(parseLayout(`<hexmarch-do verb="set" key="d.hp" to="d.hpMax">x</hexmarch-do>`)[0]).toMatchObject({ t: 'edit', op: 'set', to: 'd.hpMax' });
     expect(parseLayout(`<hexmarch-do verb="close">Done</hexmarch-do>`)[0]).toMatchObject({ t: 'close' });
+    expect(parseLayout(`<hexmarch-do verb="pick" slot="off" off="d.mainHeavy">x</hexmarch-do>`)[0]).toMatchObject({ t: 'pick', slot: 'off', off: 'd.mainHeavy' });
+    expect(() => parseLayout(`<hexmarch-do verb="pick">x</hexmarch-do>`)).toThrow(/slot=/);
     for (const by of ['0', '', 'd6 d6', '1d6+{nope nope}']) expect(() => parseLayout(`<hexmarch-do verb="add" key="d.hp" by="${by}">x</hexmarch-do>`)).toThrow(/by=/);
     expect(() => parseLayout(`<hexmarch-do verb="set" key="d.hp" to="max hp">x</hexmarch-do>`)).toThrow(/to=/);
   });

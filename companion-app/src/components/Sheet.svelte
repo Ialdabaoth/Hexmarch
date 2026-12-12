@@ -4,11 +4,10 @@
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
   import {
-    carrying, equipment, hitDieLabel, meOf,
+    hitDieLabel, meOf,
     type Character
   } from '../lib/character';
-  import { twoHandsOnly } from '../lib/gear';
-  import { damageRoll, type DamagePart } from '../lib/checks';
+  import { characterEdits } from '../lib/layout/edits';
   import { sheetView } from '../lib/render';
   import { layoutFor } from '../lib/layout/layouts';
   import { sheetScope } from '../lib/layout/sheet-scope';
@@ -107,21 +106,8 @@
     }
   }
 
-  async function rollDamage(label: string, parts: DamagePart[]) {
-    if (!c) return;
-    try {
-      await app.record(damageRoll({ who: c.name, label, parts }));
-    } catch (e) {
-      app.notify((e as Error).message);
-    }
-  }
-
-  function adjustHp(delta: number) {
-    if (!c) return;
-    // Damage taken is what the sheet records; HP is max minus damage.
-    c.state.damage = Math.max(0, Math.min(2 * c.sheet.hp(), c.state.damage - delta));
-    save();
-  }
+  // The values the module's screen layout may change (its HP and XP controls).
+  let edit = $derived(c ? characterEdits(c, save, (e) => void app.record(e)) : undefined);
 
   let pickingGear = $state<string | null>(null);
 
@@ -154,8 +140,6 @@
 <svelte:head>{#if lay?.css}{@html `<style data-layout="${lay.module}">${lay.css}</style>`}{/if}</svelte:head>
 
 {#if c && cls}
-  {@const carry = carrying(c)}
-  {@const gear = equipment(c)}
   <div class="row">
     <button class="ghost" onclick={() => (app.view = { name: 'list' })}>‹ Card</button>
   </div>
@@ -185,75 +169,9 @@
   </div>
 
 
-  {#snippet status(_value?: unknown)}
-  <section class="card">
-    <div class="grid2 vitals">
-      <div>
-        <div class="small muted">Hit points</div>
-        <div class="row hp">
-          <button onclick={() => adjustHp(-1)} aria-label="Lose 1 HP">−</button>
-          <strong>{c.hp}<span class="muted">/{c.sheet.hp()}</span></strong>
-          <button onclick={() => adjustHp(1)} aria-label="Heal 1 HP">+</button>
-        </div>
-      </div>
-      <button class="pickbox" onclick={() => (pickingGear = c!.rules.armorSlot?.id ?? null)}>
-        <span class="small muted">Armor</span>
-        <strong>{gear.defense || '—'}</strong>
-        <span class="small">{gear.worn?.name ?? 'None worn'}</span>
-      </button>
-    </div>
-  </section>
-  <h3>Carry</h3>
-  <div class="carry">
-    <strong class="card" class:over={carry.encumbered}>{carry.load} / {carry.capacity}</strong>
-    <span class="small muted">({carry.state ?? (carry.next ? `${carry.next.label} past ${carry.next.at}` : '')})</span>
-  </div>
-  <Effects character={c!} />
-  {/snippet}
-
-  {#snippet hands(_value?: unknown)}
-  <div class="grid2 hands">
-    <button class="pickbox" onclick={() => (pickingGear = c!.rules.handSlots[0]?.id ?? null)}>
-      <span class="small muted">{c!.rules.handSlots[0]?.label}</span>
-      <strong>{gear.main?.name ?? c!.rules.handSlots[0]?.empty}</strong>
-    </button>
-    <button class="pickbox" disabled={twoHandsOnly(c!.rules, gear.main)} onclick={() => (pickingGear = c!.rules.handSlots[1]?.id ?? null)}>
-      <span class="small muted">{c!.rules.handSlots[1]?.label}</span>
-      <strong>{gear.bothHands ? c!.rules.handSlots[1]?.both : gear.off?.name ?? c!.rules.handSlots[1]?.empty}</strong>
-    </button>
-  </div>
-  <!-- One attack per distance the hands cover (a melee and a ranged weapon never strike together). -->
-  {#each gear.attacks as a, i (i)}
-    {@const name = a.names.join(' + ') || 'Unarmed'}
-    <div class="row">
-      <button onclick={() => rollDamage(`${name} damage${gear.attacks.length > 1 && a.band ? ` (${a.band})` : ''}`, a.damageParts)}>Damage {a.damage}</button>
-      <span class="small muted">{gear.attacks.length > 1 ? `${name}, ${a.band}: ` : ''}{a.damageTypes}</span>
-    </div>
-  {/each}
-  {#if gear.off?.shield}<p class="small muted">Shield: attacks you see coming are harder.</p>{/if}
-  {/snippet}
-
-  {#snippet features(_value?: unknown)}
-  <XpPanel character={c!} />
-  <ul class="features">
-    {#each cls.features.filter((f) => f.level <= c!.level) as f}
-      <li><strong>{f.name}.</strong> {f.summary}</li>
-    {/each}
-  </ul>
-  <p class="small muted">Training: {cls.martial}.</p>
-  {#if c.sheet.levels().length > 1 || c.sheet.levels()[0]?.training.length}
-    <details>
-      <summary class="small muted">Level history</summary>
-      <ul class="features small">
-        {#each c.sheet.levels() as l}
-          <li>
-            Level {l.level}: {l.level === 1 ? 'started with ' : '+'}{l.hp} HP{l.training.length ? `, trained ${l.training.map((t) => c.rules.skills.find((x) => x.id === t)!.name).join(', ')}` : ''}{l.feat ? `, ${l.feat}` : ''}
-          </li>
-        {/each}
-      </ul>
-    </details>
-  {/if}
-  {/snippet}
+  <!-- What the layout pieces can't build yet (Heph 2026-12-12: everything else is the ruleset's screen.html). -->
+  {#snippet effects(_value?: unknown)}<Effects character={c!} />{/snippet}
+  {#snippet levelup(_value?: unknown)}<XpPanel character={c!} />{/snippet}
 
   {#snippet magic(_value?: unknown)}{#if preparedOf(c!.rules.getClass(c!.classId))}<Magic character={c!} />{/if}<Pools character={c!} />{/snippet}
 
@@ -269,7 +187,7 @@
   <!-- The panels and their order are the module's (layout/screen.html); the widgets are the app's own editors. -->
   {#if lay?.surfaces.screen && scope}
     <div class={lay.scope}>
-      <LayoutNodes nodes={lay.surfaces.screen} {scope} frame={{ roll, modifiers: (check) => layoutMods(c!.rules, check), actions: {}, go: (to) => openAt(to), widgets: { status, hands, magic, features, gear: gearPanel, retinue }, panels: { open: (n) => opened.includes(n), toggle: fold } }} />
+      <LayoutNodes nodes={lay.surfaces.screen} {scope} frame={{ roll, modifiers: (check) => layoutMods(c!.rules, check), actions: {}, go: (to) => openAt(to), widgets: { effects, levelup, magic, gear: gearPanel, retinue }, edit, pick: (slot) => (pickingGear = slot), panels: { open: (n) => opened.includes(n), toggle: fold } }} />
     </div>
   {:else}
     <p class="missing">This ruleset's module has no screen layout (layout/screen.html).</p>
@@ -313,19 +231,7 @@
   .clear { min-height: 28px; padding: 0; }
   .portrait-actions { gap: 0.75rem; }
   .name { font-family: Georgia, serif; font-size: 1.5rem; font-weight: 700; border-color: transparent; background: transparent; padding-left: 0; }
-  .vitals strong { font-size: 1.3rem; font-family: Georgia, serif; }
-  .hp { gap: 0.35rem; flex-wrap: nowrap; }
-  .hp button { min-width: 40px; padding: 0.3rem; }
   .missing { color: var(--muted); }
-  .pickbox { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0.1rem; }
-  .pickbox strong { font-size: 1.2rem; font-family: Georgia, serif; }
-  .pickbox:disabled { opacity: 0.5; }
-  .hands { margin-top: 0.5rem; }
-  .over { color: var(--accent); }
   /* Sub-headings inside a panel (Carry, Effects) sit clear of what's above them. */
   .panel :global(h3) { margin: 0.9rem 0 0.35rem; }
-  .carry { display: flex; align-items: baseline; gap: 0.5rem; }
-  .carry strong { font-size: 1.3rem; font-family: Georgia, serif; margin: 0; padding: 0.4rem 0.9rem; }
-  .features { padding-left: 1.1rem; margin: 0; }
-  .features li { margin-bottom: 0.35rem; }
 </style>
