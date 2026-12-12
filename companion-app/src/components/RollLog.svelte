@@ -10,8 +10,6 @@
 
 {#if app.log.length}
   <div class="row end"><button class="ghost" onclick={() => app.clearLog()}>Clear</button></div>
-{:else}
-  <p class="muted small">Rolls from the dice button and from character sheets show up here.</p>
 {/if}
 <ul class="log">
   {#each app.log as e (e.id)}
