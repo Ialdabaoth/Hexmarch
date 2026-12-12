@@ -217,7 +217,7 @@
 .form.live .tap:disabled { opacity: 1; cursor: default; }
 .form.live .tap:disabled:hover { background: transparent; }
 .form.live .line, .form.live .lines { text-align: left; justify-content: flex-start; }
-.form.live .lines { display: block; }
+.form.live .lines { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
 .form.live .lines .row { width: 100%; }
 .form.live .lines .tap.row { display: flex; }
 .form.live .over { color: var(--accent); }
