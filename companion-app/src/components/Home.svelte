@@ -252,10 +252,10 @@
         </div>
       {/if}
       <div class="row">
-        <button onclick={() => downloadJson('hexmarch-characters.json', exportSheets(app.sheets))} disabled={!app.sheets.length}>Export all (JSON)</button>
-        <button onclick={() => fileInput?.click()}>Import JSON</button>
+        <button onclick={() => downloadJson('hexmarch-characters.json', exportSheets(app.sheets))} disabled={!app.sheets.length}>Export All</button>
+        <button onclick={() => fileInput?.click()}>Import</button>
         <input bind:this={fileInput} type="file" accept="application/json,.json" hidden onchange={onImport} />
-        <button onclick={toggleJson}>{jsonText === null ? 'Show JSON (copy / paste)' : 'Hide JSON'}</button>
+        <button onclick={toggleJson}>{jsonText === null ? 'Show JSON' : 'Hide JSON'}</button>
       </div>
       {#if jsonText !== null}
         <textarea class="json" bind:value={jsonText} spellcheck="false" aria-label="Characters as JSON"></textarea>
