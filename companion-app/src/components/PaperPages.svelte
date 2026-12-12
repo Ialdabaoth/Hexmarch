@@ -61,14 +61,20 @@
   .sheets { display: flex; flex-direction: column; gap: 1rem; width: 100%; }
   .sheets.zoom { width: 200%; }
   /* A page is the art at its aspect ratio; values sit on top in % of the page, sized in cqw (a hundredth of its width). */
+  /* Light: the page in the panel colour and its boxes in the card's own paper colour (Heph 2026-12-12: two shades
+     lighter). Dark: the page in the app background and boxes in the panel colour, so light ink stays readable. */
   .paper {
-    --art-paper: var(--card);
+    --art-page: var(--card);
+    --art-paper: #fffdf8;
     --art-ink: var(--ink);
     position: relative; width: 100%; max-width: calc(var(--sheet-w) * 1.25); margin: 0 auto; aspect-ratio: var(--sheet-ar);
-    background: var(--bg); color: var(--ink); container-type: inline-size; overflow: hidden;
+    background: var(--art-page); color: var(--ink); container-type: inline-size; overflow: hidden;
     border: 1px solid var(--line); border-radius: 8px;
   }
   .sheets.zoom .paper { max-width: none; }
+  @media (prefers-color-scheme: dark) {
+    .paper { --art-page: var(--bg); --art-paper: var(--card); }
+  }
   .paper-art, .paper-art :global(svg) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   /* What the art leaves unpainted (SVG's default black) is ink too. */
   .paper-art :global(svg) { fill: var(--art-ink); }
