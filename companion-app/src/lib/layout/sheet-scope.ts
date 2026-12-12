@@ -61,7 +61,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     rulesName: rules.name,
     appName: `${__SUITE_NAME__} Companion`,
     xp: v.xp,
-    // XP as numbers, for a layout's own XP controls (hexmarch-field key="d.xpNow").
+    // XP as numbers, for a layout's own XP controls (hexmarch-field key="me.xpNow").
     xpNow: v.c.xp,
     xpNext: xpToNext(v.c),
     hp: v.c.hp,
@@ -72,7 +72,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     attacks: v.attacks,
     // The sheet's Run Speed box is the ruleset's dash speed.
     carry: { load: v.carry.load, capacity: v.carry.capacity, threshold: v.carry.threshold, encumbered: v.carry.encumbered, run: v.carry.dash, state: v.carry.state ?? (v.carry.next ? `${v.carry.next.label} past ${v.carry.next.at}` : '') },
-    // Each rules slot's label, by id (d.slotLabel.main), and whether the off hand holds a shield.
+    // Each rules slot's label, by id (me.slotLabel.main), and whether the off hand holds a shield.
     slotLabel: Object.fromEntries(rules.slots.map((sl) => [sl.id, sl.label ?? sl.id])),
     shield: !!g.off?.shield,
     // The rules' hand slots name what's empty and what a weapon in both hands leaves in the off hand.
@@ -81,22 +81,22 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     bothHands: g.bothHands,
     offName: g.bothHands ? rules.handSlots[1]?.both ?? '' : g.off?.name ?? (v.live ? rules.handSlots[1]?.empty ?? '' : ''),
     // The off hand's note: a shield, or the word the rules' attack gives it while it attacks with the main hand
-    // ("+d6"). A weapon there that attacks on its own (a crossbow beside a sword) has its own roll (d.slotAttacks.off).
+    // ("+d6"). A weapon there that attacks on its own (a crossbow beside a sword) has its own roll (me.slotAttacks.off).
     offNote: g.off ? (g.off.shield ? g.off.type : g.attacks.find((a) => offSlot && a.notes[offSlot.id])?.notes[offSlot!.id] ?? '') : '',
-    // For each slot, the first attack that uses that slot alone (d.slotAttacks.off: id, damage, band), if it isn't
+    // For each slot, the first attack that uses that slot alone (me.slotAttacks.off: id, damage, band), if it isn't
     // the first attack (the card's main damage roll).
     slotAttacks: Object.fromEntries(rules.slots.map((sl) => {
       const i = g.attacks.findIndex((a, n) => n > 0 && a.uses.length === 1 && a.uses[0] === sl.id && !g.attacks[0].uses.includes(sl.id));
       return [sl.id, i < 0 ? { id: 0, damage: '', band: '' } : { id: i, damage: g.attacks[i].damage, band: g.attacks[i].band }];
     })),
-    // Every attack, nearest first (d.attackList: band, names, damage; roll check="damage" key=id).
+    // Every attack, nearest first (me.attackList: band, names, damage; roll check="damage" key=id).
     attackList: g.attacks.map((a, i) => ({ id: i, band: a.band, names: a.names.join(' + ') || (mainSlot?.empty ?? ''), damage: a.damage, types: a.damageTypes })),
     damage: g.damage,
     // What a damage roll on the card rolls: the main hand's weapon.
     mainDamage: 'main',
     // The rules' attribute groups by id (each group="abilities"), and a group laid out by a declared field as
-    // columns (d.columns.skills: one column per ability, its skills underneath).
-    // The rules' checks by name, for headings (d.checks.save.dice: "d20").
+    // columns (me.columns.skills: one column per ability, its skills underneath).
+    // The rules' checks by name, for headings (me.checks.save.dice: "d20").
     checks: rules.checks,
     // Whether any skill is this class's expertise (the "*" note).
     expertise: v.groups.some((g) => g.items.some((a) => a.expert)),
@@ -115,7 +115,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
         return [g.group, heads.map((h) => ({ ...(h ?? { id: '', label: '', short: '', shown: '' }), items: g.items.filter((a) => (a.ref[by]?.id ?? '') === (h?.id ?? '')).map((a) => ({ ...a, label: a.label + (a.expert ? '*' : '') })) }))];
       })
     ),
-    // The same, by id, for a form that puts each ability or talent in its own place (d.ab.con.save, d.tal.lore.threshold).
+    // The same, by id, for a form that puts each ability or talent in its own place (me.ab.con.save, me.tal.lore.threshold).
     ab: Object.fromEntries(v.abilities.map((a) => [a.id, { name: a.name, score: a.score, save: a.save, threshold: a.threshold }])),
     tal: Object.fromEntries(v.talents.map((t) => [t.id, { name: t.name, threshold: t.threshold, expert: !!t.expert }])),
     abilities: v.abilities.map((a) => ({ id: a.id, name: a.name, short: a.short, score: a.score, save: a.save, threshold: a.threshold })),
@@ -145,7 +145,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     prepMore: prepLines.length > prepShown ? `+${prepLines.length - prepShown} more` : '',
     cardItems: inv.items.slice(0, 5).map((i) => ({ label: itemLabel(i) })),
     cardItemsMore: inv.items.length > 5 ? `+${inv.items.length - 5} more` : '',
-    // What each worn slot holds, by slot id (d.worn.ringR).
+    // What each worn slot holds, by slot id (me.worn.ringR).
     worn: Object.fromEntries(v.c.rules.itemSlots.map((s) => [s.id, inv.items.find((i) => i.id === inv.equipped[s.id])?.name ?? ''])),
     equipped: v.c.rules.itemSlots.map((s) => ({ id: s.id, label: s.label, name: inv.items.find((i) => i.id === inv.equipped[s.id])?.name ?? '' })),
     weapons: inv.weapons.map((w) => ({
@@ -166,5 +166,5 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
       notes: [f.traits.join(', '), f.notes].filter(Boolean).join('. ')
     }))
   };
-  return { stats: parts.stats, gear: parts.gear, knowledge: parts.knowledge, flavor: parts.flavor, d, frame: { ...frame } };
+  return { stats: parts.stats, gear: parts.gear, knowledge: parts.knowledge, flavor: parts.flavor, me: d, frame: { ...frame } };
 }

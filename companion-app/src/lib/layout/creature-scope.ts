@@ -63,7 +63,7 @@ export function creatureScope(m: PrintMonster, rules: Ruleset): Scope {
     // The book's own words where the bestiary gives them, else the one-line summary.
     text: m.text ?? m.summary
   };
-  return { d, frame: { live: false, edit: false } };
+  return { me: d, frame: { live: false, edit: false } };
 }
 
 // A creature's text in blocks for a page: paragraphs, and the hit location charts of huge creatures (rows such as

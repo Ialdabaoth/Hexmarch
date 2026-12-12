@@ -14,7 +14,7 @@ export function layoutRoll(v: SheetView, check: Check, value: unknown, o: { labe
     return typeof value === 'number' ? { kind: 'check', label: o.label ?? 'Attack', dice: v.c.rules.throwDice('attack'), threshold: value, attack: true, mod } : undefined;
   }
   if (check === 'damage') {
-    // key "main" (or none) = the first attack; a number = that attack (d.attackList ids).
+    // key "main" (or none) = the first attack; a number = that attack (me.attackList ids).
     const a = v.gear.attacks[typeof value === 'number' ? value : 0] ?? v.gear.attacks[0];
     const name = a.names.join(' + ') || 'Unarmed';
     return { kind: 'damage', label: `${name} damage${v.gear.attacks.length > 1 && a.band ? ` (${a.band})` : ''}`, parts: a.damageParts };

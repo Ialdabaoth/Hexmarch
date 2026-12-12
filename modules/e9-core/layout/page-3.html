@@ -1,30 +1,30 @@
 <!-- E9 full sheet, page 3: class features, level history, and whatever didn't fit on the form's lines. -->
 <section class="pg sec">
-  <h2 class="h2"><hexmarch-value key="d.cls.name"></hexmarch-value> <small><hexmarch-value key="d.cls.book"></hexmarch-value> p. <hexmarch-value key="d.cls.page"></hexmarch-value></small></h2>
+  <h2 class="h2"><hexmarch-value key="me.cls.name"></hexmarch-value> <small><hexmarch-value key="me.cls.book"></hexmarch-value> p. <hexmarch-value key="me.cls.page"></hexmarch-value></small></h2>
   <ul class="list features">
-    <hexmarch-each list="d.features" as="f"><li><b><hexmarch-value key="f.name"></hexmarch-value>.</b> <hexmarch-value key="f.text"></hexmarch-value></li></hexmarch-each>
+    <hexmarch-each list="me.features" as="f"><li><b><hexmarch-value key="f.name"></hexmarch-value>.</b> <hexmarch-value key="f.text"></hexmarch-value></li></hexmarch-each>
   </ul>
-  <hexmarch-if key="d.cls.martial"><p class="small"><hexmarch-value key="d.cls.martial"></hexmarch-value>.</p></hexmarch-if>
+  <hexmarch-if key="me.cls.martial"><p class="small"><hexmarch-value key="me.cls.martial"></hexmarch-value>.</p></hexmarch-if>
 </section>
-<hexmarch-if key="d.levels">
+<hexmarch-if key="me.levels">
   <section class="pg sec"><h2 class="h2">Level history</h2>
     <table class="tbl"><tbody>
-      <hexmarch-each list="d.levels" as="l"><tr><th>Level <hexmarch-value key="l.level"></hexmarch-value></th><td>+<hexmarch-value key="l.hp"></hexmarch-value> HP</td><td><hexmarch-value key="l.trained"></hexmarch-value></td><td class="use"><hexmarch-value key="l.feat"></hexmarch-value></td></tr></hexmarch-each>
+      <hexmarch-each list="me.levels" as="l"><tr><th>Level <hexmarch-value key="l.level"></hexmarch-value></th><td>+<hexmarch-value key="l.hp"></hexmarch-value> HP</td><td><hexmarch-value key="l.trained"></hexmarch-value></td><td class="use"><hexmarch-value key="l.feat"></hexmarch-value></td></tr></hexmarch-each>
     </tbody></table>
   </section>
 </hexmarch-if>
-<hexmarch-if key="d.items" over="34">
+<hexmarch-if key="me.items" over="34">
   <section class="pg sec"><h2 class="h2">Backpack <small>(continued)</small></h2>
-    <ul class="list items"><hexmarch-each list="d.items" as="i" from="34"><li><hexmarch-value key="i.label"></hexmarch-value></li></hexmarch-each></ul>
+    <ul class="list items"><hexmarch-each list="me.items" as="i" from="34"><li><hexmarch-value key="i.label"></hexmarch-value></li></hexmarch-each></ul>
   </section>
 </hexmarch-if>
-<hexmarch-if key="d.book" over="17">
+<hexmarch-if key="me.book" over="17">
   <section class="pg sec"><h2 class="h2">Spellbook <small>(continued)</small></h2>
-    <ul class="list"><hexmarch-each list="d.book" as="b" from="17"><li><hexmarch-value key="b.circle"></hexmarch-value> <hexmarch-value key="b.magic"></hexmarch-value></li></hexmarch-each></ul>
+    <ul class="list"><hexmarch-each list="me.book" as="b" from="17"><li><hexmarch-value key="b.circle"></hexmarch-value> <hexmarch-value key="b.magic"></hexmarch-value></li></hexmarch-each></ul>
   </section>
 </hexmarch-if>
-<hexmarch-if key="d.followers" over="6">
+<hexmarch-if key="me.followers" over="6">
   <section class="pg sec"><h2 class="h2">Hirelings <small>(continued)</small></h2>
-    <ul class="list"><hexmarch-each list="d.followers" as="f" from="6"><li><b><hexmarch-value key="f.name"></hexmarch-value></b>, <hexmarch-value key="f.kind"></hexmarch-value>, HP <hexmarch-value key="f.hpMax"></hexmarch-value><hexmarch-if key="f.attitude">, <hexmarch-value key="f.attitude"></hexmarch-value></hexmarch-if><hexmarch-if key="f.notes">. <hexmarch-value key="f.notes"></hexmarch-value></hexmarch-if></li></hexmarch-each></ul>
+    <ul class="list"><hexmarch-each list="me.followers" as="f" from="6"><li><b><hexmarch-value key="f.name"></hexmarch-value></b>, <hexmarch-value key="f.kind"></hexmarch-value>, HP <hexmarch-value key="f.hpMax"></hexmarch-value><hexmarch-if key="f.attitude">, <hexmarch-value key="f.attitude"></hexmarch-value></hexmarch-if><hexmarch-if key="f.notes">. <hexmarch-value key="f.notes"></hexmarch-value></hexmarch-if></li></hexmarch-each></ul>
   </section>
 </hexmarch-if>

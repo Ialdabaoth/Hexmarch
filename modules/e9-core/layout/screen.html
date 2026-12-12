@@ -10,29 +10,29 @@
         <div>
           <div class="small muted">Hit points</div>
           <div class="row hp">
-            <hexmarch-do verb="add" key="d.hp" by="-1">&minus;</hexmarch-do>
-            <strong><hexmarch-value key="d.hp"></hexmarch-value><span class="muted">/<hexmarch-value key="d.hpMax"></hexmarch-value></span></strong>
-            <hexmarch-do verb="add" key="d.hp" by="1">+</hexmarch-do>
+            <hexmarch-do verb="add" key="me.hp" by="-1">&minus;</hexmarch-do>
+            <strong><hexmarch-value key="me.hp"></hexmarch-value><span class="muted">/<hexmarch-value key="me.hpMax"></hexmarch-value></span></strong>
+            <hexmarch-do verb="add" key="me.hp" by="1">+</hexmarch-do>
           </div>
         </div>
         <hexmarch-do verb="pick" slot="armor" class="pickbox">
-          <span class="small muted"><hexmarch-value key="d.slotLabel.armor"></hexmarch-value></span>
-          <strong><hexmarch-value key="d.defense"></hexmarch-value></strong>
-          <span class="small"><hexmarch-value key="d.wornName" empty="None worn"></hexmarch-value></span>
+          <span class="small muted"><hexmarch-value key="me.slotLabel.armor"></hexmarch-value></span>
+          <strong><hexmarch-value key="me.defense"></hexmarch-value></strong>
+          <span class="small"><hexmarch-value key="me.wornName" empty="None worn"></hexmarch-value></span>
         </hexmarch-do>
       </div>
     </div>
     <h3>Carry</h3>
     <div class="carry">
-      <strong class="card" hexmarch-class="over:d.carry.encumbered"><hexmarch-value key="d.carry.load"></hexmarch-value> / <hexmarch-value key="d.carry.capacity"></hexmarch-value></strong>
-      <hexmarch-if key="d.carry.state"><span class="small muted">(<hexmarch-value key="d.carry.state"></hexmarch-value>)</span></hexmarch-if>
+      <strong class="card" hexmarch-class="over:me.carry.encumbered"><hexmarch-value key="me.carry.load"></hexmarch-value> / <hexmarch-value key="me.carry.capacity"></hexmarch-value></strong>
+      <hexmarch-if key="me.carry.state"><span class="small muted">(<hexmarch-value key="me.carry.state"></hexmarch-value>)</span></hexmarch-if>
     </div>
     <hexmarch-widget name="effects"></hexmarch-widget>
   </hexmarch-panel>
 
   <!-- Each ability with the save it names; tap rolls the save. Ability checks underneath. -->
   <hexmarch-panel name="abilities">
-    <h2>Abilities and Saves (<hexmarch-value key="d.checks.save.dice"></hexmarch-value>)</h2>
+    <h2>Abilities and Saves (<hexmarch-value key="me.checks.save.dice"></hexmarch-value>)</h2>
     <div class="grid2">
       <hexmarch-each group="abilities" as="a">
         <hexmarch-roll check="save" key="a.save" class="stat">
@@ -41,7 +41,7 @@
         </hexmarch-roll>
       </hexmarch-each>
     </div>
-    <h3>Checks <span class="small muted">(<hexmarch-value key="d.checks.ability.dice"></hexmarch-value> + ability)</span></h3>
+    <h3>Checks <span class="small muted">(<hexmarch-value key="me.checks.ability.dice"></hexmarch-value> + ability)</span></h3>
     <div class="row checks">
       <hexmarch-each group="abilities" as="a">
         <hexmarch-roll check="ability" key="a.id" class="mini" hexmarch-title="a.label"><hexmarch-value key="a.short"></hexmarch-value></hexmarch-roll>
@@ -51,9 +51,9 @@
 
   <!-- One column per ability, its skills underneath. -->
   <hexmarch-panel name="skills">
-    <h2>Skills (<hexmarch-value key="d.checks.skill.dice"></hexmarch-value>)</h2>
+    <h2>Skills (<hexmarch-value key="me.checks.skill.dice"></hexmarch-value>)</h2>
     <div class="talents">
-      <hexmarch-each list="d.columns.skills" as="col">
+      <hexmarch-each list="me.columns.skills" as="col">
         <div class="tcol">
           <span class="thead"><hexmarch-value key="col.short"></hexmarch-value> <hexmarch-value key="col.shown"></hexmarch-value></span>
           <hexmarch-each list="col.items" as="t">
@@ -62,37 +62,37 @@
         </div>
       </hexmarch-each>
     </div>
-    <hexmarch-if key="d.expertise"><p class="small muted">* expertise: easy for this class's specialty (see <hexmarch-page-ref ref="d.cls.page"></hexmarch-page-ref>). Hold any roll and slide up for Easy or down for Hard.</p></hexmarch-if>
+    <hexmarch-if key="me.expertise"><p class="small muted">* expertise: easy for this class's specialty (see <hexmarch-page-ref ref="me.cls.page"></hexmarch-page-ref>). Hold any roll and slide up for Easy or down for Hard.</p></hexmarch-if>
   </hexmarch-panel>
 
   <hexmarch-panel name="attacks">
-    <h2>Attacks (<hexmarch-value key="d.checks.attack.dice"></hexmarch-value>)</h2>
+    <h2>Attacks (<hexmarch-value key="me.checks.attack.dice"></hexmarch-value>)</h2>
     <div class="grid2">
-      <hexmarch-roll check="attack" key="d.attacks.melee" label="Melee attack" class="stat"><span>Melee</span><strong><hexmarch-value key="d.attacks.melee"></hexmarch-value>+</strong></hexmarch-roll>
-      <hexmarch-roll check="attack" key="d.attacks.ranged" label="Ranged attack" class="stat"><span>Ranged</span><strong><hexmarch-value key="d.attacks.ranged"></hexmarch-value>+</strong></hexmarch-roll>
+      <hexmarch-roll check="attack" key="me.attacks.melee" label="Melee attack" class="stat"><span>Melee</span><strong><hexmarch-value key="me.attacks.melee"></hexmarch-value>+</strong></hexmarch-roll>
+      <hexmarch-roll check="attack" key="me.attacks.ranged" label="Ranged attack" class="stat"><span>Ranged</span><strong><hexmarch-value key="me.attacks.ranged"></hexmarch-value>+</strong></hexmarch-roll>
     </div>
     <hexmarch-anchor name="hands"></hexmarch-anchor>
     <div class="grid2 hands">
       <hexmarch-do verb="pick" slot="main" class="pickbox">
-        <span class="small muted"><hexmarch-value key="d.slotLabel.main"></hexmarch-value></span>
-        <strong><hexmarch-value key="d.mainName"></hexmarch-value></strong>
+        <span class="small muted"><hexmarch-value key="me.slotLabel.main"></hexmarch-value></span>
+        <strong><hexmarch-value key="me.mainName"></hexmarch-value></strong>
       </hexmarch-do>
-      <hexmarch-do verb="pick" slot="off" off="d.mainHeavy" class="pickbox">
-        <span class="small muted"><hexmarch-value key="d.slotLabel.off"></hexmarch-value></span>
-        <strong><hexmarch-value key="d.offName"></hexmarch-value></strong>
+      <hexmarch-do verb="pick" slot="off" off="me.mainHeavy" class="pickbox">
+        <span class="small muted"><hexmarch-value key="me.slotLabel.off"></hexmarch-value></span>
+        <strong><hexmarch-value key="me.offName"></hexmarch-value></strong>
       </hexmarch-do>
     </div>
     <!-- One attack per distance the hands cover (a melee and a ranged weapon never strike together). -->
-    <hexmarch-each list="d.attackList" as="a">
+    <hexmarch-each list="me.attackList" as="a">
       <div class="row">
         <hexmarch-roll check="damage" key="a.id">Damage <hexmarch-value key="a.damage"></hexmarch-value></hexmarch-roll>
-        <span class="small muted"><hexmarch-if key="d.attackList" over="1"><hexmarch-value key="a.names"></hexmarch-value>, <hexmarch-value key="a.band"></hexmarch-value>: </hexmarch-if><hexmarch-value key="a.types"></hexmarch-value></span>
+        <span class="small muted"><hexmarch-if key="me.attackList" over="1"><hexmarch-value key="a.names"></hexmarch-value>, <hexmarch-value key="a.band"></hexmarch-value>: </hexmarch-if><hexmarch-value key="a.types"></hexmarch-value></span>
       </div>
     </hexmarch-each>
-    <hexmarch-if key="d.shield"><p class="small muted">Shield: attacks you see coming are harder.</p></hexmarch-if>
+    <hexmarch-if key="me.shield"><p class="small muted">Shield: attacks you see coming are harder.</p></hexmarch-if>
   </hexmarch-panel>
 
-  <hexmarch-if key="d.resources.any">
+  <hexmarch-if key="me.resources.any">
     <hexmarch-panel name="magic">
       <h2>Magic</h2>
       <hexmarch-widget name="magic"></hexmarch-widget>
@@ -101,24 +101,24 @@
 
   <hexmarch-panel name="features">
     <h2>Class features</h2>
-    <hexmarch-each list="d.choices" as="ch">
+    <hexmarch-each list="me.choices" as="ch">
       <p class="small"><strong><hexmarch-value key="ch.label"></hexmarch-value>:</strong> <hexmarch-value key="ch.shown"></hexmarch-value></p>
     </hexmarch-each>
     <div class="row xp">
       <span class="small muted">XP</span>
-      <hexmarch-do verb="add" key="d.xpNow" by="-1">&minus;</hexmarch-do>
-      <strong><hexmarch-value key="d.xpNow"></hexmarch-value> / <hexmarch-value key="d.xpNext"></hexmarch-value></strong>
-      <hexmarch-do verb="add" key="d.xpNow" by="1">+</hexmarch-do>
+      <hexmarch-do verb="add" key="me.xpNow" by="-1">&minus;</hexmarch-do>
+      <strong><hexmarch-value key="me.xpNow"></hexmarch-value> / <hexmarch-value key="me.xpNext"></hexmarch-value></strong>
+      <hexmarch-do verb="add" key="me.xpNow" by="1">+</hexmarch-do>
     </div>
     <hexmarch-widget name="levelup"></hexmarch-widget>
     <ul class="features">
-      <hexmarch-each list="d.features" as="f"><li><strong><hexmarch-value key="f.name"></hexmarch-value>.</strong> <hexmarch-value key="f.summary"></hexmarch-value></li></hexmarch-each>
+      <hexmarch-each list="me.features" as="f"><li><strong><hexmarch-value key="f.name"></hexmarch-value>.</strong> <hexmarch-value key="f.summary"></hexmarch-value></li></hexmarch-each>
     </ul>
-    <hexmarch-if key="d.cls.martial"><p class="small muted">Training: <hexmarch-value key="d.cls.martial"></hexmarch-value>.</p></hexmarch-if>
-    <hexmarch-if key="d.levels" over="1">
+    <hexmarch-if key="me.cls.martial"><p class="small muted">Training: <hexmarch-value key="me.cls.martial"></hexmarch-value>.</p></hexmarch-if>
+    <hexmarch-if key="me.levels" over="1">
       <p class="small muted">Level history</p>
       <ul class="features small">
-        <hexmarch-each list="d.levels" as="l"><li>Level <hexmarch-value key="l.level"></hexmarch-value>: <hexmarch-if key="l.start">started with </hexmarch-if><hexmarch-if key="l.start" not>+</hexmarch-if><hexmarch-value key="l.hp"></hexmarch-value> HP<hexmarch-if key="l.trained">, <hexmarch-value key="l.trained"></hexmarch-value></hexmarch-if><hexmarch-if key="l.feat">, <hexmarch-value key="l.feat"></hexmarch-value></hexmarch-if></li></hexmarch-each>
+        <hexmarch-each list="me.levels" as="l"><li>Level <hexmarch-value key="l.level"></hexmarch-value>: <hexmarch-if key="l.start">started with </hexmarch-if><hexmarch-if key="l.start" not>+</hexmarch-if><hexmarch-value key="l.hp"></hexmarch-value> HP<hexmarch-if key="l.trained">, <hexmarch-value key="l.trained"></hexmarch-value></hexmarch-if><hexmarch-if key="l.feat">, <hexmarch-value key="l.feat"></hexmarch-value></hexmarch-if></li></hexmarch-each>
       </ul>
     </hexmarch-if>
   </hexmarch-panel>

@@ -3,23 +3,23 @@
      Neck = amulet, Feet = boots. The backpack fills two columns of 17. Whatever doesn't fit carries on to page 3. -->
 <div class="form">
   <div class="lines x-slots">
-    <div class="row"><hexmarch-value key="d.worn.ringR"></hexmarch-value></div>
-    <div class="row"><hexmarch-value key="d.worn.ringL"></hexmarch-value></div>
-    <div class="row"><hexmarch-value key="d.worn.belt"></hexmarch-value></div>
-    <div class="row"><hexmarch-value key="d.worn.crown"></hexmarch-value></div>
-    <div class="row"><hexmarch-value key="d.worn.amulet"></hexmarch-value></div>
-    <div class="row"><hexmarch-value key="d.worn.boots"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="me.worn.ringR"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="me.worn.ringL"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="me.worn.belt"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="me.worn.crown"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="me.worn.amulet"></hexmarch-value></div>
+    <div class="row"><hexmarch-value key="me.worn.boots"></hexmarch-value></div>
   </div>
   <div class="lines x-hirelings">
-    <hexmarch-each list="d.followers" as="f" max="6"><div class="row"><b><hexmarch-value key="f.name"></hexmarch-value></b>, <hexmarch-value key="f.kind"></hexmarch-value>, HP <hexmarch-value key="f.hpMax"></hexmarch-value><hexmarch-if key="f.attitude">, <hexmarch-value key="f.attitude"></hexmarch-value></hexmarch-if><hexmarch-if key="f.notes"><span class="note">. <hexmarch-value key="f.notes"></hexmarch-value></span></hexmarch-if></div></hexmarch-each>
+    <hexmarch-each list="me.followers" as="f" max="6"><div class="row"><b><hexmarch-value key="f.name"></hexmarch-value></b>, <hexmarch-value key="f.kind"></hexmarch-value>, HP <hexmarch-value key="f.hpMax"></hexmarch-value><hexmarch-if key="f.attitude">, <hexmarch-value key="f.attitude"></hexmarch-value></hexmarch-if><hexmarch-if key="f.notes"><span class="note">. <hexmarch-value key="f.notes"></hexmarch-value></span></hexmarch-if></div></hexmarch-each>
   </div>
   <div class="lines x-book">
-    <hexmarch-each list="d.book" as="b" max="17"><div class="row"><span class="tag"><hexmarch-value key="b.circle"></hexmarch-value></span> <hexmarch-value key="b.magic"></hexmarch-value></div></hexmarch-each>
+    <hexmarch-each list="me.book" as="b" max="17"><div class="row"><span class="tag"><hexmarch-value key="b.circle"></hexmarch-value></span> <hexmarch-value key="b.magic"></hexmarch-value></div></hexmarch-each>
   </div>
   <div class="lines x-pack">
-    <hexmarch-each list="d.items" as="i" max="17"><div class="row"><hexmarch-value key="i.label"></hexmarch-value></div></hexmarch-each>
+    <hexmarch-each list="me.items" as="i" max="17"><div class="row"><hexmarch-value key="i.label"></hexmarch-value></div></hexmarch-each>
   </div>
   <div class="lines x-pack2">
-    <hexmarch-each list="d.items" as="i" from="17" max="17"><div class="row"><hexmarch-value key="i.label"></hexmarch-value></div></hexmarch-each>
+    <hexmarch-each list="me.items" as="i" from="17" max="17"><div class="row"><hexmarch-value key="i.label"></hexmarch-value></div></hexmarch-each>
   </div>
 </div>

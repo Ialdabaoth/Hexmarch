@@ -2,7 +2,7 @@
 <div class="face back">
   <!-- One column per ability, its three skills underneath. -->
   <div class="talents">
-    <hexmarch-each list="d.columns.skills" as="col">
+    <hexmarch-each list="me.columns.skills" as="col">
       <div class="tcol">
         <hexmarch-each list="col.items" as="t">
           <hexmarch-roll check="skill" key="t.id" class="tal"><span><hexmarch-value key="t.label"></hexmarch-value></span><b><hexmarch-value key="t.shown"></hexmarch-value></b></hexmarch-roll>
@@ -22,10 +22,10 @@
       </div>
     </div>
     <div>
-      <hexmarch-if key="d.magic.prepared">
-        <h2 class="h2"><hexmarch-value key="d.magic.prepared"></hexmarch-value></h2>
+      <hexmarch-if key="me.magic.prepared">
+        <h2 class="h2"><hexmarch-value key="me.magic.prepared"></hexmarch-value></h2>
         <ul class="list">
-          <hexmarch-each list="d.prepLines" as="p">
+          <hexmarch-each list="me.prepLines" as="p">
             <hexmarch-if key="frame.edit">
               <hexmarch-if key="p.filled">
                 <li class="tagged"><span class="tag circle"><hexmarch-value key="p.tag"></hexmarch-value></span><hexmarch-action do="prep" key="p.i" off="p.off" class="prep" hexmarch-class="spent:p.spent"><hexmarch-if key="p.spent"><span class="act">Prepare</span></hexmarch-if><span class="what"><hexmarch-value key="p.magic"></hexmarch-value></span></hexmarch-action></li>
@@ -38,21 +38,21 @@
               <li hexmarch-class="muted:p.empty"><hexmarch-value key="p.text"></hexmarch-value></li>
             </hexmarch-if>
           </hexmarch-each>
-          <hexmarch-if key="d.prepMore"><li class="muted"><hexmarch-value key="d.prepMore"></hexmarch-value></li></hexmarch-if>
+          <hexmarch-if key="me.prepMore"><li class="muted"><hexmarch-value key="me.prepMore"></hexmarch-value></li></hexmarch-if>
         </ul>
       </hexmarch-if>
-      <hexmarch-if key="d.magic.prepared" not>
+      <hexmarch-if key="me.magic.prepared" not>
         <h2 class="h2">Gear</h2>
         <ul class="list">
-          <hexmarch-each list="d.cardItems" as="i"><li><hexmarch-value key="i.label"></hexmarch-value></li></hexmarch-each>
-          <hexmarch-if key="d.cardItemsMore"><li class="muted"><hexmarch-value key="d.cardItemsMore"></hexmarch-value></li></hexmarch-if>
+          <hexmarch-each list="me.cardItems" as="i"><li><hexmarch-value key="i.label"></hexmarch-value></li></hexmarch-each>
+          <hexmarch-if key="me.cardItemsMore"><li class="muted"><hexmarch-value key="me.cardItemsMore"></hexmarch-value></li></hexmarch-if>
         </ul>
       </hexmarch-if>
     </div>
     <div>
       <h2 class="h2">Equipped Items</h2>
       <ul class="list">
-        <hexmarch-each list="d.equipped" as="s">
+        <hexmarch-each list="me.equipped" as="s">
           <hexmarch-if key="frame.edit">
             <li class="tagged"><span class="tag slot"><hexmarch-value key="s.label"></hexmarch-value></span><hexmarch-go to="inventory" quick="worn" key="s.id" class="prep"><span class="what"><hexmarch-value key="s.name" empty="—"></hexmarch-value></span></hexmarch-go></li>
           </hexmarch-if>

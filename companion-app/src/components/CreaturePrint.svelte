@@ -24,13 +24,13 @@
   // Where a creature's text goes on to another back: line numbers into its text split at "\n".
   let breaks = $state<Record<string, number[]>>({});
   $effect(() => { void refs; breaks = {}; });
-  const linesOf = (m: PrintMonster) => String((creatureScope(m, rules).d as { text: string }).text).split('\n');
+  const linesOf = (m: PrintMonster) => String((creatureScope(m, rules).me as { text: string }).text).split('\n');
 
   // Each creature: its front, then one back or more ("(cont.)"); the skills sit on the first back, the page on the last.
   interface Face { key: string; m: PrintMonster; surface: 'card-front' | 'creature-back'; scope: Scope; from: number; to: number }
   let faces = $derived(
     small.flatMap((m): Face[] => {
-      const base = creatureScope(m, rules), d = base.d as Record<string, unknown>, lines = linesOf(m);
+      const base = creatureScope(m, rules), d = base.me as Record<string, unknown>, lines = linesOf(m);
       const at = [0, ...(breaks[m.ref] ?? []), lines.length];
       return [
         { key: `${m.ref}#front`, m, surface: 'card-front', scope: base, from: 0, to: 0 },
@@ -39,7 +39,7 @@
           const text = lines.slice(from, to).join('\n').trim();
           return {
             key: `${m.ref}#${part}`, m, surface: 'creature-back', from, to,
-            scope: { ...base, d: { ...d, text, ...(part ? { name: `${m.name} (cont.)`, skills: { threshold: '', list: '' } } : {}), ...(to < lines.length ? { page: '' } : {}) } }
+            scope: { ...base, me: { ...d, text, ...(part ? { name: `${m.name} (cont.)`, skills: { threshold: '', list: '' } } : {}), ...(to < lines.length ? { page: '' } : {}) } }
           };
         })
       ];

@@ -10,7 +10,7 @@ export class LayoutError extends Error {}
 export type Print = 'only' | 'never';
 
 interface Common {
-  // Classes from the layout, and classes switched on by a value: "over:d.carry.encumbered".
+  // Classes from the layout, and classes switched on by a value: "over:me.carry.encumbered".
   cls: string;
   when: { cls: string; key: string }[];
   print?: Print;
@@ -24,9 +24,9 @@ export type LNode =
   | ({ t: 'value'; key: string; format?: 'signed'; fallback?: string } & Common)
   | ({ t: 'roll'; check: Check; key: string; label?: string; min?: number; children: LNode[] } & Common)
   | ({ t: 'action'; do: Action; key?: string; off?: string; children: LNode[] } & Common)
-  // Changes a value the Companion lets layouts edit (d.hp): add "by" to it, or set it "to" a number or another value
+  // Changes a value the Companion lets layouts edit (me.hp): add "by" to it, or set it "to" a number or another value
   // (Heph 2026-12-12: the ruleset owns its editors; the app gives only the pieces).
-  // by: a whole number ("-5"), a value ("d.level", "-d.con"), or dice ("-1d6", "1d6+{d.con}": roll-and-change, the roll
+  // by: a whole number ("-5"), a value ("me.level", "-me.con"), or dice ("-1d6", "1d6+{me.con}": roll-and-change, the roll
   // goes in the log under label). kind says which.
   | ({ t: 'edit'; op: 'add'; key: string; by: string; kind: 'number' | 'value' | 'dice'; label?: string; children: LNode[] } & Common)
   | ({ t: 'edit'; op: 'set'; key: string; to: string; children: LNode[] } & Common)
@@ -182,7 +182,7 @@ function node(tag: Tag, children: LNode[]): LNode {
       if (verb === 'prepare') return node({ ...tag, name: 'hexmarch-action', attrs: { ...attrs, do: 'prep' } }, children);
       if (verb === 'add') {
         const by = (attrs.by ?? '').trim();
-        const bad = () => new LayoutError(`line ${tag.line}: verb="add" needs by="…": a whole number, a value ("d.level", "-d.con") or dice ("-1d6", "1d6+{d.con}")`);
+        const bad = () => new LayoutError(`line ${tag.line}: verb="add" needs by="…": a whole number, a value ("me.level", "-me.con") or dice ("-1d6", "1d6+{me.con}")`);
         let kind: 'number' | 'value' | 'dice';
         if (/^[+-]?\d+$/.test(by)) { if (Number(by) === 0) throw bad(); kind = 'number'; }
         else if (KEY.test(by.replace(/^-/, ''))) kind = 'value';
@@ -220,11 +220,11 @@ function node(tag: Tag, children: LNode[]): LNode {
       const as = tag.attrs.as ?? '';
       if (!/^[a-z]\w*$/.test(as) || ['stats', 'gear', 'knowledge', 'flavor', 'd', 'frame'].includes(as)) throw new LayoutError(`line ${tag.line}: as="${as}" should be a short new name`);
       const more = tag.attrs.more;
-      // group="abilities" is the rules' attribute group of that id (d.groups.abilities).
+      // group="abilities" is the rules' attribute group of that id (me.groups.abilities).
       const group = tag.attrs.group;
       if (group !== undefined && !RULES_CHECK.test(group)) throw new LayoutError(`line ${tag.line}: group="${group}" isn't a group id`);
       return {
-        t: 'each', list: group !== undefined ? `d.groups.${group}` : key(tag, 'list'), as, children,
+        t: 'each', list: group !== undefined ? `me.groups.${group}` : key(tag, 'list'), as, children,
         ...(count(tag, 'from') !== undefined ? { from: count(tag, 'from') } : {}),
         ...(count(tag, 'max') !== undefined ? { max: count(tag, 'max') } : {}),
         ...(count(tag, 'min') !== undefined ? { min: count(tag, 'min') } : {}),
