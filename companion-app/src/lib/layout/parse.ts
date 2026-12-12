@@ -3,6 +3,8 @@
 // from other authors, so this reads them into plain nodes and refuses anything off the list: no
 // scripts, no event attributes, no links, no images but the portrait slot. Nothing here touches the DOM.
 
+import { parse as parseDice } from '../dice';
+
 export class LayoutError extends Error {}
 
 export type Print = 'only' | 'never';
@@ -22,6 +24,16 @@ export type LNode =
   | ({ t: 'value'; key: string; format?: 'signed'; fallback?: string } & Common)
   | ({ t: 'roll'; check: Check; key: string; label?: string; min?: number; children: LNode[] } & Common)
   | ({ t: 'action'; do: Action; key?: string; off?: string; children: LNode[] } & Common)
+  // Changes a value the Companion lets layouts edit (d.hp): add "by" to it, or set it "to" a number or another value
+  // (Heph 2026-12-12: the ruleset owns its editors; the app gives only the pieces).
+  // by: a whole number ("-5"), a value ("d.level", "-d.con"), or dice ("-1d6", "1d6+{d.con}": roll-and-change, the roll
+  // goes in the log under label). kind says which.
+  | ({ t: 'edit'; op: 'add'; key: string; by: string; kind: 'number' | 'value' | 'dice'; label?: string; children: LNode[] } & Common)
+  | ({ t: 'edit'; op: 'set'; key: string; to: string; children: LNode[] } & Common)
+  // A number box bound to an editable value; focus selects it when the popup opens.
+  | ({ t: 'field'; key: string; label?: string; focus: boolean } & Common)
+  // Closes the quick popup it sits in.
+  | ({ t: 'close'; children: LNode[] } & Common)
   // from: start at that entry (0-based), so a later page can carry on where a fixed form ran out of lines.
   | ({ t: 'each'; list: string; as: string; from?: number; max?: number; min?: number; more?: string; children: LNode[] } & Common)
   // over: true when the list has more than that many entries (a fixed form overflowing).
@@ -42,9 +54,9 @@ export type LNode =
   // out, the slot the quick popup was opened for (the link's key).
   | ({ t: 'slot'; name?: string } & Common);
 
-export const VERBS = ['roll', 'prepare'];
+export const VERBS = ['roll', 'prepare', 'add', 'set', 'close'];
 export const PLAIN = new Set(['div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'small', 'b', 'i', 'br', 'hr', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'header', 'footer', 'section']);
-const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget', 'hexmarch-anchor', 'hexmarch-slot']);
+const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget', 'hexmarch-anchor', 'hexmarch-slot', 'hexmarch-field']);
 // The Companion's own rolls; any other check is one the rules name (rules.json "checks": "save", "skill"), a single
 // lowercase word, rolled against the attribute whose id is the key.
 export const CHECKS = ['attack', 'damage', 'dice'] as const;
@@ -57,9 +69,9 @@ export type Action = (typeof ACTIONS)[number];
 // The Companion's own editors a screen layout can place (hexmarch-widget name="…"). They are app features, not rules:
 // status = HP, armor, carry and conditions; hands = what each hand holds and the damage roll; magic = preparations;
 // features = XP, level-up and class features; gear = inventory, magic items and notes; retinue = followers.
-// The editors a quick popup holds: hp-editor, xp-editor and prep-picker (the circle the link's key names). Slots
+// The editors a quick popup holds: xp-editor and prep-picker (the circle the link's key names). Slots
 // (hands, armor, worn items) have their own element, hexmarch-slot.
-export const WIDGETS = ['status', 'hands', 'magic', 'features', 'gear', 'retinue', 'hp-editor', 'xp-editor', 'prep-picker'] as const;
+export const WIDGETS = ['status', 'hands', 'magic', 'features', 'gear', 'retinue', 'xp-editor', 'prep-picker'] as const;
 export type Widget = (typeof WIDGETS)[number];
 
 const KEY = /^[a-zA-Z][\w]*(\.[\w]+)*$/;
@@ -166,6 +178,27 @@ function node(tag: Tag, children: LNode[]): LNode {
       const { verb, ...attrs } = tag.attrs;
       if (verb === 'roll') return node({ ...tag, name: 'hexmarch-roll', attrs }, children);
       if (verb === 'prepare') return node({ ...tag, name: 'hexmarch-action', attrs: { ...attrs, do: 'prep' } }, children);
+      if (verb === 'add') {
+        const by = (attrs.by ?? '').trim();
+        const bad = () => new LayoutError(`line ${tag.line}: verb="add" needs by="…": a whole number, a value ("d.level", "-d.con") or dice ("-1d6", "1d6+{d.con}")`);
+        let kind: 'number' | 'value' | 'dice';
+        if (/^[+-]?\d+$/.test(by)) { if (Number(by) === 0) throw bad(); kind = 'number'; }
+        else if (KEY.test(by.replace(/^-/, ''))) kind = 'value';
+        else {
+          // Values in braces count as numbers for the check.
+          const plain = by.replace(/^[+-]/, '').replace(/\{([^{}]*)\}/g, (m, k: string) => { if (!KEY.test(k)) throw bad(); return '0'; });
+          try { parseDice(plain); } catch { throw bad(); }
+          if (!/d/i.test(plain)) throw bad();
+          kind = 'dice';
+        }
+        return { t: 'edit', op: 'add', key: key(tag, 'key'), by, kind, ...(attrs.label !== undefined ? { label: attrs.label } : {}), children, ...common(tag, ['verb', 'key', 'by', 'label']) };
+      }
+      if (verb === 'set') {
+        const to = attrs.to ?? '';
+        if (!/^-?\d+$/.test(to) && !KEY.test(to)) throw new LayoutError(`line ${tag.line}: verb="set" needs to="…", a whole number or a value's key`);
+        return { t: 'edit', op: 'set', key: key(tag, 'key'), to, children, ...common(tag, ['verb', 'key', 'to']) };
+      }
+      if (verb === 'close') return { t: 'close', children, ...common(tag, ['verb']) };
       throw new LayoutError(`line ${tag.line}: verb is one of ${VERBS.join(', ')}`);
     }
     case 'hexmarch-action': {
@@ -193,6 +226,8 @@ function node(tag: Tag, children: LNode[]): LNode {
     }
     case 'hexmarch-if':
       return { t: 'if', key: key(tag, 'key'), not: 'not' in tag.attrs, ...(count(tag, 'over') !== undefined ? { over: count(tag, 'over') } : {}), children, ...common(tag, ['key', 'not', 'over']) };
+    case 'hexmarch-field':
+      return { t: 'field', key: key(tag, 'key'), ...(tag.attrs.label !== undefined ? { label: tag.attrs.label } : {}), focus: 'focus' in tag.attrs, ...common(tag, ['key', 'label', 'focus']) };
     case 'hexmarch-portrait':
       return { t: 'portrait', ...common(tag, []) };
     case 'hexmarch-panel': {

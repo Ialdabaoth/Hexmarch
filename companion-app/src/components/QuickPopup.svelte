@@ -7,7 +7,8 @@
   import GearPicker from './GearPicker.svelte';
   import EquipPicker from './EquipPicker.svelte';
   import PrepPicker from './PrepPicker.svelte';
-  import HpEditor from './HpEditor.svelte';
+  import { characterEdits } from '../lib/layout/edits';
+  import { app } from '../lib/app.svelte';
   import XpEditor from './XpEditor.svelte';
 
   // A quick popup over the card (Heph 2026-12-09): the module's layout/quick-<name>.html, holding the Companion's own
@@ -23,9 +24,10 @@
   }: { character: Character; view: SheetView; lay: Layout; quick: string; value: unknown; onfull: () => void; onclose: () => void } = $props();
 
   let scope = $derived(sheetScope(v, { live: true, edit: true }));
+  // The values the module's popup may change (its own HP controls, Heph 2026-12-12).
+  let edit = $derived(characterEdits(c, () => app.persist(), (e) => void app.record(e)));
 </script>
 
-{#snippet hpEditor()}<HpEditor character={c} inline {onclose} />{/snippet}
 {#snippet xpEditor()}<XpEditor character={c} inline {onclose} />{/snippet}
 <!-- A rules slot (hexmarch-slot): a worn item's picker, or the one for hands and armor. -->
 {#snippet slotPicker(id: string)}
@@ -38,7 +40,7 @@
     <LayoutNodes
       nodes={lay.surfaces[`quick-${quick}`] ?? []}
       {scope}
-      frame={{ actions: {}, value, slot: slotPicker, widgets: { 'hp-editor': hpEditor, 'xp-editor': xpEditor, 'prep-picker': prepPicker } }}
+      frame={{ actions: {}, value, edit, close: onclose, slot: slotPicker, widgets: { 'xp-editor': xpEditor, 'prep-picker': prepPicker } }}
     />
     <button class="ghost full" onclick={onfull}>Full editor ›</button>
   </div>

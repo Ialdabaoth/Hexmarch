@@ -47,6 +47,17 @@ describe('layout markup', () => {
     for (const b of ['<hexmarch-go to="a.b.c">x</hexmarch-go>', '<hexmarch-go to="inventory" quick="Hand_Picker">x</hexmarch-go>', '<hexmarch-anchor></hexmarch-anchor>']) expect(() => parseLayout(b), b).toThrow(LayoutError);
   });
 
+  it('reads the edit pieces a ruleset builds its own editors from (Heph 2026-12-12)', () => {
+    const [field] = parseLayout(`<hexmarch-field key="d.hp" label="Current HP" focus>`);
+    expect(field).toMatchObject({ t: 'field', key: 'd.hp', label: 'Current HP', focus: true });
+    const kinds = ['-5', 'd.level', '-d.con', '-1d6', '1d6+{d.con}'].map((by) => (parseLayout(`<hexmarch-do verb="add" key="d.hp" by="${by}">x</hexmarch-do>`)[0] as { kind: string }).kind);
+    expect(kinds).toEqual(['number', 'value', 'value', 'dice', 'dice']);
+    expect(parseLayout(`<hexmarch-do verb="set" key="d.hp" to="d.hpMax">x</hexmarch-do>`)[0]).toMatchObject({ t: 'edit', op: 'set', to: 'd.hpMax' });
+    expect(parseLayout(`<hexmarch-do verb="close">Done</hexmarch-do>`)[0]).toMatchObject({ t: 'close' });
+    for (const by of ['0', '', 'd6 d6', '1d6+{nope nope}']) expect(() => parseLayout(`<hexmarch-do verb="add" key="d.hp" by="${by}">x</hexmarch-do>`)).toThrow(/by=/);
+    expect(() => parseLayout(`<hexmarch-do verb="set" key="d.hp" to="max hp">x</hexmarch-do>`)).toThrow(/to=/);
+  });
+
   it('reads buttons as verbs: roll and prepare, the long forms of hexmarch-roll and hexmarch-action (Heph 2026-12-09)', () => {
     expect(parseLayout(`<hexmarch-do verb="roll" check="save" key="s.id">x</hexmarch-do>`)).toEqual(parseLayout(`<hexmarch-roll check="save" key="s.id">x</hexmarch-roll>`));
     expect(parseLayout(`<hexmarch-do verb="prepare" key="p.circle">x</hexmarch-do>`)).toEqual(parseLayout(`<hexmarch-action do="prep" key="p.circle">x</hexmarch-action>`));

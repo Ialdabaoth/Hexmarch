@@ -25,6 +25,11 @@
     value?: unknown;
     // Deep links (hexmarch-go): open the screen sheet at a panel or spot, or first the quick popup. Undefined in print.
     go?: (to: string, quick: string | undefined, value: unknown) => void;
+    // Values a layout may change (hexmarch-do verb add/set, hexmarch-field), by key ("d.hp"); left out, nothing is editable.
+    // roll: roll-and-change (by="-1d6"): roll the dice, log them under label, add the total (negative dice take away).
+    edit?: { can: (key: string) => boolean; set: (key: string, value: number) => void; roll?: (key: string, dice: string, label?: string) => void };
+    // Closes the quick popup (hexmarch-do verb="close").
+    close?: () => void;
     // Folding panels (hexmarch-panel) on the screen; without it a panel is a plain section, always open.
     panels?: { open: (name: string) => boolean; toggle: (name: string, open: boolean) => void };
   }
@@ -55,6 +60,19 @@
   }
 
   const within = (as: string, item: unknown): Scope => ({ ...scope, [as]: item });
+  const num = (k: string): number => Number(lookup(scope, k));
+  // What an edit button would make the value: add "by", or the number or value "to" names.
+  function target(n: Extract<LNode, { t: 'edit' }>): number {
+    if (n.op === 'add') {
+      if (n.kind === 'number') return num(n.key) + Number(n.by);
+      if (n.kind === 'value') return num(n.key) + (n.by.startsWith('-') ? -num(n.by.slice(1)) : num(n.by));
+      return NaN;
+    }
+    return /^-?\d+$/.test(n.to) ? Number(n.to) : num(n.to);
+  }
+  function selectOnOpen(el: HTMLInputElement, on: boolean) {
+    if (on) queueMicrotask(() => el.select());
+  }
   const tip = (n: Exclude<LNode, { t: 'text' }>): string | undefined => (n.title ? show(lookup(scope, n.title)) || undefined : undefined);
   // A panel's heading is its first <h2>; the rest is what folds away.
   const headOf = (n: Extract<LNode, { t: 'panel' }>) => n.children.find((x) => x.t === 'el' && x.tag === 'h2');
@@ -78,6 +96,17 @@
     {:else}
       <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!handler || (!!n.off && truthy(lookup(scope, n.off)))} onclick={() => handler?.(value)}><Self nodes={n.children} {scope} {frame} /></button>
     {/if}
+  {:else if n.t === 'edit' && n.op === 'add' && n.kind === 'dice'}
+    {@const dice = n.by.replace(/\{([^{}]*)\}/g, (_m, k) => String(Math.round(num(k)) || 0))}
+    <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.edit?.can(n.key) || !frame.edit?.roll} onclick={() => frame.edit?.roll?.(n.key, dice, n.op === 'add' ? n.label : undefined)}><Self nodes={n.children} {scope} {frame} /></button>
+  {:else if n.t === 'edit'}
+    {@const to = target(n)}
+    <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.edit?.can(n.key) || !Number.isFinite(to) || to === num(n.key)} onclick={() => frame.edit?.set(n.key, to)}><Self nodes={n.children} {scope} {frame} /></button>
+  {:else if n.t === 'field'}
+    <input type="number" inputmode="numeric" class={classes(n, 'field') || undefined} title={tip(n)} aria-label={n.label} value={num(n.key)} disabled={!frame.edit?.can(n.key)} use:selectOnOpen={n.focus}
+      onchange={(e) => { const v = Math.round(+(e.currentTarget as HTMLInputElement).value); if (Number.isFinite(v)) frame.edit?.set(n.key, v); }} />
+  {:else if n.t === 'close'}
+    <button type="button" class={classes(n, 'tap')} title={tip(n)} disabled={!frame.close} onclick={() => frame.close?.()}><Self nodes={n.children} {scope} {frame} /></button>
   {:else if n.t === 'each'}
     {#each items(n) as item, i (i)}<Self nodes={n.children} scope={within(n.as, item)} {frame} />{/each}
   {:else if n.t === 'if'}
