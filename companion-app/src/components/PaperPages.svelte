@@ -8,6 +8,9 @@
   // app's colours (--art-paper, --art-ink), so dark mode works too. Zoom doubles the page for a phone.
   let { lay, scope, frame }: { lay: Layout; scope: Scope; frame: LayoutFrame } = $props();
   let pages = $derived(papersOf(lay));
+  // One side at a time, turned with Front / Back buttons like the card (Heph 2026-12-12); more than two are numbered.
+  let side = $state(0);
+  const label = (i: number) => (pages.length === 2 ? (i ? 'Back' : 'Front') : `Page ${i + 1}`);
   // Each page's art keeps its own ids (two pages may share names).
   const ownIds = (svg: string, pre: string) =>
     svg.replace(/\bid="([^"]+)"/g, `id="${pre}$1"`).replace(/url\(#([^)]+)\)/g, `url(#${pre}$1)`).replace(/href="#([^"]+)"/g, `href="#${pre}$1"`);
@@ -30,14 +33,19 @@
   }
 </script>
 
-<div class="zoom row">
-  <button class="ghost small" aria-pressed={zoom} title="Show the pages twice as big, to scroll around on a phone" onclick={() => setZoom(!zoom)}>{zoom ? 'Fit to screen' : 'Zoom in'}</button>
+<div class="pager">
+  {#if pages.length > 1}
+    {#each pages as p, i (p)}
+      <button class:on={side === i} aria-pressed={side === i} onclick={() => (side = i)}>{label(i)}</button>
+    {/each}
+  {/if}
+  <button class="ghost small zoom-btn" aria-pressed={zoom} title="Show the pages twice as big, to scroll around on a phone" onclick={() => setZoom(!zoom)}>{zoom ? 'Fit to screen' : 'Zoom in'}</button>
 </div>
 <div class="scroller">
   <div class="sheets {lay.scope}" class:zoom>
     {#each pages as p, i (p)}
       {@const svg = lay.artSvg[p]}
-      <article class="paper" style={sizeStyle(lay, p)}>
+      <article class="paper" style={sizeStyle(lay, p)} hidden={i !== Math.min(side, pages.length - 1)}>
         {#if svg}<div class="paper-art">{@html ownIds(svg, `p${i}-`)}</div>{:else if lay.art[p]}<img class="paper-art" src={lay.art[p]} alt="" />{/if}
         <div class="on-paper"><LayoutNodes nodes={lay.surfaces[p]!} {scope} {frame} /></div>
       </article>
@@ -46,7 +54,6 @@
 </div>
 
 <style>
-  .zoom.row { justify-content: flex-end; margin-bottom: 0.4rem; }
   .scroller { overflow-x: auto; margin: 0 -0.25rem; padding: 0 0.25rem; }
   .sheets { display: flex; flex-direction: column; gap: 1rem; width: 100%; }
   .sheets.zoom { width: 200%; }
@@ -63,4 +70,9 @@
   /* What the art leaves unpainted (SVG's default black) is ink too. */
   .paper-art :global(svg) { fill: var(--art-ink); }
   .on-paper { position: absolute; inset: 0; }
+  .paper[hidden] { display: none; }
+  .pager { position: relative; display: flex; justify-content: center; gap: 0.5rem; margin-bottom: 0.6rem; min-height: 32px; }
+  .pager .zoom-btn { position: absolute; right: 0; top: 0; }
+  .pager button { min-height: 32px; padding: 0.2rem 0.9rem; border-radius: 999px; font-size: 0.85rem; }
+  .pager button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 </style>
