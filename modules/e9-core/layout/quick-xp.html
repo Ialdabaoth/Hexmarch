@@ -1,2 +1,13 @@
-<!-- Quick popup: Experience and level up. Opened by <hexmarch-go quick="xp">; the popup adds a link to the full editor. -->
-<hexmarch-widget name="xp-editor"></hexmarch-widget>
+<!-- Quick popup: Experience and level up. Opened by <hexmarch-go quick="xp">; the popup adds a link to the full editor.
+     Built from the layout pieces (Heph 2026-12-12); the levelup widget is the Companion's Level up button and steps. -->
+<div class="quick-xp">
+  <div class="small muted"><hexmarch-value key="d.name"></hexmarch-value> · level <hexmarch-value key="d.level"></hexmarch-value></div>
+  <div class="row xp">
+    <span class="small muted">XP</span>
+    <hexmarch-do verb="add" key="d.xpNow" by="-1">&minus;</hexmarch-do>
+    <strong><hexmarch-value key="d.xpNow"></hexmarch-value> / <hexmarch-value key="d.xpNext"></hexmarch-value></strong>
+    <hexmarch-do verb="add" key="d.xpNow" by="1">+</hexmarch-do>
+  </div>
+  <hexmarch-widget name="levelup"></hexmarch-widget>
+  <hexmarch-do verb="close" class="primary">Done</hexmarch-do>
+</div>

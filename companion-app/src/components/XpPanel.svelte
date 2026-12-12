@@ -5,7 +5,8 @@
   import { dualChoices } from '../lib/dualclass';
   import { scheduledTraining, type TalentId } from '../rules/rules';
 
-  // XP tally and the level-up steps, shared by the Edit view and the postcard's XP editor.
+  // The level-up steps and taking a second class (the layout's "levelup" widget). The XP number and its buttons are the
+  // layout's own (hexmarch-field / verb="add" on d.xpNow, Heph 2026-12-12).
   let { character: c, onleveled }: { character: Character; onleveled?: () => void } = $props();
 
   let cls = $derived(c.rules.getClass(c.classId));
@@ -47,11 +48,6 @@
     leveling = true;
   }
 
-  function addXp(delta: number) {
-    c.data.class.xp = Math.max(0, c.data.class.xp + delta);
-    app.persist();
-  }
-
   function doLevelUp() {
     const g = gain;
     const entry = levelUp(c.data, { training: levelTraining, feat: levelFeat, track });
@@ -66,15 +62,9 @@
   }
 </script>
 
-<div class="row xp">
-  <span class="small muted">XP</span>
-  <button onclick={() => addXp(-1)} aria-label="Remove experience">−</button>
-  <strong>{c.xp} / {toNext}</strong>
-  <button onclick={() => addXp(1)} aria-label="Add experience">+</button>
-  {#if (owed || (c.xp >= toNext && gain.classLevel <= (c.rules.mechanics.maxLevel ?? Infinity))) && !leveling}
-    <button class="primary" onclick={() => (leveling = true)}>Level up</button>
-  {/if}
-</div>
+{#if (owed || (c.xp >= toNext && gain.classLevel <= (c.rules.mechanics.maxLevel ?? Infinity))) && !leveling}
+  <div class="row xp"><button class="primary" onclick={() => (leveling = true)}>Level up</button></div>
+{/if}
 {#if dualOptions.length && !leveling}
   <div class="row dual">
     <select bind:value={dualTo} aria-label={c.rules.dualclass?.label ?? 'Second class'}>
@@ -126,7 +116,6 @@
 
 <style>
   .xp { margin-top: 0.6rem; }
-  .xp button:not(.primary) { min-width: 40px; padding: 0.3rem; }
   .levelup { margin-top: 0.6rem; border-top: 1px dashed var(--line); padding-top: 0.6rem; display: flex; flex-direction: column; gap: 0.5rem; }
   .levelup p { margin: 0; }
   .dual { margin-top: 0.4rem; }

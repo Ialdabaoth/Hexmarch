@@ -6,7 +6,7 @@ import { weaponDamage as dice, grips, handsOf, itemLabel, twoHandsOnly, type Wea
 import { byCircle, entriesOf, listEntries, resourcesOf } from '../resources';
 import type { SheetView } from '../render';
 import { writeParts, type Preparation } from '../sheet';
-import { meOf } from '../character';
+import { meOf, xpToNext } from '../character';
 import { originLabel } from '../../rules/rules';
 import { memberLine } from '../character';
 import { fillName } from '../../rules/names';
@@ -61,6 +61,9 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     rulesName: rules.name,
     appName: `${__SUITE_NAME__} Companion`,
     xp: v.xp,
+    // XP as numbers, for a layout's own XP controls (hexmarch-field key="d.xpNow").
+    xpNow: v.c.xp,
+    xpNext: xpToNext(v.c),
     hp: v.c.hp,
     hpMax: v.c.hpMax,
     hitDie: v.hitDie,
@@ -68,7 +71,10 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     wornName: g.worn?.name ?? '',
     attacks: v.attacks,
     // The sheet's Run Speed box is the ruleset's dash speed.
-    carry: { load: v.carry.load, capacity: v.carry.capacity, threshold: v.carry.threshold, encumbered: v.carry.encumbered, run: v.carry.dash },
+    carry: { load: v.carry.load, capacity: v.carry.capacity, threshold: v.carry.threshold, encumbered: v.carry.encumbered, run: v.carry.dash, state: v.carry.state ?? (v.carry.next ? `${v.carry.next.label} past ${v.carry.next.at}` : '') },
+    // Each rules slot's label, by id (d.slotLabel.main), and whether the off hand holds a shield.
+    slotLabel: Object.fromEntries(rules.slots.map((sl) => [sl.id, sl.label ?? sl.id])),
+    shield: !!g.off?.shield,
     // The rules' hand slots name what's empty and what a weapon in both hands leaves in the off hand.
     mainName: g.main?.name ?? (v.live ? rules.handSlots[0]?.empty ?? '' : ''),
     mainHeavy: twoHandsOnly(rules, g.main),
@@ -120,7 +126,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     // text: the book's own words where the rules give them (Heph 2026-12-08), else the summary.
     features: v.features.map((f) => ({ name: f.name, summary: f.summary, text: f.text ?? f.summary })),
     feats: v.levels.filter((l) => l.feat).map((l) => ({ level: l.level, feat: l.feat })),
-    levels: v.levels.map((l) => ({ level: l.level, hp: l.hp, trained: l.training.length ? `Trained ${l.training.map(talentName).join(', ')}` : '', feat: l.feat ?? '' })),
+    levels: v.levels.map((l) => ({ level: l.level, start: l.level === 1, hp: l.hp, trained: l.training.length ? `Trained ${l.training.map(talentName).join(', ')}` : '', feat: l.feat ?? '' })),
     cls: { name: v.cls.name, book: v.cls.book ?? rules.name, page: v.cls.page, martial: v.cls.martial ?? '' },
     // Empty for a class without prepared magic.
     magic: { prepared: v.prep ? `${v.prep.pool.label}s` : '', book: v.prep?.list.label ?? '' },

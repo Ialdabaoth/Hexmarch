@@ -1,0 +1,1 @@
+The HP and XP quick popups and the screen sheet's Status, Attacks and Class features panels are built from the layout's own pieces instead of the app's editors (they look as before). The card's Carry and Armor boxes trade places (Heph 2026-12-12).

@@ -1,2 +1,17 @@
-<!-- Quick popup: Hit points. Opened by <hexmarch-go quick="hp">; the popup adds a link to the full editor. -->
-<hexmarch-widget name="hp-editor"></hexmarch-widget>
+<!-- Quick popup: Hit points. Opened by <hexmarch-go quick="hp">; the popup adds a link to the full editor.
+     Built from the Companion's generic pieces (Heph 2026-12-12: the ruleset owns this popup): a number box bound to
+     d.hp, buttons that add to it or set it, and one that closes the popup. -->
+<div class="quick-hp">
+  <div class="small muted"><hexmarch-value key="d.name"></hexmarch-value> · hit points</div>
+  <div class="hp-now"><hexmarch-field key="d.hp" label="Current HP" focus></hexmarch-field><span class="muted">/ <hexmarch-value key="d.hpMax"></hexmarch-value></span></div>
+  <div class="hp-steps">
+    <hexmarch-do verb="add" key="d.hp" by="-5">&minus;5</hexmarch-do>
+    <hexmarch-do verb="add" key="d.hp" by="-1">&minus;1</hexmarch-do>
+    <hexmarch-do verb="add" key="d.hp" by="1">+1</hexmarch-do>
+    <hexmarch-do verb="add" key="d.hp" by="5">+5</hexmarch-do>
+  </div>
+  <div class="row">
+    <hexmarch-do verb="set" key="d.hp" to="d.hpMax" class="grow">Full heal</hexmarch-do>
+    <hexmarch-do verb="close" class="primary grow">Done</hexmarch-do>
+  </div>
+</div>

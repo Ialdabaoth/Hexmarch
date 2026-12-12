@@ -19,8 +19,8 @@
           <span>HP</span><b><hexmarch-if key="frame.live"><hexmarch-value key="d.hp"></hexmarch-value> </hexmarch-if><hexmarch-if key="frame.live" not><i class="blank"></i></hexmarch-if>/ <hexmarch-value key="d.hpMax"></hexmarch-value></b>
         </hexmarch-go>
         <hexmarch-roll check="dice" key="d.hitDie" label="Hit die" min="1"><span>Hit die</span><b><hexmarch-value key="d.hitDie"></hexmarch-value></b></hexmarch-roll>
-        <hexmarch-go to="status" quick="armor"><span>Armor</span><b><hexmarch-value key="d.defense"></hexmarch-value></b></hexmarch-go>
         <hexmarch-go to="inventory" hexmarch-class="over:d.carry.encumbered"><span>Carry</span><b><hexmarch-value key="d.carry.load"></hexmarch-value>/<hexmarch-value key="d.carry.capacity"></hexmarch-value></b></hexmarch-go>
+        <hexmarch-go to="status" quick="armor"><span>Armor</span><b><hexmarch-value key="d.defense"></hexmarch-value></b></hexmarch-go>
       </div>
       <hexmarch-roll check="attack" key="d.attacks.melee" label="Melee attack" class="atk"><span>Melee</span><b><hexmarch-value key="d.attacks.melee"></hexmarch-value>+</b></hexmarch-roll>
       <hexmarch-roll check="attack" key="d.attacks.ranged" label="Ranged attack" class="atk"><span>Ranged</span><b><hexmarch-value key="d.attacks.ranged"></hexmarch-value>+</b></hexmarch-roll>

@@ -25,6 +25,12 @@
 .face .sub { font-size: 2.3cqw; color: #5b4a36; margin-top: 0.4cqw; }
 /* The class line opens the class features: a plain line of text, not a button look. */
 .face button.sub { display: block; padding: 0; border: 0; background: none; font: inherit; font-size: 2.3cqw; text-align: left; cursor: pointer; }
+.quick-hp { display: flex; flex-direction: column; gap: 0.75rem; }
+.quick-hp .hp-now { display: flex; align-items: baseline; justify-content: center; gap: 0.4rem; font: 700 2.4rem Georgia, serif; }
+.quick-hp .hp-now .field { width: 4.5ch; font: inherit; text-align: center; padding: 0.1rem 0.25rem; }
+.quick-hp .hp-now span { font-size: 1.6rem; }
+.quick-hp .hp-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.quick-hp .hp-steps .tap { font-size: 1.1rem; font-weight: 600; min-height: 48px; }
 .quick-features .pg { border: 0; padding: 0; margin: 0; box-shadow: none; background: none; }
 .quick-features .sec + .sec { margin-top: 1rem; }
 .quick-features .list { padding-left: 1.1rem; }
@@ -205,6 +211,22 @@
 
 /* ---- Screen sheet (screen.html) ---- */
 /* The app's own buttons and panels supply the rest; these lay out the rules' values. */
+.scr .vitals strong { font-size: 1.3rem; font-family: Georgia, serif; }
+.scr .hp { gap: 0.35rem; flex-wrap: nowrap; }
+.scr .hp .tap, .scr .xp .tap { min-width: 40px; padding: 0.3rem; }
+.scr .pickbox, .quick-xp .pickbox { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0.1rem; }
+.scr .pickbox strong { font-size: 1.2rem; font-family: Georgia, serif; }
+.scr .pickbox:disabled { opacity: 0.5; }
+.scr .hands { margin-top: 0.5rem; }
+.scr .over { color: var(--accent); }
+.scr h3 { margin: 0.9rem 0 0.35rem; }
+.scr .carry { display: flex; align-items: baseline; gap: 0.5rem; }
+.scr .carry strong { font-size: 1.3rem; font-family: Georgia, serif; margin: 0; padding: 0.4rem 0.9rem; }
+.scr .features { padding-left: 1.1rem; margin: 0; }
+.scr .features li { margin-bottom: 0.35rem; }
+.scr .xp { margin-top: 0.6rem; }
+.quick-xp { display: flex; flex-direction: column; gap: 0.75rem; }
+.quick-xp .xp .tap { min-width: 40px; padding: 0.3rem; }
 .scr .stat { display: flex; justify-content: space-between; align-items: center; text-align: left; gap: 0.4rem; }
 .scr .stat strong { font-size: 1.25rem; font-family: Georgia, serif; }
 .scr .checks { gap: 0.3rem; }
