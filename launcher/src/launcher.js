@@ -83,6 +83,7 @@ async function showCampaigns() {
       + choices(c) + `<button data-pick="${esc(c.id)}" data-open="companion">Companion</button><button data-pick="${esc(c.id)}" data-open="atlas">Atlas</button>`
       + (c.scribe ? `<button class="quiet" data-pick="${esc(c.id)}" data-open="scribe">Scribe</button>`
         + `<a class="button quiet" href="?deploy=${encodeURIComponent(c.id)}" title="Where the campaign's files are hosted, Publish, and where players' requests and rolls go">Deploy</a>`
+        + `<a class="button quiet" href="?session=${encodeURIComponent(c.id)}" title="Start or end a party's session; your rules account for what happens then">Session</a>`
         + `<a class="button quiet" href="?invite=${encodeURIComponent(c.id)}" title="Make a player's invitation to one of its parties and send it by email, text, QR code or any app">Invite</a>` : '')
       + seatsLine(c) + `</li>`;
   };

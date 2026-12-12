@@ -70,6 +70,8 @@ export interface StateParty {
   at: PartyAt | null;
   // Its own Discord channel and ping, set in the Atlas (engine partyChannel); left out, it uses the campaign's.
   discord?: PartyDiscord;
+  // Its Events log for the session in play (EVENTS_FORMAT.md section 8), kept as the Atlas and Hexmarch wrote it.
+  log?: unknown[];
 }
 
 export interface CampaignState {
@@ -138,7 +140,8 @@ export function readParty(v: unknown): StateParty | null {
     clock: { start: typeof o.clock?.start === 'string' && DATE.test(o.clock.start) ? o.clock.start : base.clock.start, hours: hours(o.clock?.hours, base.clock.hours) },
     session: { number: Math.floor(hours(o.session?.number, 0)), open: o.session?.open === true },
     at: readPartyAt(o.at),
-    ...(readPartyDiscord(o.discord) ? { discord: readPartyDiscord(o.discord)! } : {})
+    ...(readPartyDiscord(o.discord) ? { discord: readPartyDiscord(o.discord)! } : {}),
+    ...(Array.isArray(o.log) ? { log: o.log } : {})
   };
 }
 
