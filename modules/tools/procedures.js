@@ -292,9 +292,12 @@
       const options = b.ranges.filter(x => Array.isArray(x.roll)).map(x => {
         const lo = x.roll[0], hi = x.roll[1] ?? lo;
         const label = typeof x.label === 'string' ? x.label : lo === hi && named[lo] ? named[lo] : lo === hi ? String(lo) : `${lo}-${hi}`;
-        return { value: lo, label };
+        return { value: lo, label, same: label + '\u0000' + JSON.stringify(x.steps || []) };
       });
-      return options.length ? { as: s.as, options } : null;
+      // ranges with the same name and the same steps (a craftbook's "Custom" on 2 and on 12) are one choice
+      const seen = new Set(), out = [];
+      for (const o of options) if (!seen.has(o.same)) { seen.add(o.same); out.push({ value: o.value, label: o.label }); }
+      return out.length ? { as: s.as, options: out } : null;
     }
     return null;
   }

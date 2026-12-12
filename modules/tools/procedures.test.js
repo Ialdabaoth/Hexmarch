@@ -234,11 +234,11 @@ test('a roll with "need" passes on the character threshold it reads', () => {
 test('a roll the player may choose instead: options from the branch, run with ctx.chosen', () => {
   const book = { format: 'hexmarch-procedures/1', rules: ['mm'], procedures: {
     book: { steps: [{ roll: '2d6kl1', as: 'b', label: 'Book (1 Ars Aether, 2 Ars Momentum, 3 custom)' }, { branch: 'b', ranges: [
-      { roll: [1, 1], steps: [{ gain: 'arcane-bolts' }] }, { roll: [2, 2], steps: [{ gain: 'fly' }] }, { roll: [3, 6], label: 'Custom', steps: [{ call: 'custom' }] }] }] },
+      { roll: [1, 1], steps: [{ gain: 'arcane-bolts' }] }, { roll: [2, 2], steps: [{ gain: 'fly' }] }, { roll: [3, 5], label: 'Custom', steps: [{ call: 'custom' }] }, { roll: [6, 6], label: 'Custom', steps: [{ call: 'custom' }] }] }] },
     custom: { steps: [{ roll: '1d6', as: 'n' }, { gain: 'sleep' }] },
     plain: { steps: [{ roll: '1d6' }] } } };
   const l = P.load('mm', [book], null);
-  assert.deepStrictEqual(P.choices(l, 'book'), { as: 'b', options: [{ value: 1, label: 'Ars Aether' }, { value: 2, label: 'Ars Momentum' }, { value: 3, label: 'Custom' }] });
+  assert.deepStrictEqual(P.choices(l, 'book'), { as: 'b', options: [{ value: 1, label: 'Ars Aether' }, { value: 2, label: 'Ars Momentum' }, { value: 3, label: 'Custom' }] });  // the two Custom ranges are one choice
   assert.strictEqual(P.choices(l, 'plain'), null);
   assert.strictEqual(P.choices(l, 'nothing'), null);
   const e = P.run(l, 'book', { rng: seq(0.0), chosen: { b: 2 } });
