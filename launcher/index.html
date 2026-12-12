@@ -49,6 +49,12 @@ footer { margin-top: 24px; text-align: center; }
     <h2>Campaigns on this device</h2>
     <ul class="list" id="campaigns"><li class="muted small">Looking…</li></ul>
     <a class="button" href="scribe/" target="_blank" rel="noopener">New Campaign</a>
+    <details class="small"><summary><span class="tip" tabindex="0" title="Paste a campaign or invitation link someone sent you. The Companion opens it and keeps the invitation on this device.">Add a campaign</span></summary>
+      <input id="join-url" type="url" placeholder="https://…/campaign.json or an invitation link" autocomplete="off" aria-label="Campaign or invitation link" style="width:100%;font:inherit;padding:4px">
+      <label><input type="radio" name="join-role" value="player" checked> As a player</label>
+      <label><input type="radio" name="join-role" value="referee"> As the referee</label>
+      <button id="join-add">Add</button>
+    </details>
   </section>
 
   <section id="table">

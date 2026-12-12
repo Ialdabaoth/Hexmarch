@@ -45,8 +45,7 @@ export type View =
   | { name: 'campaign' }
   | { name: 'rules' }
   | { name: 'inbox' }
-  // invite: the party whose invitation to show (the Atlas's party builder hands the referee here, one invite at a time)
-  | { name: 'settings'; invite?: string }
+  | { name: 'settings' }
   | { name: 'equipment' }
   | { name: 'render'; id: string; mode: RenderMode }
   // Magic cards from the Rules tab's Panoply: equipment refs ("mm:fireball"), or "mm:firearm@uncommon" at a rarity.
@@ -699,9 +698,9 @@ class AppState {
   }
 
   // Referee mode: hands the play to Scribe, which publishes it and comes back here with a 'published' message
-  // (Heph 2026-11-10: Scribe is the only publisher). `invite`: the party whose invitation to show on return.
-  async sendToScribe(invite?: string) {
-    await this.goTo(await this.scribeLink(invite), 'Scribe');
+  // (Heph 2026-11-10: Scribe is the only publisher).
+  async sendToScribe() {
+    await this.goTo(await this.scribeLink(), 'Scribe');
   }
 
   // A link for another app opens there, never in this window (Heph 2026-11-10; engine/handoff.ts): an open window of
@@ -721,7 +720,7 @@ class AppState {
       else throw new Error(`That message is for a campaign this device doesn't have (${e.campaign}).`);
     }
     const id = e.campaign;
-    const asked = (await idbGet(`publish-asked:${id}`)) as { id?: string; invite?: string } | undefined;
+    const asked = (await idbGet(`publish-asked:${id}`)) as { id?: string } | undefined;
     const mine = !!asked && asked.id === e.re;
     const b = e.body as { ok?: boolean; revision?: unknown; at?: unknown; error?: unknown; firstPublish?: boolean };
     if (b.ok) {
@@ -737,10 +736,7 @@ class AppState {
       this.notify(b.firstPublish ? 'Not published yet: publish the campaign once in Scribe (its Publish step), then send again.' : `Not published: ${String(b.error ?? 'Scribe could not publish')}`);
     }
     if (mine) await idbSet(`publish-asked:${id}`, {});
-    if (mine && asked.invite && partyOf(this.state, asked.invite)) {
-      await this.chooseParty(asked.invite);
-      this.view = { name: 'settings', invite: asked.invite };
-    } else if (!b.ok) this.view = { name: 'settings' };
+    if (!b.ok) this.view = { name: 'settings' };
   }
 
   // The campaign's lockfile (campaign.lock.json): Scribe's record on this device, else the one the campaign came
@@ -917,19 +913,12 @@ class AppState {
       await this.checkCampaign();
       await this.refreshState();
     } else await this.useCampaign(`scribe:${rec.id}`, 'referee');
-    // From the Atlas's party builder (Heph 2026-11-10: Scribe sets up the campaign, the Atlas builds the party and
-    // hands to the Companion per invite): body.invite.party, the party to invite to, whose invitation opens straight away.
-    const party = (e.body.invite as { party?: unknown } | undefined)?.party;
-    if (typeof party === 'string' && this.state.parties.some((p) => p.id === party)) {
-      await this.chooseParty(party);
-      this.view = { name: 'settings', invite: party };
-    }
   }
 
   // Companion -> Scribe: what play changed, for Scribe's Publish (the parts its Publish publishes).
-  // `back`: where Scribe returns once it has published (same site only); the request's id and the party to invite to
-  // are kept here, so the 'published' answer (re: that id) can land on the invitation.
-  async scribeLink(invite?: string): Promise<string> {
+  // `back`: where Scribe returns once it has published (same site only); the request's id is kept here, so the
+  // 'published' answer (re: that id) is known for this device's.
+  async scribeLink(): Promise<string> {
     const id = this.campaignId;
     if (!id || this.mode !== 'referee') throw new Error('Switch to the referee seat first');
     await this.exportState();
@@ -937,7 +926,7 @@ class AppState {
     const parts = await publishParts(id, idbGet);
     const here = location.href.replace(/[?#].*$/, '');
     const e = mailEnvelope({ campaign: id, kind: 'update', from: { role: 'referee' }, to: 'referee', body: { ...JSON.parse(JSON.stringify(parts)), back: here } });
-    await idbSet(`publish-asked:${id}`, { id: e.id, ...(invite ? { invite } : {}) });
+    await idbSet(`publish-asked:${id}`, { id: e.id });
     return messageLink(new URL('scribe/', siteRoot()).href, e);
   }
 
@@ -1124,6 +1113,23 @@ class AppState {
     }
   }
 
+  // Hexmarch adds and removes invitations on this device (Heph 2026-12-12: invitation management lives in Hexmarch):
+  // on start and on coming back, take its list, and let go of a campaign no invitation uses any more.
+  private async followInvitations() {
+    let fresh: Invitation[];
+    try {
+      fresh = await loadInvitations();
+    } catch {
+      return;
+    }
+    const ids = (l: Invitation[]) => l.map((s) => s.id).sort().join(' ');
+    if (ids(fresh) === ids(this.invitations)) return;
+    const gone = this.invitations.filter((s) => !fresh.some((f) => f.id === s.id));
+    this.invitations = fresh;
+    if (gone.some((s) => s.id === this.settings.invitation)) await this.leaveCampaign();
+    for (const s of gone) if (!fresh.some((f) => f.url === s.url)) await this.forgetCampaign(s.url);
+  }
+
   // The campaign the device is on, shared with the Launcher and the other apps (IndexedDB "hexmarch-current":
   // {campaign: id or null, at}). Written whenever this app switches campaign; read on start and on coming back, when
   // the Launcher (or another app) switched more recently. Links in the address still win: they are opened after.
@@ -1137,6 +1143,7 @@ class AppState {
   // The Launcher's pick: {campaign, seat?, party?, character?, at}. seat: that player seat; party: referee mode with
   // that party active; character: referee mode as that character; none of them: referee mode, every party.
   private async followCurrent() {
+    await this.followInvitations();
     let cur: { campaign?: unknown; seat?: unknown; party?: unknown; character?: unknown; at?: unknown } | undefined;
     try {
       cur = (await idbGet('hexmarch-current')) as typeof cur;

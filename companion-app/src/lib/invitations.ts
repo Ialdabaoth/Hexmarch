@@ -9,7 +9,9 @@
 import { get, set } from 'idb-keyval';
 import type { KnowledgeEntry } from './sheet';
 
-export type Role = 'referee' | 'player';
+// The link format and contact helpers are shared with Hexmarch, which sends invitations (engine/invite.ts).
+import type { Invite, Role } from '../../../engine/invite';
+export { readContact, isEmail, readInvite, withReplyFromHash, invitationLink as inviteLink, type Invite, type Role } from '../../../engine/invite';
 export type Mode = Role;
 
 export interface Invitation {
@@ -26,57 +28,6 @@ export interface Invitation {
   // A player's: where the referee takes replies (an email address or phone number), from the invitation link.
   reply?: string;
   added: string;
-}
-
-// What an invitation link carries: ?campaign=<link>&as=player&party=<id>&character=<id> (as, party and character optional).
-export interface Invite {
-  url: string;
-  role: Role;
-  character?: string;
-  party?: string;
-  // The referee's email or phone for the player's answer (Heph 2026-12-11: invitations round-trip by email, text
-  // or any app). It rides in the link's fragment (#reply=), which never reaches the web server.
-  reply?: string;
-}
-
-// An email address or a phone number, else ''.
-export function readContact(v: unknown): string {
-  const s = typeof v === 'string' ? v.trim() : '';
-  if (s.length > 120) return '';
-  if (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(s)) return s;
-  return /^\+?[0-9][0-9 ().-]{4,24}$/.test(s) ? s : '';
-}
-
-export const isEmail = (contact: string) => contact.includes('@');
-
-export function readInvite(search: string): Invite | null {
-  const q = new URLSearchParams(search);
-  const url = q.get('campaign')?.trim();
-  if (!url) return null;
-  const role: Role = q.get('as') === 'player' ? 'player' : 'referee';
-  const character = role === 'player' ? q.get('character')?.trim() || undefined : undefined;
-  const p = role === 'player' ? q.get('party')?.trim() : '';
-  const party = p && /^[a-z0-9-]{1,40}$/.test(p) ? p : undefined;
-  const reply = role === 'player' ? readContact(q.get('reply')) : '';
-  return { url, role, ...(party ? { party } : {}), ...(character ? { character } : {}), ...(reply ? { reply } : {}) };
-}
-
-// An invitation link's fragment folded into its query string, as readInvite reads it: ?campaign=…#reply=… -> ?campaign=…&reply=…
-export function withReplyFromHash(search: string, hash: string): string {
-  const reply = new URLSearchParams(hash.replace(/^#/, '')).get('reply');
-  if (!reply) return search;
-  const q = new URLSearchParams(search);
-  q.set('reply', reply);
-  return `?${q}`;
-}
-
-export function inviteLink(base: string, i: Invite): string {
-  const q = new URLSearchParams({ campaign: i.url });
-  if (i.role === 'player') q.set('as', 'player');
-  if (i.role === 'player' && i.party) q.set('party', i.party);
-  if (i.role === 'player' && i.character) q.set('character', i.character);
-  const reply = i.role === 'player' ? readContact(i.reply) : '';
-  return `${base}?${q}${reply ? `#${new URLSearchParams({ reply })}` : ''}`;
 }
 
 const same = (s: Invitation, i: Invite) =>

@@ -15,3 +15,4 @@ export * from './backlog';
 export * from './table';
 export * from './device';
 export * from './webhook';
+export * from './invite';
