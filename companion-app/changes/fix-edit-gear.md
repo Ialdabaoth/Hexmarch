@@ -1,0 +1,1 @@
+"Add or edit gear" opens the full editor at the gear panel again: it had landed on the paper sheet when that was the last view used, and from the full editor it did nothing. Opening the full editor at a panel now always shows Panels.

@@ -9,7 +9,8 @@
   // carries (and, for a hand, what its magic grants). The slot names itself, its empty choice and why an item can't
   // go in it. With a weapon in the first hand that can be held one- or two-handed, the second hand offers holding it
   // in both (the slot's "together") instead of being empty.
-  let { character: c, slot, onclose, inline = false }: { character: Character; slot: string; onclose: () => void; inline?: boolean } = $props();
+  // onedit: "Add or edit gear" when already on the full editor (it scrolls to the gear panel); left out, it opens there.
+  let { character: c, slot, onclose, onedit, inline = false }: { character: Character; slot: string; onclose: () => void; onedit?: () => void; inline?: boolean } = $props();
 
   type Choice = { id: string; name: string; detail: string; ok: boolean; on: boolean };
 
@@ -75,7 +76,9 @@
 
   function editGear() {
     onclose();
-    app.view = { name: 'sheet', id: c.id };
+    if (onedit) return onedit();
+    // The full editor's gear panel (the Panels view: the paper sheet has no gear editor).
+    app.view = { name: 'sheet', id: c.id, section: 'inventory' };
   }
 </script>
 
