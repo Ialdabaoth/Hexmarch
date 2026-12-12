@@ -4,6 +4,8 @@ import { scopeCss } from './css';
 import { has, lookup, show, truthy } from './values';
 import { LAYOUTS, buildLayout, entrySurfaces, layer, layoutFor, pagesOf, papersOf, inkAndPaper, sizeStyle } from './layouts';
 import { sheetScope } from './sheet-scope';
+import { layoutRoll } from './roll';
+import type { LNode } from './parse';
 import { sheetView } from '../render';
 import { createSheet } from '../sheet';
 import { defaultTalents } from '../character';
@@ -162,6 +164,16 @@ describe('the E9 layout', () => {
       expect(svg, name).not.toMatch(/<script|<foreignObject|<image|\bon[a-z]+\s*=|href\s*=\s*["'](?!#)/i);
       expect(svg, `${name}: text should be converted to curves`).not.toMatch(/<text/);
     }
+  });
+
+  it('rolls every roll button on the paper editor (each key names something the rules can roll)', () => {
+    const v = sheetView(createSheet({ name: 'Maeve', origin: 'human', classId: 'wizard', abilities, talentBase: defaultTalents(abilities) }));
+    const scope = sheetScope(v, { live: true, edit: false });
+    const rolls = (nodes: LNode[]): Extract<LNode, { t: 'roll' }>[] =>
+      nodes.flatMap((n) => [...(n.t === 'roll' ? [n] : []), ...('children' in n ? rolls(n.children) : [])]);
+    const all = papersOf(LAYOUTS['e9-core']).flatMap((p) => rolls(LAYOUTS['e9-core'].surfaces[p]!));
+    expect(all.filter((r) => r.check === 'save')).toHaveLength(6);
+    for (const r of all) expect(layoutRoll(v, r.check, lookup(scope, r.key), { label: r.label, min: r.min }), `${r.check} ${r.key}`).toBeTruthy();
   });
 
   it('draws the paper editor on the printed pages\' art, in the app\'s colours', () => {
