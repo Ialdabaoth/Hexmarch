@@ -46,8 +46,13 @@
   <hexmarch-go to="attacks.hands" quick="off" off="me.mainHeavy" class="line x-left"><hexmarch-value key="me.offName"></hexmarch-value></hexmarch-go>
   <hexmarch-go to="status" quick="armor" class="line x-worn"><hexmarch-value key="me.wornName"></hexmarch-value></hexmarch-go>
   <hexmarch-go to="inventory" class="line x-weight" hexmarch-class="over:me.carry.encumbered"><hexmarch-value key="me.carry.load"></hexmarch-value> / <hexmarch-value key="me.carry.capacity"></hexmarch-value></hexmarch-go>
-  <hexmarch-go to="magic" class="lines x-magic">
-    <hexmarch-each list="me.prepLines" as="p" max="6"><span class="row"><hexmarch-value key="p.text"></hexmarch-value></span></hexmarch-each>
-    <hexmarch-if key="me.prepMore"><span class="row more"><hexmarch-value key="me.prepMore"></hexmarch-value></span></hexmarch-if>
-  </hexmarch-go>
+  <!-- Magic: the card's own prepare buttons, one per ruled line (Heph 2026-12-12). Tap to use, hold to pick the cast;
+       a spent one prepares again; an empty slot opens the prepare popup. -->
+  <div class="lines x-magic">
+    <hexmarch-each list="me.prepLines" as="p" max="6">
+      <hexmarch-if key="p.filled"><hexmarch-action do="prep" key="p.i" off="p.off" class="row prep" hexmarch-class="spent:p.spent"><span class="tag"><hexmarch-value key="p.tag"></hexmarch-value></span><hexmarch-if key="p.spent"><span class="act">Prepare</span></hexmarch-if><span class="what"><hexmarch-value key="p.magic"></hexmarch-value></span></hexmarch-action></hexmarch-if>
+      <hexmarch-if key="p.filled" not><hexmarch-go to="magic" quick="prep" key="p.circle" off="p.off" class="row prep empty"><span class="tag"><hexmarch-value key="p.tag"></hexmarch-value></span><span class="act">Prepare</span></hexmarch-go></hexmarch-if>
+    </hexmarch-each>
+    <hexmarch-if key="me.prepMore"><hexmarch-go to="magic" class="row more"><hexmarch-value key="me.prepMore"></hexmarch-value></hexmarch-go></hexmarch-if>
+  </div>
 </div>

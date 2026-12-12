@@ -11,6 +11,7 @@
   import { sheetView } from '../lib/render';
   import { layoutFor, papersOf } from '../lib/layout/layouts';
   import PaperPages from './PaperPages.svelte';
+  import { prepCasts, usePrep } from '../lib/prep';
   import QuickPopup from './QuickPopup.svelte';
   import { sheetScope } from '../lib/layout/sheet-scope';
   import { layoutMods, layoutRoll, rollEntry } from '../lib/layout/roll';
@@ -188,7 +189,7 @@
     </label>
   {/snippet}
   {#if paper && hasPaper && lay && scope}
-    <PaperPages {lay} {scope} frame={{ roll, modifiers: (check) => layoutMods(c!.rules, check), actions: {}, go: paperGo, edit, pick: (slot) => (pickingGear = slot), portrait: paperPortrait }} />
+    <PaperPages {lay} {scope} frame={{ roll, modifiers: (check) => layoutMods(c!.rules, check), actions: { prep: (i, cast) => usePrep(c!, Number(i), cast) }, choices: { prep: (i) => prepCasts(view!, Number(i)) }, go: paperGo, edit, pick: (slot) => (pickingGear = slot), portrait: paperPortrait }} />
     {#if quick && view}
       <QuickPopup character={c} {view} {lay} quick={quick.quick} value={quick.value} onclose={() => (quick = null)} onfull={() => { const to = quick!.to; quick = null; setPaper(false); void openAt(to); }} />
     {/if}
