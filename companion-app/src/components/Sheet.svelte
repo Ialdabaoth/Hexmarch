@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { wikiForClass } from '../lib/wiki';
   import PageRef from './PageRef.svelte';
   import { app } from '../lib/app.svelte';
@@ -35,9 +35,11 @@
 
   // Opened at a section, e.g. from a link on the card (hexmarch-go to="inventory" or "inventory.hands"): jump to it.
   $effect(() => {
-    if (section) void openAt(section);
+    if (section) untrack(() => void openAt(section));
   });
   async function openAt(to: string) {
+    // A panel lives in the Panels view, not on the paper.
+    if (paper) setPaper(false);
     const [panel, spot] = to.split('.');
     if (!opened.includes(panel)) fold(panel, true);
     await tick();
@@ -262,7 +264,7 @@
       <button class="ghost" onclick={() => downloadJson(`${slug(c!.name)}-${part}.json`, exportSheet(c!.data, [part]))}>{PART_LABELS[part]}</button>
     {/each}
   </div>
-  {#if pickingGear}<GearPicker character={c} slot={pickingGear} onclose={() => (pickingGear = null)} />{/if}
+  {#if pickingGear}<GearPicker character={c} slot={pickingGear} onclose={() => (pickingGear = null)} onedit={() => void openAt('inventory')} />{/if}
 {:else}
   <p>Character not found.</p>
 {/if}
