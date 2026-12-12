@@ -15,7 +15,7 @@
 
   import { campaignRulesId } from '../lib/campaign';
   import { rollDie } from '../lib/dice';
-  import { hasProcedure, runProcedure, type ProcedureEntry } from '../rules/procedures';
+  import { hasProcedure, procedureChoices, runProcedure, type ProcedureEntry } from '../rules/procedures';
 
   // A campaign sets the rules; otherwise any of the app's own that aren't private.
   const campaign = app.campaign;
@@ -173,6 +173,19 @@
   function runStep(st: CreationStep) {
     procRuns[st.step] = runProcedure(rules.procedures, st.procedure!, (sides) => rollDie(sides));
   }
+  // Or pick the result from a dropdown instead of rolling it (Heph 2026-12-11: roll or choose the spellbook).
+  function chooseStep(st: CreationStep, value: string) {
+    const ch = procedureChoices(rules.procedures, st.procedure!);
+    if (!ch || value === '') return;
+    procRuns[st.step] = runProcedure(rules.procedures, st.procedure!, (sides) => rollDie(sides), {}, { [ch.as]: Number(value) });
+  }
+  // The dropdown shows the option the last roll (or pick) landed on.
+  function chosenValue(st: CreationStep): string {
+    const ch = procedureChoices(rules.procedures, st.procedure!), first = procRuns[st.step]?.rolls[0];
+    if (!ch || !first) return '';
+    const hit = ch.options.filter((o) => o.value <= first.total).sort((a, b) => b.value - a.value)[0];
+    return hit ? String(hit.value) : '';
+  }
   // The names of what a procedure step gained, from the list it goes into.
   function gainedNames(st: CreationStep): string[] {
     const list = (cls.parts ?? [cls]).flatMap((p) => p.resources?.lists ?? []).find((l) => l.id === st.into);
@@ -319,12 +332,21 @@
     </section>
     {:else if st.do === 'procedure' && st.procedure}
     {@const run = procRuns[st.step]}
+    {@const choices = procedureChoices(rules.procedures, st.procedure)}
     <section class="card">
       <h3>{i + 1}. {st.label}</h3>
-      <button onclick={() => runStep(st)} disabled={!hasProcedure(rules.procedures, st.procedure)} title={hasProcedure(rules.procedures, st.procedure) ? '' : `The rules have no "${st.procedure}" procedure`}>{run ? 'Roll again' : 'Roll'}</button>
+      <div class="row">
+        {#if choices}
+          <select class="grow" aria-label={st.label} title="Choose one instead of rolling" value={chosenValue(st)} onchange={(e) => chooseStep(st, (e.target as HTMLSelectElement).value)}>
+            <option value="">Choose…</option>
+            {#each choices.options as o (o.value)}<option value={String(o.value)}>{o.label}</option>{/each}
+          </select>
+        {/if}
+        <button onclick={() => runStep(st)} disabled={!hasProcedure(rules.procedures, st.procedure)} title={hasProcedure(rules.procedures, st.procedure) ? 'Roll for it' : `The rules have no "${st.procedure}" procedure`}>{run ? 'Roll again' : 'Roll'}</button>
+      </div>
       {#if run}
         <p class="small">{gainedNames(st).join(', ') || 'Nothing'}</p>
-        <p class="small muted">Rolled {run.rolls.map((r) => `${r.label ?? r.roll} ${r.total}`).join(', ')}.</p>
+        {#if run.rolls.some((r) => !r.chosen)}<p class="small muted">Rolled {run.rolls.filter((r) => !r.chosen).map((r) => `${r.label ?? r.roll} ${r.total}`).join(', ')}.</p>{/if}
         {#each run.warnings as w}<p class="small failure">{w}</p>{/each}
       {/if}
       {#if st.about}<p class="small muted">{st.about}</p>{/if}

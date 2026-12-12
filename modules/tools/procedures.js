@@ -150,6 +150,12 @@
         if (s.as) vars[s.as] = out; vars.roll = passed.length + '/' + ms.length; say(s, vars, entry); continue;
       }
       if (s.role) { vars.who = vars[s.role] || (ctx.roles && ctx.roles[s.role]) || s.role; say(s, vars, entry); continue; }
+      // A result the player chose instead of rolling (ctx.chosen {<as>: total}, see choices()): only the procedure run itself
+      if (s.roll && s.as && depth === 0 && isObj(ctx.chosen) && typeof ctx.chosen[s.as] === 'number') {
+        const r = { total: ctx.chosen[s.as], chosen: true };
+        entry.rolls.push({ roll: String(s.roll), total: r.total, chosen: true, ...(s.label ? { label: fill(s.label, vars) } : {}) });
+        vars[s.as] = r; vars.roll = r.total; say(s, vars, entry); continue;
+      }
       if (s.roll) {
         const r = rollOne(lib, value(s.roll, vars), ease(value(s.vs, vars), easier(s, vars), s.floor || 'easy'), vars.who, ctx, entry, depth);
         if (r && s.show && entry.rolls.length) entry.rolls[entry.rolls.length - 1].show = true;
@@ -271,12 +277,33 @@
       walk(s.pass); walk(s.fail); for (const x of s.ranges || []) walk(x.steps); } };
     walk(f.p.steps); return out;
   }
+  // what a player may choose instead of rolling (a starting spellbook from a dropdown): the procedure's first roll that a
+  // later step branches on by ranges, as {as, options: [{value, label}]}; null if it has none. Each option is a range: its
+  // own "label", else the name the roll's label gives that number ("Spellbook (1 Ars Aether, 2 Ars Momentum, ...)"), else
+  // the number. Run it with ctx.chosen = {[as]: value}.
+  function choices(lib, name) {
+    const f = find(lib, name); if (!f || !Array.isArray(f.p.steps)) return null;
+    const steps = f.p.steps.filter(isObj);
+    for (const [i, s] of steps.entries()) {
+      if (!s.roll || !s.as) continue;
+      const b = steps.slice(i + 1).find(x => x.branch === s.as && Array.isArray(x.ranges)); if (!b) continue;
+      const named = {}; const inner = /\(([^()]*)\)\s*$/.exec(s.label || '');
+      if (inner) for (const part of inner[1].split(',')) { const m = /^\s*(\d+)\s+(.+?)\s*$/.exec(part); if (m) named[m[1]] = m[2]; }
+      const options = b.ranges.filter(x => Array.isArray(x.roll)).map(x => {
+        const lo = x.roll[0], hi = x.roll[1] ?? lo;
+        const label = typeof x.label === 'string' ? x.label : lo === hi && named[lo] ? named[lo] : lo === hi ? String(lo) : `${lo}-${hi}`;
+        return { value: lo, label };
+      });
+      return options.length ? { as: s.as, options } : null;
+    }
+    return null;
+  }
   // what a procedure offers where (section 7, "Offers"): [{name, label, about, default}] for a context such as "hex"
   function offers(lib, where) {
     return Object.entries(lib.procs).filter(([, p]) => p && p.offer === where).map(([name, p]) => ({ name, label: p.label || name, about: p.about || '', default: p.default === true }));
   }
 
-  const api = { load, ask, run, dice, fill, value, rollsOf, offers, DEPTH };
+  const api = { load, ask, run, dice, fill, value, rollsOf, choices, offers, DEPTH };
   // both: the Companion imports this file for its side effect, and its test runner also gives it a `module`
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.HexmarchProcedures = api;

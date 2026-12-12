@@ -1,0 +1,1 @@
+procedures.js: choices(lib, name) lists what a player may pick instead of rolling a procedure's first branching roll (each range's "label", else the name the roll's label gives the number); run(..., {chosen: {<as>: value}}) uses that value for the procedure's own roll, while the procedures it calls still roll.
