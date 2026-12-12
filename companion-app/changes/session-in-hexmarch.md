@@ -1,0 +1,1 @@
+**Sessions start and end in Hexmarch** (Heph 2026-12-12): the Campaign tab's Start session and End session now open Hexmarch's Session page, which runs what the rules account for then. The Companion also keeps a party's Events log when it saves the campaign state, instead of dropping it.

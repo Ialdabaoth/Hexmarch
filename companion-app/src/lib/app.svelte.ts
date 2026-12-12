@@ -7,7 +7,7 @@ import {
   unreadableSheets, loadStateFile, saveStateFile, type PartyAt, type Settings
 } from './storage';
 import {
-  StateError, addParty, blankState, closeSession, inParty, moveParty, openSession, partyOf, passTime, readParty, readState, setActive, setPartyDiscord, setStart, withCharacters, withPlayer, withRules, writeState,
+  StateError, addParty, blankState, inParty, moveParty, partyOf, passTime, readParty, readState, setActive, setPartyDiscord, setStart, withCharacters, withPlayer, withRules, writeState,
   type CampaignState, type StateParty, type StateRules
 } from './state';
 import { loadRepo, type SavedModule } from './modules';
@@ -344,14 +344,6 @@ class AppState {
 
   async setStartDate(start: string) {
     await this.saveState(setStart(this.snap, this.partyId, start));
-  }
-
-  async openSession() {
-    await this.saveState(openSession(this.snap, this.partyId));
-  }
-
-  async closeSession() {
-    await this.saveState(closeSession(this.snap, this.partyId));
   }
 
   // Referee mode: the party made in the Atlas's party creator; it becomes the one in use.

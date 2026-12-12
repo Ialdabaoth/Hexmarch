@@ -8,7 +8,7 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 export default defineConfig({
   base: './',
-  server: { fs: { allow: ['.', '../engine'] } },
+  server: { fs: { allow: ['.', '../engine', '../modules'] } },
   define: { __HEXMARCH_VERSION__: JSON.stringify(read('./VERSION').trim()) },
   plugins: [svelte()],
   test: { include: ['src/**/*.test.ts'] }

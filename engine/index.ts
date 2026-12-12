@@ -16,3 +16,4 @@ export * from './table';
 export * from './device';
 export * from './webhook';
 export * from './invite';
+export * from './session';

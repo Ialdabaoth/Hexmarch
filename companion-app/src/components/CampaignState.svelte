@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { app } from '../lib/app.svelte';
+  import { app, siteRoot } from '../lib/app.svelte';
+  import { sessionPage } from '../../../engine/session';
   import { clockLabel, rulesLabel } from '../lib/state';
   import { downloadJson } from '../lib/storage';
 
@@ -66,10 +67,9 @@
   <dt>Session</dt>
   <dd>
     {p.session.number ? `Session ${p.session.number}, ${p.session.open ? 'in play' : 'closed'}` : 'None played yet'}
-    {#if !readonly && p.session.open}
-      <button class="small" onclick={() => app.closeSession()}>End session</button>
-    {:else if !readonly}
-      <button class="small" onclick={() => app.openSession()}>Start session {p.session.number + 1}</button>
+    {#if !readonly}
+      <!-- Heph 2026-12-12: Start Session and End Session are Hexmarch buttons; they run the rules' session.onstart and session.onfinish -->
+      <a class="small" href={sessionPage(siteRoot(), app.campaignId, p.id)} target="_blank" rel="noopener" title="Hexmarch starts and ends sessions, running what your rules account for then">{p.session.open ? 'End session in Hexmarch' : `Start session ${p.session.number + 1} in Hexmarch`}</a>
     {/if}
   </dd>
   {/if}
