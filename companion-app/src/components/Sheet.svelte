@@ -9,7 +9,9 @@
   } from '../lib/character';
   import { characterEdits } from '../lib/layout/edits';
   import { sheetView } from '../lib/render';
-  import { layoutFor } from '../lib/layout/layouts';
+  import { layoutFor, papersOf } from '../lib/layout/layouts';
+  import PaperPages from './PaperPages.svelte';
+  import QuickPopup from './QuickPopup.svelte';
   import { sheetScope } from '../lib/layout/sheet-scope';
   import { layoutMods, layoutRoll, rollEntry } from '../lib/layout/roll';
   import type { Check } from '../lib/layout/parse';
@@ -111,6 +113,34 @@
 
   let pickingGear = $state<string | null>(null);
 
+  // Panels (screen.html) or Paper (the record sheet's art, paper-N.html; Heph 2026-12-12), remembered on this device.
+  const MODE_KEY = 'hexmarch-sheet-mode';
+  let paper = $state((() => {
+    try {
+      return localStorage.getItem(MODE_KEY) === 'paper';
+    } catch {
+      return false;
+    }
+  })());
+  let hasPaper = $derived(papersOf(lay).length > 0);
+  function setPaper(on: boolean) {
+    paper = on;
+    try {
+      localStorage.setItem(MODE_KEY, on ? 'paper' : 'panels');
+    } catch {
+      // storage blocked: the switch still works, just not remembered
+    }
+  }
+  // A box on the paper opens the module's quick popup, as on the card; one without a popup opens its panel.
+  let quick = $state<{ to: string; quick: string; value: unknown } | null>(null);
+  function paperGo(to: string, q: string | undefined, value: unknown) {
+    if (q && lay?.surfaces[`quick-${q}`]) quick = { to, quick: q, value };
+    else {
+      setPaper(false);
+      void openAt(to);
+    }
+  }
+
   async function remove() {
     await app.remove(id);
     app.view = { name: 'list' };
@@ -140,9 +170,27 @@
 <svelte:head>{#if lay?.css}{@html `<style data-layout="${lay.module}">${lay.css}</style>`}{/if}</svelte:head>
 
 {#if c && cls}
-  <div class="row">
+  <div class="row top">
     <button class="ghost" onclick={() => (app.view = { name: 'list' })}>‹ Card</button>
+    {#if hasPaper}
+      <div class="modes" role="group" aria-label="Sheet view">
+        <button class={paper ? 'ghost' : 'primary'} aria-pressed={!paper} title="The sheet as folding panels" onclick={() => setPaper(false)}>Panels</button>
+        <button class={paper ? 'primary' : 'ghost'} aria-pressed={paper} title="The sheet drawn on the record sheet's pages: tap a number to roll it, a box to change it" onclick={() => setPaper(true)}>Paper</button>
+      </div>
+    {/if}
   </div>
+  {#snippet paperPortrait(cls: string)}
+    <label class="{cls} paper-portrait" title="Set portrait">
+      {#if portrait}<img src={portrait} alt="Portrait of {c!.name}" />{/if}
+      <input class="pick" type="file" accept="image/*" aria-label="Set portrait" onchange={setPortrait} />
+    </label>
+  {/snippet}
+  {#if paper && hasPaper && lay && scope}
+    <PaperPages {lay} {scope} frame={{ roll, modifiers: (check) => layoutMods(c!.rules, check), actions: {}, go: paperGo, edit, pick: (slot) => (pickingGear = slot), portrait: paperPortrait }} />
+    {#if quick && view}
+      <QuickPopup character={c} {view} {lay} quick={quick.quick} value={quick.value} onclose={() => (quick = null)} onfull={() => { const to = quick!.to; quick = null; setPaper(false); void openAt(to); }} />
+    {/if}
+  {:else}
   <div class="ident">
     <!-- A real file input under the finger: iOS won't always open a picker from a script. -->
     <label class="portrait">
@@ -192,6 +240,7 @@
   {:else}
     <p class="missing">This ruleset's module has no screen layout (layout/screen.html).</p>
   {/if}
+  {/if}
 
   <h2>Manage</h2>
   <div class="row">
@@ -232,6 +281,10 @@
   .portrait-actions { gap: 0.75rem; }
   .name { font-family: Georgia, serif; font-size: 1.5rem; font-weight: 700; border-color: transparent; background: transparent; padding-left: 0; }
   .missing { color: var(--muted); }
+  .top { justify-content: space-between; }
+  .modes { display: flex; gap: 0.25rem; }
+  .paper-portrait { display: block; position: relative; cursor: pointer; }
+  .paper-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
   /* Sub-headings inside a panel (Carry, Effects) sit clear of what's above them. */
   .panel :global(h3) { margin: 0.9rem 0 0.35rem; }
 </style>

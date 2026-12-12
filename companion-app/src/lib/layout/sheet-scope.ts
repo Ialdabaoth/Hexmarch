@@ -116,8 +116,9 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
       })
     ),
     // The same, by id, for a form that puts each ability or talent in its own place (me.ab.con.save, me.tal.lore.threshold).
-    ab: Object.fromEntries(v.abilities.map((a) => [a.id, { name: a.name, score: a.score, save: a.save, threshold: a.threshold }])),
-    tal: Object.fromEntries(v.talents.map((t) => [t.id, { name: t.name, threshold: t.threshold, expert: !!t.expert }])),
+    // Each carries its own id, for a roll in that place (hexmarch-roll check="skill" key="me.tal.lore.id").
+    ab: Object.fromEntries(v.abilities.map((a) => [a.id, { id: a.id, name: a.name, score: a.score, save: a.save, threshold: a.threshold }])),
+    tal: Object.fromEntries(v.talents.map((t) => [t.id, { id: t.id, name: t.name, threshold: t.threshold, expert: !!t.expert }])),
     abilities: v.abilities.map((a) => ({ id: a.id, name: a.name, short: a.short, score: a.score, save: a.save, threshold: a.threshold })),
     talents: v.talents.map((t) => ({ id: t.id, name: t.name, label: t.name + (t.expert ? '*' : ''), threshold: t.threshold, use: t.use, ability: t.ability })),
     talentColumns: v.abilities
@@ -148,6 +149,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     // What each worn slot holds, by slot id (me.worn.ringR).
     worn: Object.fromEntries(v.c.rules.itemSlots.map((s) => [s.id, inv.items.find((i) => i.id === inv.equipped[s.id])?.name ?? ''])),
     equipped: v.c.rules.itemSlots.map((s) => ({ id: s.id, label: s.label, name: inv.items.find((i) => i.id === inv.equipped[s.id])?.name ?? '' })),
+    // The same, by slot id, for a form that puts each slot in its own place (me.slot.ringR.id opens its picker).
+    slot: Object.fromEntries(v.c.rules.itemSlots.map((s) => [s.id, { id: s.id, label: s.label, name: inv.items.find((i) => i.id === inv.equipped[s.id])?.name ?? '' }])),
     weapons: inv.weapons.map((w) => ({
       label: w.name + (held(w) ? ` (${held(w)})` : ''),
       damage: weaponDamage(w),

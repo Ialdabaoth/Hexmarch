@@ -1,0 +1,25 @@
+<!-- The paper editor, page 2 (Heph 2026-12-12), on page-2.svg: the art's magic item lines are the worn slots, as on the
+     printout (Right Hand = right ring, Left Hand = left ring, Body = belt, Head = crown, Neck = amulet, Feet = boots).
+     Tap a slot to change it; the other boxes open their panel of the screen sheet, where the full lists are. -->
+<div class="form live">
+  <div class="lines x-slots">
+    <hexmarch-go to="inventory" quick="worn" key="me.slot.ringR.id" class="row"><hexmarch-value key="me.slot.ringR.name"></hexmarch-value></hexmarch-go>
+    <hexmarch-go to="inventory" quick="worn" key="me.slot.ringL.id" class="row"><hexmarch-value key="me.slot.ringL.name"></hexmarch-value></hexmarch-go>
+    <hexmarch-go to="inventory" quick="worn" key="me.slot.belt.id" class="row"><hexmarch-value key="me.slot.belt.name"></hexmarch-value></hexmarch-go>
+    <hexmarch-go to="inventory" quick="worn" key="me.slot.crown.id" class="row"><hexmarch-value key="me.slot.crown.name"></hexmarch-value></hexmarch-go>
+    <hexmarch-go to="inventory" quick="worn" key="me.slot.amulet.id" class="row"><hexmarch-value key="me.slot.amulet.name"></hexmarch-value></hexmarch-go>
+    <hexmarch-go to="inventory" quick="worn" key="me.slot.boots.id" class="row"><hexmarch-value key="me.slot.boots.name"></hexmarch-value></hexmarch-go>
+  </div>
+  <hexmarch-go to="retinue" class="lines x-hirelings">
+    <hexmarch-each list="me.followers" as="f" max="6"><span class="row"><b><hexmarch-value key="f.name"></hexmarch-value></b>, <hexmarch-value key="f.kind"></hexmarch-value>, HP <hexmarch-value key="f.hpMax"></hexmarch-value><hexmarch-if key="f.attitude">, <hexmarch-value key="f.attitude"></hexmarch-value></hexmarch-if><hexmarch-if key="f.notes"><span class="note">. <hexmarch-value key="f.notes"></hexmarch-value></span></hexmarch-if></span></hexmarch-each>
+  </hexmarch-go>
+  <hexmarch-go to="magic" class="lines x-book">
+    <hexmarch-each list="me.book" as="b" max="17"><span class="row"><span class="tag"><hexmarch-value key="b.circle"></hexmarch-value></span> <hexmarch-value key="b.magic"></hexmarch-value></span></hexmarch-each>
+  </hexmarch-go>
+  <hexmarch-go to="inventory" class="lines x-pack">
+    <hexmarch-each list="me.items" as="i" max="17"><span class="row"><hexmarch-value key="i.label"></hexmarch-value></span></hexmarch-each>
+  </hexmarch-go>
+  <hexmarch-go to="inventory" class="lines x-pack2">
+    <hexmarch-each list="me.items" as="i" from="17" max="17"><span class="row"><hexmarch-value key="i.label"></hexmarch-value></span></hexmarch-each>
+  </hexmarch-go>
+</div>

@@ -209,6 +209,24 @@
 .form .x-pack { left: 39.06%; top: 32.12%; width: 27.24%; }
 .form .x-pack2 { left: 68.29%; top: 32.12%; width: 27.24%; }
 
+/* The paper editor (paper-1.html, paper-2.html; Heph 2026-12-12): the same boxes, live, in the app's colours. The
+   art's whites are --art-paper and its blacks --art-ink; the Companion sets them from its own colours. */
+.form.live { color: var(--ink); }
+.form.live .tap { background: transparent; border: 0; border-radius: 0.6cqw; padding: 0; margin: 0; min-height: 0; min-width: 0; color: inherit; font-family: inherit; line-height: inherit; box-shadow: none; cursor: pointer; }
+.form.live .tap:hover { background: rgb(138 46 31 / 0.1); }
+.form.live .tap:disabled { opacity: 1; cursor: default; }
+.form.live .tap:disabled:hover { background: transparent; }
+.form.live .line, .form.live .lines { text-align: left; justify-content: flex-start; }
+.form.live .lines { display: block; }
+.form.live .lines .row { width: 100%; }
+.form.live .lines .tap.row { display: flex; }
+.form.live .over { color: var(--accent); }
+.form.live .lines .row .note, .form.live .lines .row .tag, .form.live .lines .more { color: var(--muted); }
+.form .x-hp { left: 44.2%; top: 21.9%; width: 8%; height: 4.9%; }
+.form.live .x-magic { height: 22.7%; }
+.form.live .x-hirelings { height: 22.7%; }
+.form.live .x-book, .form.live .x-pack, .form.live .x-pack2 { height: 64.4%; }
+
 /* ---- Screen sheet (screen.html) ---- */
 /* The app's own buttons and panels supply the rest; these lay out the rules' values. */
 .scr .vitals strong { font-size: 1.3rem; font-family: Georgia, serif; }

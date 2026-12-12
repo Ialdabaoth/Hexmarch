@@ -1,0 +1,53 @@
+<!-- The paper editor, page 1 (Heph 2026-12-12): the full editor drawn on the record sheet's art (page-1.svg, borrowed
+     in layout.json "art"), live. Boxes sit where the printout's do (the x-* classes); tap a number to roll it, a box to
+     change it (the quick popups), a line to open its panel of the screen sheet. -->
+<div class="form live">
+  <hexmarch-go to="features" quick="features" class="at x-name big">
+    <hexmarch-value key="me.name" empty="Unnamed"></hexmarch-value>
+  </hexmarch-go>
+  <hexmarch-go to="features" quick="features" class="at x-origin"><hexmarch-value key="me.origin"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="features" quick="features" class="at x-class"><hexmarch-value key="me.cls.name"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="features" quick="xp" class="at x-level big"><hexmarch-value key="me.level"></hexmarch-value></hexmarch-go>
+  <hexmarch-roll check="attack" key="me.attacks.melee" label="Melee attack" class="at x-melee big"><hexmarch-value key="me.attacks.melee"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="attack" key="me.attacks.ranged" label="Ranged attack" class="at x-ranged big"><hexmarch-value key="me.attacks.ranged"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-go to="status" quick="armor" class="at x-armor big"><hexmarch-value key="me.defense"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="status" quick="hp" class="at x-hp big"><hexmarch-value key="me.hp"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="status" quick="hp" class="at x-hpmax"><hexmarch-value key="me.hpMax"></hexmarch-value></hexmarch-go>
+  <div class="at x-portrait"><hexmarch-portrait class="portrait"></hexmarch-portrait></div>
+  <hexmarch-roll check="ability" key="me.ab.con.id" hexmarch-title="me.ab.con.name" class="at score big x-score1"><hexmarch-value key="me.ab.con.score" format="signed"></hexmarch-value></hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.con.save" class="at save big x-save1"><hexmarch-value key="me.ab.con.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="ability" key="me.ab.str.id" hexmarch-title="me.ab.str.name" class="at score big x-score2"><hexmarch-value key="me.ab.str.score" format="signed"></hexmarch-value></hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.str.save" class="at save big x-save2"><hexmarch-value key="me.ab.str.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="ability" key="me.ab.dex.id" hexmarch-title="me.ab.dex.name" class="at score big x-score3"><hexmarch-value key="me.ab.dex.score" format="signed"></hexmarch-value></hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.dex.save" class="at save big x-save3"><hexmarch-value key="me.ab.dex.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="ability" key="me.ab.int.id" hexmarch-title="me.ab.int.name" class="at score big x-score4"><hexmarch-value key="me.ab.int.score" format="signed"></hexmarch-value></hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.int.save" class="at save big x-save4"><hexmarch-value key="me.ab.int.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="ability" key="me.ab.wis.id" hexmarch-title="me.ab.wis.name" class="at score big x-score5"><hexmarch-value key="me.ab.wis.score" format="signed"></hexmarch-value></hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.wis.save" class="at save big x-save5"><hexmarch-value key="me.ab.wis.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="ability" key="me.ab.cha.id" hexmarch-title="me.ab.cha.name" class="at score big x-score6"><hexmarch-value key="me.ab.cha.score" format="signed"></hexmarch-value></hexmarch-roll>
+  <hexmarch-roll check="save" key="me.ab.cha.save" class="at save big x-save6"><hexmarch-value key="me.ab.cha.threshold"></hexmarch-value>+</hexmarch-roll>
+  <hexmarch-roll check="dice" key="me.hitDie" label="Hit die" min="1" class="at x-hitdie big"><hexmarch-value key="me.hitDie"></hexmarch-value></hexmarch-roll>
+  <hexmarch-go to="inventory" class="at box x-enc1"><hexmarch-value key="me.carry.threshold"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="inventory" class="at box x-enc2"><hexmarch-value key="me.carry.capacity"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="inventory" class="at box x-enc3"><hexmarch-value key="me.carry.run"></hexmarch-value></hexmarch-go>
+  <hexmarch-roll check="skill" key="me.tal.agility.id" hexmarch-title="me.tal.agility.name" class="at box x-skill1"><hexmarch-value key="me.tal.agility.threshold"></hexmarch-value><hexmarch-if key="me.tal.agility.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.finesse.id" hexmarch-title="me.tal.finesse.name" class="at box x-skill2"><hexmarch-value key="me.tal.finesse.threshold"></hexmarch-value><hexmarch-if key="me.tal.finesse.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.stealth.id" hexmarch-title="me.tal.stealth.name" class="at box x-skill3"><hexmarch-value key="me.tal.stealth.threshold"></hexmarch-value><hexmarch-if key="me.tal.stealth.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.craft.id" hexmarch-title="me.tal.craft.name" class="at box x-skill4"><hexmarch-value key="me.tal.craft.threshold"></hexmarch-value><hexmarch-if key="me.tal.craft.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.lore.id" hexmarch-title="me.tal.lore.name" class="at box x-skill5"><hexmarch-value key="me.tal.lore.threshold"></hexmarch-value><hexmarch-if key="me.tal.lore.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.medicine.id" hexmarch-title="me.tal.medicine.name" class="at box x-skill6"><hexmarch-value key="me.tal.medicine.threshold"></hexmarch-value><hexmarch-if key="me.tal.medicine.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.alertness.id" hexmarch-title="me.tal.alertness.name" class="at box x-skill7"><hexmarch-value key="me.tal.alertness.threshold"></hexmarch-value><hexmarch-if key="me.tal.alertness.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.intuition.id" hexmarch-title="me.tal.intuition.name" class="at box x-skill8"><hexmarch-value key="me.tal.intuition.threshold"></hexmarch-value><hexmarch-if key="me.tal.intuition.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.survival.id" hexmarch-title="me.tal.survival.name" class="at box x-skill9"><hexmarch-value key="me.tal.survival.threshold"></hexmarch-value><hexmarch-if key="me.tal.survival.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.bearing.id" hexmarch-title="me.tal.bearing.name" class="at box x-skill10"><hexmarch-value key="me.tal.bearing.threshold"></hexmarch-value><hexmarch-if key="me.tal.bearing.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.charm.id" hexmarch-title="me.tal.charm.name" class="at box x-skill11"><hexmarch-value key="me.tal.charm.threshold"></hexmarch-value><hexmarch-if key="me.tal.charm.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-roll check="skill" key="me.tal.wit.id" hexmarch-title="me.tal.wit.name" class="at box x-skill12"><hexmarch-value key="me.tal.wit.threshold"></hexmarch-value><hexmarch-if key="me.tal.wit.expert"><span class="star">*</span></hexmarch-if></hexmarch-roll>
+  <hexmarch-go to="attacks.hands" quick="main" class="line x-right"><hexmarch-value key="me.mainName"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="attacks.hands" quick="off" off="me.mainHeavy" class="line x-left"><hexmarch-value key="me.offName"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="status" quick="armor" class="line x-worn"><hexmarch-value key="me.wornName"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="inventory" class="line x-weight" hexmarch-class="over:me.carry.encumbered"><hexmarch-value key="me.carry.load"></hexmarch-value> / <hexmarch-value key="me.carry.capacity"></hexmarch-value></hexmarch-go>
+  <hexmarch-go to="magic" class="lines x-magic">
+    <hexmarch-each list="me.prepLines" as="p" max="6"><span class="row"><hexmarch-value key="p.text"></hexmarch-value></span></hexmarch-each>
+    <hexmarch-if key="me.prepMore"><span class="row more"><hexmarch-value key="me.prepMore"></hexmarch-value></span></hexmarch-if>
+  </hexmarch-go>
+</div>
