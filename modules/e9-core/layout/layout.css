@@ -21,9 +21,10 @@
 .face .portrait.empty { display: grid; place-items: center; border-style: dashed; color: #8a7a68; font: 4cqw Georgia, serif; }
 .face .who { flex: 1; min-width: 0; }
 .face .name { font: 700 5.2cqw/1.05 Georgia, serif; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.face button.name { display: block; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .face .sub { font-size: 2.3cqw; color: #5b4a36; margin-top: 0.4cqw; }
 /* The class line opens the class features: a plain line of text, not a button look. */
-.face button.sub { display: block; padding: 0; border: 0; background: none; font: inherit; font-size: 2.3cqw; text-align: left; text-decoration: underline dotted; cursor: pointer; }
+.face button.sub { display: block; padding: 0; border: 0; background: none; font: inherit; font-size: 2.3cqw; text-align: left; cursor: pointer; }
 .quick-features .pg { border: 0; padding: 0; margin: 0; box-shadow: none; background: none; }
 .quick-features .sec + .sec { margin-top: 1rem; }
 .quick-features .list { padding-left: 1.1rem; }

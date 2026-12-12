@@ -243,9 +243,6 @@
     <button role="tab" aria-selected={tab === 'backup'} class:on={tab === 'backup'} onclick={() => (tab = 'backup')}>Character</button>
   </div>
   {#if tab === 'log'}
-    {#if active}
-      <p class="small muted hint">Tap a number to roll it, or hold it for the rules' choices. Hold a prepared slot to choose what to use it as. Tap HP, XP, armor, a hand or the portrait to change them. Swipe to turn the card over.</p>
-    {/if}
     <RollLog />
   {:else}
     <div class="backup">
@@ -255,10 +252,10 @@
         </div>
       {/if}
       <div class="row">
-        <button onclick={() => downloadJson('hexmarch-characters.json', exportSheets(app.sheets))} disabled={!app.sheets.length}>Export all (JSON)</button>
-        <button onclick={() => fileInput?.click()}>Import JSON</button>
+        <button onclick={() => downloadJson('hexmarch-characters.json', exportSheets(app.sheets))} disabled={!app.sheets.length}>Export All</button>
+        <button onclick={() => fileInput?.click()}>Import</button>
         <input bind:this={fileInput} type="file" accept="application/json,.json" hidden onchange={onImport} />
-        <button onclick={toggleJson}>{jsonText === null ? 'Show JSON (copy / paste)' : 'Hide JSON'}</button>
+        <button onclick={toggleJson}>{jsonText === null ? 'Show JSON' : 'Hide JSON'}</button>
       </div>
       {#if jsonText !== null}
         <textarea class="json" bind:value={jsonText} spellcheck="false" aria-label="Characters as JSON"></textarea>
@@ -307,7 +304,6 @@
   .pager .print { position: absolute; right: 0; top: 0; }
   .pager button { min-height: 32px; padding: 0.2rem 0.9rem; border-radius: 999px; font-size: 0.85rem; }
   .pager button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  .hint { margin: 0 0 0.6rem; }
   .actions { margin-bottom: 0.75rem; }
   .empty { text-align: center; }
   .empty p { margin: 0.25rem 0 0.75rem; }
