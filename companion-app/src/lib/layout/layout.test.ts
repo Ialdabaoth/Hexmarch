@@ -13,17 +13,17 @@ describe('layout markup', () => {
     const nodes = parseLayout(`
       <div class="row" data-print="never"><hexmarch-portrait class="p"></hexmarch-portrait>
         <h2>Hi <hexmarch-value key="flavor.name"></hexmarch-value></h2>
-        <hexmarch-each list="d.saves" as="s" max="6"><hexmarch-roll check="save" key="s.id" hexmarch-class="hot:s.low"><hexmarch-value key="s.target" format="signed"></hexmarch-value>+</hexmarch-roll></hexmarch-each>
-        <hexmarch-action do="prep" off="d.dead">HP</hexmarch-action>
-        <hexmarch-if key="d.magic" not>No magic&nbsp;here</hexmarch-if>
+        <hexmarch-each list="me.saves" as="s" max="6"><hexmarch-roll check="save" key="s.id" hexmarch-class="hot:s.low"><hexmarch-value key="s.target" format="signed"></hexmarch-value>+</hexmarch-roll></hexmarch-each>
+        <hexmarch-action do="prep" off="me.dead">HP</hexmarch-action>
+        <hexmarch-if key="me.magic" not>No magic&nbsp;here</hexmarch-if>
       </div>`);
     expect(nodes).toHaveLength(1);
     const div = nodes[0] as Extract<(typeof nodes)[0], { t: 'el' }>;
     expect(div).toMatchObject({ t: 'el', tag: 'div', cls: 'row', print: 'never' });
     expect(div.children.map((n) => n.t)).toEqual(['portrait', 'text', 'el', 'text', 'each', 'text', 'action', 'text', 'if']);
-    expect(div.children[4]).toMatchObject({ t: 'each', list: 'd.saves', as: 's', max: 6 });
-    expect(div.children[8]).toMatchObject({ t: 'if', key: 'd.magic', not: true, children: [{ t: 'text', text: 'No magic here' }] });
-    expect(keysIn(nodes).map((k) => `${k.key}${k.local ? ' (local)' : ''}`)).toEqual(['flavor.name', 'd.saves', 's.id (local)', 's.low (local)', 's.target (local)', 'd.dead', 'd.magic']);
+    expect(div.children[4]).toMatchObject({ t: 'each', list: 'me.saves', as: 's', max: 6 });
+    expect(div.children[8]).toMatchObject({ t: 'if', key: 'me.magic', not: true, children: [{ t: 'text', text: 'No magic here' }] });
+    expect(keysIn(nodes).map((k) => `${k.key}${k.local ? ' (local)' : ''}`)).toEqual(['flavor.name', 'me.saves', 's.id (local)', 's.low (local)', 's.target (local)', 'me.dead', 'me.magic']);
   });
 
   it('reads screen panels, widgets and tooltips (the screen sheet is the module layout, Heph 2026-12-09)', () => {
@@ -38,26 +38,26 @@ describe('layout markup', () => {
   });
 
   it('reads deep links and the spots they land on, and checks that each lands somewhere (Heph 2026-12-09)', () => {
-    const nodes = parseLayout(`<hexmarch-go to="inventory.hands" quick="main" key="s.id" off="d.x">Main</hexmarch-go><hexmarch-panel name="inventory"><h2>Gear</h2><hexmarch-anchor name="hands"></hexmarch-anchor></hexmarch-panel>`);
-    expect(nodes[0]).toMatchObject({ t: 'go', to: 'inventory.hands', quick: 'main', key: 's.id', off: 'd.x' });
+    const nodes = parseLayout(`<hexmarch-go to="inventory.hands" quick="main" key="s.id" off="me.x">Main</hexmarch-go><hexmarch-panel name="inventory"><h2>Gear</h2><hexmarch-anchor name="hands"></hexmarch-anchor></hexmarch-panel>`);
+    expect(nodes[0]).toMatchObject({ t: 'go', to: 'inventory.hands', quick: 'main', key: 's.id', off: 'me.x' });
     expect(linksIn(nodes)).toEqual({ links: [{ to: 'inventory.hands', quick: 'main' }], targets: ['inventory', 'inventory.hands'] });
-    expect(keysIn(nodes).map((k) => k.key)).toEqual(['s.id', 'd.x']);
+    expect(keysIn(nodes).map((k) => k.key)).toEqual(['s.id', 'me.x']);
     const lay = buildLayout('x', { 'screen.html': '<hexmarch-panel name="status"><h2>S</h2></hexmarch-panel>', 'card-front.html': '<hexmarch-go to="statsu" quick="hp">HP</hexmarch-go>' });
     expect(lay.problems).toEqual(['card-front.html: to="statsu" isn\'t a panel or spot of screen.html', 'card-front.html: quick="hp" needs layout/quick-hp.html']);
     for (const b of ['<hexmarch-go to="a.b.c">x</hexmarch-go>', '<hexmarch-go to="inventory" quick="Hand_Picker">x</hexmarch-go>', '<hexmarch-anchor></hexmarch-anchor>']) expect(() => parseLayout(b), b).toThrow(LayoutError);
   });
 
   it('reads the edit pieces a ruleset builds its own editors from (Heph 2026-12-12)', () => {
-    const [field] = parseLayout(`<hexmarch-field key="d.hp" label="Current HP" focus>`);
-    expect(field).toMatchObject({ t: 'field', key: 'd.hp', label: 'Current HP', focus: true });
-    const kinds = ['-5', 'd.level', '-d.con', '-1d6', '1d6+{d.con}'].map((by) => (parseLayout(`<hexmarch-do verb="add" key="d.hp" by="${by}">x</hexmarch-do>`)[0] as { kind: string }).kind);
+    const [field] = parseLayout(`<hexmarch-field key="me.hp" label="Current HP" focus>`);
+    expect(field).toMatchObject({ t: 'field', key: 'me.hp', label: 'Current HP', focus: true });
+    const kinds = ['-5', 'me.level', '-me.con', '-1d6', '1d6+{me.con}'].map((by) => (parseLayout(`<hexmarch-do verb="add" key="me.hp" by="${by}">x</hexmarch-do>`)[0] as { kind: string }).kind);
     expect(kinds).toEqual(['number', 'value', 'value', 'dice', 'dice']);
-    expect(parseLayout(`<hexmarch-do verb="set" key="d.hp" to="d.hpMax">x</hexmarch-do>`)[0]).toMatchObject({ t: 'edit', op: 'set', to: 'd.hpMax' });
+    expect(parseLayout(`<hexmarch-do verb="set" key="me.hp" to="me.hpMax">x</hexmarch-do>`)[0]).toMatchObject({ t: 'edit', op: 'set', to: 'me.hpMax' });
     expect(parseLayout(`<hexmarch-do verb="close">Done</hexmarch-do>`)[0]).toMatchObject({ t: 'close' });
-    expect(parseLayout(`<hexmarch-do verb="pick" slot="off" off="d.mainHeavy">x</hexmarch-do>`)[0]).toMatchObject({ t: 'pick', slot: 'off', off: 'd.mainHeavy' });
+    expect(parseLayout(`<hexmarch-do verb="pick" slot="off" off="me.mainHeavy">x</hexmarch-do>`)[0]).toMatchObject({ t: 'pick', slot: 'off', off: 'me.mainHeavy' });
     expect(() => parseLayout(`<hexmarch-do verb="pick">x</hexmarch-do>`)).toThrow(/slot=/);
-    for (const by of ['0', '', 'd6 d6', '1d6+{nope nope}']) expect(() => parseLayout(`<hexmarch-do verb="add" key="d.hp" by="${by}">x</hexmarch-do>`)).toThrow(/by=/);
-    expect(() => parseLayout(`<hexmarch-do verb="set" key="d.hp" to="max hp">x</hexmarch-do>`)).toThrow(/to=/);
+    for (const by of ['0', '', 'd6 d6', '1d6+{nope nope}']) expect(() => parseLayout(`<hexmarch-do verb="add" key="me.hp" by="${by}">x</hexmarch-do>`)).toThrow(/by=/);
+    expect(() => parseLayout(`<hexmarch-do verb="set" key="me.hp" to="max hp">x</hexmarch-do>`)).toThrow(/to=/);
   });
 
   it('reads buttons as verbs: roll and prepare, the long forms of hexmarch-roll and hexmarch-action (Heph 2026-12-09)', () => {
@@ -74,7 +74,7 @@ describe('layout markup', () => {
       '<img src="x">',
       '<div style="color:red">x</div>',
       '<iframe></iframe>',
-      '<hexmarch-roll check="e val()" key="d.x">x</hexmarch-roll>',
+      '<hexmarch-roll check="e val()" key="me.x">x</hexmarch-roll>',
       '<hexmarch-value key="constructor[0]"></hexmarch-value>',
       '<hexmarch-action do="delete">x</hexmarch-action>',
       '<div>unclosed',
@@ -111,10 +111,10 @@ describe('layout css', () => {
 
 describe('named values', () => {
   it('reads dotted names from plain data only', () => {
-    const scope = { d: { a: [1], n: 0, o: { b: 'x' } } };
-    expect(lookup(scope, 'd.o.b')).toBe('x');
-    expect(lookup(scope, 'd.o.toString')).toBeUndefined();
-    expect(has(scope, 'd.n')).toBe(true);
+    const scope = { me: { a: [1], n: 0, o: { b: 'x' } } };
+    expect(lookup(scope, 'me.o.b')).toBe('x');
+    expect(lookup(scope, 'me.o.toString')).toBeUndefined();
+    expect(has(scope, 'me.n')).toBe(true);
     expect([truthy([]), truthy(0), truthy('x'), truthy([1])]).toEqual([false, false, true, true]);
     expect([show(2, 'signed'), show(-1, 'signed'), show({}), show(null)]).toEqual(['+2', '-1', '', '']);
   });
@@ -168,9 +168,9 @@ describe('the E9 layout', () => {
     const many = createSheet({ name: 'Pack', origin: 'human', classId: 'expert', abilities, talentBase: defaultTalents(abilities) });
     many.inventory.items.push(...Array.from({ length: 20 }, (_, i) => ({ id: `x${i}`, name: `Thing ${i}`, qty: 1 })));
     const scope = sheetScope(sheetView(many), { live: false, edit: false });
-    const nodes = parseLayout('<hexmarch-if key="d.items" over="17"><hexmarch-each list="d.items" as="i" from="17"><b><hexmarch-value key="i.label"></hexmarch-value></b></hexmarch-each></hexmarch-if>');
+    const nodes = parseLayout('<hexmarch-if key="me.items" over="17"><hexmarch-each list="me.items" as="i" from="17"><b><hexmarch-value key="i.label"></hexmarch-value></b></hexmarch-each></hexmarch-if>');
     expect(nodes[0]).toMatchObject({ t: 'if', over: 17, children: [{ t: 'each', from: 17 }] });
-    expect((scope.d as { items: unknown[] }).items.length).toBeGreaterThan(17);
+    expect((scope.me as { items: unknown[] }).items.length).toBeGreaterThan(17);
   });
 
   it('reports a broken layout instead of failing', () => {

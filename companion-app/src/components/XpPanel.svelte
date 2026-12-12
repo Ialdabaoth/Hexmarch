@@ -6,7 +6,7 @@
   import { scheduledTraining, type TalentId } from '../rules/rules';
 
   // The level-up steps and taking a second class (the layout's "levelup" widget). The XP number and its buttons are the
-  // layout's own (hexmarch-field / verb="add" on d.xpNow, Heph 2026-12-12).
+  // layout's own (hexmarch-field / verb="add" on me.xpNow, Heph 2026-12-12).
   let { character: c, onleveled }: { character: Character; onleveled?: () => void } = $props();
 
   let cls = $derived(c.rules.getClass(c.classId));

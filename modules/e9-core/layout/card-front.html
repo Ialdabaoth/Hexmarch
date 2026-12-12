@@ -5,10 +5,10 @@
     <hexmarch-portrait class="portrait"></hexmarch-portrait>
     <div class="who">
       <!-- Tap the name or the class line for the class features (quick-features.html). -->
-      <hexmarch-go to="features" quick="features" class="name"><hexmarch-value key="d.name"></hexmarch-value></hexmarch-go>
-      <hexmarch-go to="features" quick="features" class="sub"><hexmarch-value key="d.title"></hexmarch-value></hexmarch-go>
+      <hexmarch-go to="features" quick="features" class="name"><hexmarch-value key="me.name"></hexmarch-value></hexmarch-go>
+      <hexmarch-go to="features" quick="features" class="sub"><hexmarch-value key="me.title"></hexmarch-value></hexmarch-go>
     </div>
-    <hexmarch-go to="features" quick="xp" class="xp"><span>XP</span><b><hexmarch-value key="d.xp"></hexmarch-value></b></hexmarch-go>
+    <hexmarch-go to="features" quick="xp" class="xp"><span>XP</span><b><hexmarch-value key="me.xp"></hexmarch-value></b></hexmarch-go>
   </div>
 
   <!-- Stats and weapons read as one block, spaced like the boxes within a row. -->
@@ -16,28 +16,28 @@
     <div class="vitals">
       <div class="stats">
         <hexmarch-go to="status" quick="hp">
-          <span>HP</span><b><hexmarch-if key="frame.live"><hexmarch-value key="d.hp"></hexmarch-value> </hexmarch-if><hexmarch-if key="frame.live" not><i class="blank"></i></hexmarch-if>/ <hexmarch-value key="d.hpMax"></hexmarch-value></b>
+          <span>HP</span><b><hexmarch-if key="frame.live"><hexmarch-value key="me.hp"></hexmarch-value> </hexmarch-if><hexmarch-if key="frame.live" not><i class="blank"></i></hexmarch-if>/ <hexmarch-value key="me.hpMax"></hexmarch-value></b>
         </hexmarch-go>
-        <hexmarch-roll check="dice" key="d.hitDie" label="Hit die" min="1"><span>Hit die</span><b><hexmarch-value key="d.hitDie"></hexmarch-value></b></hexmarch-roll>
-        <hexmarch-go to="inventory" hexmarch-class="over:d.carry.encumbered"><span>Carry</span><b><hexmarch-value key="d.carry.load"></hexmarch-value>/<hexmarch-value key="d.carry.capacity"></hexmarch-value></b></hexmarch-go>
-        <hexmarch-go to="status" quick="armor"><span>Armor</span><b><hexmarch-value key="d.defense"></hexmarch-value></b></hexmarch-go>
+        <hexmarch-roll check="dice" key="me.hitDie" label="Hit die" min="1"><span>Hit die</span><b><hexmarch-value key="me.hitDie"></hexmarch-value></b></hexmarch-roll>
+        <hexmarch-go to="inventory" hexmarch-class="over:me.carry.encumbered"><span>Carry</span><b><hexmarch-value key="me.carry.load"></hexmarch-value>/<hexmarch-value key="me.carry.capacity"></hexmarch-value></b></hexmarch-go>
+        <hexmarch-go to="status" quick="armor"><span>Armor</span><b><hexmarch-value key="me.defense"></hexmarch-value></b></hexmarch-go>
       </div>
-      <hexmarch-roll check="attack" key="d.attacks.melee" label="Melee attack" class="atk"><span>Melee</span><b><hexmarch-value key="d.attacks.melee"></hexmarch-value>+</b></hexmarch-roll>
-      <hexmarch-roll check="attack" key="d.attacks.ranged" label="Ranged attack" class="atk"><span>Ranged</span><b><hexmarch-value key="d.attacks.ranged"></hexmarch-value>+</b></hexmarch-roll>
+      <hexmarch-roll check="attack" key="me.attacks.melee" label="Melee attack" class="atk"><span>Melee</span><b><hexmarch-value key="me.attacks.melee"></hexmarch-value>+</b></hexmarch-roll>
+      <hexmarch-roll check="attack" key="me.attacks.ranged" label="Ranged attack" class="atk"><span>Ranged</span><b><hexmarch-value key="me.attacks.ranged"></hexmarch-value>+</b></hexmarch-roll>
     </div>
 
     <!-- Two hands: tap a name to change what's held, tap the dice to roll damage.
          A weapon held in both hands greys out the off hand. -->
     <div class="hands">
       <div class="hand">
-        <hexmarch-go to="attacks.hands" quick="main" class="slot"><span>Main hand</span><b><hexmarch-value key="d.mainName"></hexmarch-value></b></hexmarch-go>
-        <hexmarch-roll check="damage" key="d.mainDamage" class="chip"><hexmarch-value key="d.damage"></hexmarch-value></hexmarch-roll>
+        <hexmarch-go to="attacks.hands" quick="main" class="slot"><span>Main hand</span><b><hexmarch-value key="me.mainName"></hexmarch-value></b></hexmarch-go>
+        <hexmarch-roll check="damage" key="me.mainDamage" class="chip"><hexmarch-value key="me.damage"></hexmarch-value></hexmarch-roll>
       </div>
-      <div class="hand" hexmarch-class="blocked:d.mainHeavy">
-        <hexmarch-go to="attacks.hands" quick="off" off="d.mainHeavy" class="slot"><span>Off hand</span><b hexmarch-class="aside:d.bothHands"><hexmarch-value key="d.offName"></hexmarch-value></b></hexmarch-go>
+      <div class="hand" hexmarch-class="blocked:me.mainHeavy">
+        <hexmarch-go to="attacks.hands" quick="off" off="me.mainHeavy" class="slot"><span>Off hand</span><b hexmarch-class="aside:me.bothHands"><hexmarch-value key="me.offName"></hexmarch-value></b></hexmarch-go>
         <!-- A weapon that doesn't strike with the main one (a crossbow beside a sword) rolls its own damage. -->
-        <hexmarch-if key="d.slotAttacks.off.damage"><hexmarch-roll check="damage" key="d.slotAttacks.off.id" class="chip"><hexmarch-value key="d.slotAttacks.off.damage"></hexmarch-value></hexmarch-roll></hexmarch-if>
-        <hexmarch-if key="d.slotAttacks.off.damage" not><hexmarch-if key="d.offNote"><span class="chip note"><hexmarch-value key="d.offNote"></hexmarch-value></span></hexmarch-if></hexmarch-if>
+        <hexmarch-if key="me.slotAttacks.off.damage"><hexmarch-roll check="damage" key="me.slotAttacks.off.id" class="chip"><hexmarch-value key="me.slotAttacks.off.damage"></hexmarch-value></hexmarch-roll></hexmarch-if>
+        <hexmarch-if key="me.slotAttacks.off.damage" not><hexmarch-if key="me.offNote"><span class="chip note"><hexmarch-value key="me.offNote"></hexmarch-value></span></hexmarch-if></hexmarch-if>
       </div>
     </div>
   </div>

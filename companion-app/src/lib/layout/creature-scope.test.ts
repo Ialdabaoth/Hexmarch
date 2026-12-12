@@ -22,12 +22,12 @@ describe('creature cards', () => {
 
   it("reads the stat block onto a character's card", () => {
     const rat = creatureScope(BESTIARY.get('mm:giant-rat') as PrintMonster, mm);
-    expect(lookup(rat, 'd.name')).toBe('Giant Rat');
-    expect(lookup(rat, 'd.mainName')).toBe('Bite');
-    expect(lookup(rat, 'd.damage')).toBe('d6÷2');
-    const con = (lookup(rat, 'd.abilities') as { id: string; score: string; threshold: number }[]).find((a) => a.id === 'con');
+    expect(lookup(rat, 'me.name')).toBe('Giant Rat');
+    expect(lookup(rat, 'me.mainName')).toBe('Bite');
+    expect(lookup(rat, 'me.damage')).toBe('d6÷2');
+    const con = (lookup(rat, 'me.abilities') as { id: string; score: string; threshold: number }[]).find((a) => a.id === 'con');
     expect(con).toMatchObject({ score: '-2', threshold: 16 });
-    expect(lookup(rat, 'd.text')).toBe('Scavenging rodent; fights when cornered.');
+    expect(lookup(rat, 'me.text')).toBe('Scavenging rodent; fights when cornered.');
   });
 
   it('sends huge creatures to a page', () => {

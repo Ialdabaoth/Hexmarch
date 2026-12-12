@@ -25,7 +25,7 @@
     value?: unknown;
     // Deep links (hexmarch-go): open the screen sheet at a panel or spot, or first the quick popup. Undefined in print.
     go?: (to: string, quick: string | undefined, value: unknown) => void;
-    // Values a layout may change (hexmarch-do verb add/set, hexmarch-field), by key ("d.hp"); left out, nothing is editable.
+    // Values a layout may change (hexmarch-do verb add/set, hexmarch-field), by key ("me.hp"); left out, nothing is editable.
     // roll: roll-and-change (by="-1d6"): roll the dice, log them under label, add the total (negative dice take away).
     edit?: { can: (key: string) => boolean; set: (key: string, value: number) => void; roll?: (key: string, dice: string, label?: string) => void };
     // Closes the quick popup (hexmarch-do verb="close").
