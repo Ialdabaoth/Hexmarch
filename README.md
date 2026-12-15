@@ -4,6 +4,8 @@ The Hexmarch apps, for OSR hexcrawl games under any core rules: the **Hexmarch C
 
 All setting data (Materia Mundi rules in mm-core, the adventure modules, the format specs, `hexmarch.json`, `links.json`) lives in the data repo named in [`site.json`](site.json), [Ialdabaoth/MateriaMundiRPG](https://github.com/Ialdabaoth/MateriaMundiRPG). The apps load modules from its site by link.
 
+**Try it:** <https://ialdabaoth.github.io/Hexmarch/>. Found a bug, or want to say hello? [Open an issue](https://github.com/Ialdabaoth/hexmarch/issues/new).
+
 Want to help? Read the [Contributor Guidelines](CONTRIBUTING.md).
 
 ## Build
