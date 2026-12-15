@@ -88,7 +88,15 @@ footer { margin-top: 24px; text-align: center; }
     <p id="status" class="small" role="status"></p>
   </section>
 
-  <footer class="small muted">{{NAME}} {{HEXMARCH}} is free and open source. Made for {{NAME}} Companion, Atlas and Scribe.</footer>
+  <section id="about">
+    <h2>About {{NAME}}</h2>
+    <p class="small">The primary goal of a VTT is to retain customers. The secondary goal of a VTT is to help you play your game. Hexmarch is FOSS from top to bottom, in order to eliminate the primary goal and force us to focus on the secondary. It's <em>YOUR</em> game.</p>
+    <a class="button" href="https://github.com/Ialdabaoth/hexmarch/issues/new" target="_blank" rel="noopener" title="Opens a new issue on GitHub. Needs a free GitHub account.">Report a bug or say hello</a>
+    <a class="button quiet" href="https://github.com/Ialdabaoth/hexmarch" target="_blank" rel="noopener">Source code</a>
+    <p class="small muted">Built by Heph: <a href="https://x.com/MateriaMundi" target="_blank" rel="noopener" style="color:var(--accent)">@MateriaMundi</a></p>
+  </section>
+
+  <footer class="small muted">{{NAME}} {{HEXMARCH}} is free and open source, licensed <a href="https://github.com/Ialdabaoth/hexmarch/blob/main/LICENSE.md" target="_blank" rel="noopener" style="color:var(--accent)">CC BY 4.0</a>. Made for {{NAME}} Companion, Atlas and Scribe.</footer>
 </main>
 <script type="module" src="./src/main.ts"></script>
 </body>
