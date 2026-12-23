@@ -40,6 +40,7 @@
 <script lang="ts">
   import Self from './LayoutNodes.svelte';
   import PageRef from '../PageRef.svelte';
+  import RichText from '../RichText.svelte';
   import { holdChoose, holdRoll } from '../../lib/hold.svelte';
   import { lookup, show, truthy } from '../../lib/layout/values';
 
@@ -116,6 +117,8 @@
   {:else if n.t === 'if'}
     {@const v = lookup(scope, n.key)}
     {#if (n.over !== undefined ? Array.isArray(v) && v.length > n.over : truthy(v)) !== n.not}<Self nodes={n.children} {scope} {frame} />{/if}
+  {:else if n.t === 'rich'}
+    <RichText text={show(lookup(scope, n.key))} cls={classes(n)} />
   {:else if n.t === 'portrait'}
     {@render frame.portrait?.(classes(n))}
   {:else if n.t === 'panel'}

@@ -11,6 +11,7 @@
   import { sheetView } from '../lib/render';
   import { layoutFor, papersOf } from '../lib/layout/layouts';
   import PaperPages from './PaperPages.svelte';
+  import NotesEditor from './NotesEditor.svelte';
   import { prepCasts, usePrep } from '../lib/prep';
   import QuickPopup from './QuickPopup.svelte';
   import { sheetScope } from '../lib/layout/sheet-scope';
@@ -232,7 +233,7 @@
   <GearEditor character={c!} />
   <MagicItems magic={c!.magic} />
   <label for="notes">Notes, feats, spells</label>
-  <textarea id="notes" bind:value={c!.data.notes} onchange={save}></textarea>
+  <NotesEditor bind:value={c!.data.notes} onchange={save} />
   {/snippet}
 
   <!-- The panels and their order are the module's (layout/screen.html); the widgets are the app's own editors. -->

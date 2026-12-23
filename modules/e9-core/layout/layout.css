@@ -117,6 +117,11 @@
 .pg .sec { break-inside: avoid; min-width: 0; }
 .pg.sec + .pg.sec { margin-top: 14px; }
 .pg .h2 { font: 700 1.1em/1.3 Georgia, serif; margin: 0 0 4px; border-bottom: 1.5px solid #1d1712; }
+.pg .notes { font-size: 1.05em; line-height: 1.45; }
+.pg .notes h3 { font: 700 1.25em/1.3 Georgia, serif; margin: 0.8em 0 0.3em; }
+.pg .notes h4 { font: 700 1.05em/1.3 Georgia, serif; margin: 0.7em 0 0.25em; }
+.pg .notes hr { border: 0; border-top: 1.5px solid #1d1712; margin: 0.8em 0; }
+.pg .notes a { color: #8a2e1f; }
 .pg .h2 small { font: 400 0.75em system-ui, sans-serif; color: #5b4a36; }
 .pg .tbl { width: 100%; border-collapse: collapse; }
 .pg th, .pg td { text-align: left; padding: 2px 4px; border-bottom: 1px solid #e2d6bd; vertical-align: top; }

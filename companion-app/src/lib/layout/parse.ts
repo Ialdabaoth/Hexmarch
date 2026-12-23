@@ -41,6 +41,8 @@ export type LNode =
   // over: true when the list has more than that many entries (a fixed form overflowing).
   | ({ t: 'if'; key: string; not: boolean; over?: number; children: LNode[] } & Common)
   | ({ t: 'portrait' } & Common)
+  // A value in the minimal rich text (lib/richtext.ts: headings, bold, italics, underline, lines, links), drawn safely.
+  | ({ t: 'rich'; key: string } & Common)
   | ({ t: 'ref'; ref: string; children: LNode[] } & Common)
   // A panel on the screen sheet that folds away (its <h2> is the heading it folds under); printed, a plain section.
   | ({ t: 'panel'; name: string; children: LNode[] } & Common)
@@ -58,7 +60,7 @@ export type LNode =
 
 export const VERBS = ['roll', 'prepare', 'add', 'set', 'close', 'pick'];
 export const PLAIN = new Set(['div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'strong', 'em', 'small', 'b', 'i', 'br', 'hr', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'header', 'footer', 'section']);
-const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget', 'hexmarch-anchor', 'hexmarch-slot', 'hexmarch-field']);
+const VOID = new Set(['br', 'hr', 'hexmarch-portrait', 'hexmarch-widget', 'hexmarch-anchor', 'hexmarch-slot', 'hexmarch-field', 'hexmarch-rich']);
 // The Companion's own rolls; any other check is one the rules name (rules.json "checks": "save", "skill"), a single
 // lowercase word, rolled against the attribute whose id is the key.
 export const CHECKS = ['attack', 'damage', 'dice'] as const;
@@ -238,6 +240,8 @@ function node(tag: Tag, children: LNode[]): LNode {
       return { t: 'field', key: key(tag, 'key'), ...(tag.attrs.label !== undefined ? { label: tag.attrs.label } : {}), focus: 'focus' in tag.attrs, ...common(tag, ['key', 'label', 'focus']) };
     case 'hexmarch-portrait':
       return { t: 'portrait', ...common(tag, []) };
+    case 'hexmarch-rich':
+      return { t: 'rich', key: key(tag, 'key'), ...common(tag, ['key']) };
     case 'hexmarch-panel': {
       const name = tag.attrs.name ?? '';
       if (!RULES_CHECK.test(name)) throw new LayoutError(`line ${tag.line}: <hexmarch-panel> needs name="…", one lowercase word`);

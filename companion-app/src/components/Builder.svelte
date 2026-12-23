@@ -15,6 +15,7 @@
 
   import { campaignRulesId } from '../lib/campaign';
   import { rollDie } from '../lib/dice';
+  import { rollStature } from '../lib/stature';
   import { hasProcedure, procedureChoices, runProcedure, type ProcedureEntry } from '../rules/procedures';
 
   // A campaign sets the rules; otherwise any of the app's own that aren't private.
@@ -199,7 +200,7 @@
     for (const st of steps) if (st.do === 'procedure' && st.into && procRuns[st.step]) (gained[st.into] ??= []).push(...procRuns[st.step].gains);
     // Only picks whose step applies to this character.
     const attributes = Object.fromEntries(steps.filter((st) => st.do === 'pick' && st.attribute && picks[st.attribute]).map((st) => [st.attribute!, picks[st.attribute!]]));
-    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, subtype, form, classId, abilities, talentBase, firstTraining, ...(featStep ? { firstFeat } : {}), gained, attributes });
+    const sheet = createSheet({ rules: rulesId, campaign: campaign?.campaign.id, name, origin, subtype, form, classId, abilities, talentBase, firstTraining, ...(featStep ? { firstFeat } : {}), gained, attributes, notes: rollStature(rules.getOrigin(origin)) });
     await app.add(sheet);
     app.view = { name: 'sheet', id: sheet.id };
   }

@@ -58,6 +58,8 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
 
   const d = {
     name: v.c.name,
+    // "Notes, feats, spells" in the minimal rich text (lib/richtext.ts), for <hexmarch-rich key="me.notes">.
+    notes: v.c.data.notes ?? '',
     title: v.title,
     origin: originLabel(rules, v.c.origin, v.c.data.subtype, v.c.data.form),
     level: v.c.level,

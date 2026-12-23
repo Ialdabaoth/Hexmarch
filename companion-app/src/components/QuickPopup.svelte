@@ -42,7 +42,7 @@
       {scope}
       frame={{ actions: {}, value, edit, close: onclose, slot: slotPicker, widgets: { levelup, 'prep-picker': prepPicker } }}
     />
-    <button class="ghost full" onclick={onfull}>Full editor ›</button>
+    <button class="ghost full" onclick={onfull}>Edit ›</button>
   </div>
 </div>
 

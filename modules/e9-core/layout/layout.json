@@ -6,7 +6,8 @@
     "creature-back": {"width": 5, "height": 3},
     "page-1": {"width": 8.5, "height": 11},
     "page-2": {"width": 8.5, "height": 11},
-    "page-3": {"width": 8.5, "height": 11}
+    "page-3": {"width": 8.5, "height": 11},
+    "page-4": {"width": 8.5, "height": 11}
   },
   "art": {"paper-1": "page-1", "paper-2": "page-2"}
 }
