@@ -23,7 +23,8 @@
     </div>
     <div>
       <hexmarch-if key="me.magic.prepared">
-        <h2 class="h2"><hexmarch-value key="me.magic.prepared"></hexmarch-value></h2>
+        <!-- The heading opens the full editor at Magic, to add and remove preparations (Heph 2026-12-23). -->
+        <h2 class="h2"><hexmarch-go to="magic" class="head-go"><hexmarch-value key="me.magic.prepared"></hexmarch-value></hexmarch-go></h2>
         <ul class="list">
           <hexmarch-each list="me.prepLines" as="p">
             <hexmarch-if key="frame.edit">

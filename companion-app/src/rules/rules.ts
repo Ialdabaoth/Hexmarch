@@ -616,6 +616,10 @@ export interface ResourcePool {
   // slots: a formula giving the list (first tags or entry ids) a slot can be cast as, in order, after what it holds;
   // it reads me and slot (slot.tag, slot.rank, slot.name). Without one a tag slot casts its own tag (slotCasts).
   casts?: string;
+  // slots: a formula over me and entry (entry.id, entry.name, entry.tags, entry.circle, entry.system) saying whether
+  // an entry is offered to prepare; false leaves it off the prepare lists, though it stays known and castable through
+  // "casts" (2E priests: Common and domain miracles come from any prayer strip, so preparing them is a waste).
+  offer?: string;
   // The rules procedure that runs when an entry is used (procedures/*.json): it gets magic, ref, circle, tag, pool
   // and level, rolls and logs, and may answer {"spend": false} to keep the slot. Without one, using just spends.
   use?: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byCircle, slotCasts, checkPreparations, costOf, listEntries, prepTags, counterMax, emptySlots, ensureHoldings, listLimit, poolEffect, refreshPools, usedOf, type Holdings } from './resources';
+import { byCircle, slotCasts, checkPreparations, costOf, listEntries, prepTags, counterMax, emptySlots, ensureHoldings, listLimit, offered, poolEffect, refreshPools, usedOf, type Holdings } from './resources';
 import { RULESETS, type CharacterClass, type ClassResources, type ResourcePool } from '../rules/rules';
 
 const STD = [[1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2], [0, 3, 2, 1], [0, 2, 2, 2], [0, 0, 3, 2, 1]];
@@ -129,6 +129,21 @@ describe('lists known whole and pools prepared by tag (2E priests and druids)', 
   it('offers each first tag, and casts any entry of the tag up to the slot circle', () => {
     expect(prepTags(mm, glamours)).toEqual(['Air', 'Beast', 'Dream', 'Flame', 'Song', 'Stone', 'Water', 'Wood', 'Wyrd']);
     expect(slotCasts(mm, glamours, undefined, { tag: 'Stone', circle: 2 }).map((e) => e.magic)).toEqual(['Iron Ward', 'Tremorsense']);
+  });
+});
+
+describe('a pool can leave entries off its prepare lists ("offer")', () => {
+  it('keeps what the formula says no to off, and everything on when it fails', () => {
+    const mm = RULESETS.find((r) => r.id === 'mm')!;
+    const miracle = mm.equipment.magicOf('divine').find((m) => m.tags?.[0] === 'Common')!;
+    const other = mm.equipment.magicOf('divine').find((m) => m.tags?.[0] && m.tags[0] !== 'Common')!;
+    const pool = { id: 'prepared', label: 'Prayer', kind: 'slots', offer: "not has([me.domain, 'Common'], entry.tags[0])" } as ResourcePool;
+    const e = (m: typeof miracle) => ({ ref: m.ref, magic: m.name, circle: 1 });
+    expect(offered(mm, pool, { domain: 'Sun' }, e(miracle))).toBe(false);
+    expect(offered(mm, pool, { domain: other.tags![0] }, e(other))).toBe(false);
+    expect(offered(mm, pool, { domain: 'Nothing' }, e(other))).toBe(true);
+    expect(offered(mm, { ...pool, offer: 'nonsense(' }, {}, e(miracle))).toBe(true);
+    expect(offered(mm, { ...pool, offer: undefined }, {}, e(miracle))).toBe(true);
   });
 });
 
