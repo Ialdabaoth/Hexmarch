@@ -1,0 +1,1 @@
+Notes, feats and spells take minimal rich text (headings, bold, italics, underline, a line across, web links) with a toolbar and a Preview, and print on a fourth page. A new character's height and weight are rolled from their origin and put at the top of their notes. "Full editor ›" is now "Edit ›", and the Party tab beside Session is now "Data", with the JSON shown.

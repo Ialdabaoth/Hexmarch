@@ -299,6 +299,8 @@ export class CharacterSheet {
 
 export interface DraftCharacter {
   rules?: string;
+  // Starting notes, e.g. the rolled height and weight (lib/stature.ts).
+  notes?: string;
   campaign?: string;
   name: string;
   origin: OriginId;
@@ -359,7 +361,7 @@ export function createSheet(d: DraftCharacter): SheetData {
     ...(d.attributes && Object.keys(d.attributes).length ? { attributes: { ...d.attributes } } : {}),
     followers: [],
     knowledge: [],
-    notes: ''
+    notes: d.notes ?? ''
   };
   for (const [listId, ids] of Object.entries(d.gained ?? {})) writeGained(rules, cls, sheet, listId, ids);
   return sheet;

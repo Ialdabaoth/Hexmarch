@@ -29,6 +29,7 @@
     else app.view = { name: 'sheet', id: active.id, section: to };
   }
   let jsonText = $state<string | null>(null);
+  let jsonHidden = $state(false);
   let tab = $state<'log' | 'backup'>('log');
 
   // Use or prepare again a preparation (the card's and the paper sheet's prepare buttons).
@@ -162,8 +163,15 @@
   }
 
   // Copy and paste for when files are awkward, as on a phone or between apps.
+  // Shown by default on the Data tab (Heph 2026-12-23); Hide JSON tucks it away.
+  const allJson = () => JSON.stringify(exportSheets(app.sheets), null, 2);
+  function openData() {
+    tab = 'backup';
+    if (jsonText === null && !jsonHidden) jsonText = allJson();
+  }
   function toggleJson() {
-    jsonText = jsonText === null ? JSON.stringify(exportSheets(app.sheets), null, 2) : null;
+    jsonHidden = jsonText !== null;
+    jsonText = jsonHidden ? null : allJson();
   }
 
   async function copyJson() {
@@ -176,7 +184,7 @@
   }
 
   async function importPasted() {
-    if (jsonText && (await importText(jsonText))) jsonText = null;
+    if (jsonText && (await importText(jsonText))) jsonText = allJson();
   }
 
   // Characters from another campaign (or from this device, while in a campaign) are
@@ -272,7 +280,7 @@
 <section class="tabs-panel">
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected={tab === 'log'} class:on={tab === 'log'} onclick={() => (tab = 'log')}>Session</button>
-    <button role="tab" aria-selected={tab === 'backup'} class:on={tab === 'backup'} onclick={() => (tab = 'backup')}>Character</button>
+    <button role="tab" aria-selected={tab === 'backup'} class:on={tab === 'backup'} onclick={openData}>Data</button>
   </div>
   {#if tab === 'log'}
     <RollLog />
