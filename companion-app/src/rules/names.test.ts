@@ -30,6 +30,16 @@ describe('name formats (rules.json "names")', () => {
     expect(r.characterName(r.me(two.map((c) => c.id).join('+'), {}, 4, { origin: r.origins[0].id }))).toBe(`${two.map((c) => c.name).join('-')} 4 (${r.origins[0].name})`);
   });
 
+  it('the class as a sheet prints it ("class"), plain without a format', () => {
+    const e9 = rulesFor('e9');
+    expect(e9.characterName(e9.me('priest', {}, 1), undefined, undefined, 'class')).toBe(e9.getClass('priest').name);
+    const r = registerRuleset({ ...rulesFor('mm').options, id: 'names-class', name: 'Names class', names: { class: [{ when: "me.class == 'priest'", format: '{class} ({me.domain})' }, { format: '{class}' }] } });
+    expect(r.characterName({ ...r.me('priest', {}, 1), domain: 'War' }, undefined, undefined, 'class')).toBe(`${r.getClass('priest').name} (War)`);
+    expect(r.characterName(r.me('fighter', {}, 1), undefined, undefined, 'class')).toBe(r.getClass('fighter').name);
+    expect(validateRules({ ...r.options }).errors.filter((e) => e.where.startsWith('names'))).toEqual([]);
+    expect(validateRules({ ...r.options }).warnings.filter((e) => e.where.startsWith('names'))).toEqual([]);
+  });
+
   it('a list of {when, format} picks the first that holds, and reads me.<id>', () => {
     const base = RULESETS.find((r) => r.id === 'mm')!;
     const r = registerRuleset({ ...base.options, id: 'names-when', name: 'Names when', names: { character: [

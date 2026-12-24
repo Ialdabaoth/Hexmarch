@@ -136,7 +136,7 @@ export function sheetScope(v: SheetView, frame: FrameFlags): Scope {
     features: v.features.map((f) => ({ name: f.name, summary: f.summary, text: f.text ?? f.summary })),
     feats: v.levels.filter((l) => l.feat).map((l) => ({ level: l.level, feat: l.feat })),
     levels: v.levels.map((l) => ({ level: l.level, start: l.level === 1, hp: l.hp, trained: l.training.length ? `Trained ${l.training.map(talentName).join(', ')}` : '', feat: l.feat ?? '' })),
-    cls: { name: v.cls.name, book: v.cls.book ?? rules.name, page: v.cls.page, martial: v.cls.martial ?? '' },
+    cls: { name: v.cls.name, line: rules.characterName({ ...meOf(v.c), class: v.cls.id }, undefined, undefined, 'class') || v.cls.name, book: v.cls.book ?? rules.name, page: v.cls.page, martial: v.cls.martial ?? '' },
     // Empty for a class without prepared magic.
     magic: { prepared: v.prep ? `${v.prep.pool.label}s` : '', book: v.prep?.list.label ?? '' },
     // "yes" when the class keeps any lists or pools (rules "resources"), for a layout's hexmarch-if.

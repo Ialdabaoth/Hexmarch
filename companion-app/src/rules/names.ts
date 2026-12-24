@@ -32,5 +32,6 @@ export const NAME_TOKENS: Record<string, string[]> = {
   origin: ['origin', 'subtype', 'form'],
   character: ['level', 'origin', 'originname', 'subtype', 'form', 'class'],
   follower: ['level', 'origin', 'originname', 'subtype', 'form', 'class'],
+  class: ['level', 'origin', 'originname', 'subtype', 'form', 'class'],
   beast: ['hd']
 };
