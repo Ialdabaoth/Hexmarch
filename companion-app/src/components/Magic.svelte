@@ -4,7 +4,7 @@
   import { app } from '../lib/app.svelte';
   import { openChoose } from '../lib/hold.svelte';
   import { classLevel, equipment, meOf, type Character } from '../lib/character';
-  import { byCircle, slotCasts, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
+  import { byCircle, slotCasts, holdersOf, catalogOf, checkPreparations, entriesOf, listEntries, listLimit, offered, prepTags, poolEffect, preparedOf, rankName, rankOf, rankShort, rankValues, refreshPools } from '../lib/resources';
   import type { BookEntry, Preparation } from '../lib/sheet';
   import type { CarriedItem } from '../lib/gear';
   import { usePool } from '../lib/use';
@@ -222,7 +222,7 @@
       {:else}
         <input bind:value={b.magic} onchange={save} placeholder="Name" aria-label="Book entry" />
       {/if}
-      {#if !byTag}<button onclick={(e) => prepareFrom(e.currentTarget, b)} disabled={!fits(b.circle)}>Prepare</button>{/if}
+      {#if !byTag && offered(c.rules, pool, meOf(c), b)}<button onclick={(e) => prepareFrom(e.currentTarget, b)} disabled={!fits(b.circle)}>Prepare</button>{/if}
       {#if !list.all}<button class="ghost" aria-label="Remove" onclick={() => { entries.splice(i, 1); save(); }}>✕</button>{/if}
     </div>
     {#if about(b.ref)}{@const m = about(b.ref)!}<p class="small muted about">{m.tags?.length ? `${m.tags.join(' ')} · ` : ''}<PageRef page={m.page} href={wikiForEntry(b.ref!)} />. {m.summary ?? ''}</p>{/if}

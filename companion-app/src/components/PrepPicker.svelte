@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { classLevel, equipment, meOf, type Character } from '../lib/character';
-  import { byCircle, checkPreparations, entriesOf, listEntries, prepTags, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
+  import { byCircle, checkPreparations, entriesOf, listEntries, offered, prepTags, poolEffect, preparedOf, rankName, rankShort } from '../lib/resources';
   import type { Preparation } from '../lib/sheet';
   import { resolveMagic } from '../equipment/equipment';
 
@@ -23,7 +23,7 @@
   let choices: Pick[] = $derived(
     pool.prepares === 'tag'
       ? prepTags(c.rules, prep.list, pool).map((t, i) => ({ tag: t, magic: t, circle, i: String(i), ref: undefined, choice: undefined, label: t, ok: fits(circle) }))
-      : byCircle(listEntries(c.rules, prep.list, c.data)).flatMap(({ entry: b, i }): Pick[] => {
+      : byCircle(listEntries(c.rules, prep.list, c.data)).filter(({ entry }) => offered(c.rules, pool, meOf(c), entry)).flatMap(({ entry: b, i }): Pick[] => {
           const ok = (pool.holds === 'same' ? b.circle === circle : b.circle <= circle) && fits(b.circle);
           // An entry with choices (Elemental Ray's element) is prepared as one of them: one button each (Heph
           // 2026-12-11: "choosing the element should be part of the prepare click").

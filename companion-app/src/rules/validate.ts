@@ -333,7 +333,7 @@ export function validateRules(o: Pick<RulesetOptions, 'attributes' | 'formulas' 
     if (key.startsWith('_') || key === 'classes') continue;
     const known = NAME_TOKENS[key];
     if (!known) { warnings.push({ where: `names › ${key}`, message: `the apps don't use a "${key}" name${didYouMean(key, Object.keys(NAME_TOKENS))}` }); continue; }
-    const readsMe = key === 'character' || key === 'follower';
+    const readsMe = key === 'character' || key === 'follower' || key === 'class';
     const list = typeof choice === 'string' ? [{ format: choice, when: undefined }] : Array.isArray(choice) && readsMe ? choice : undefined;
     if (!list) { errors.push({ where: `names › ${key}`, message: readsMe ? 'is a format, or a list of {"when", "format"}' : 'is a format' }); continue; }
     list.forEach((c, i) => {

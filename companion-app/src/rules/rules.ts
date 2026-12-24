@@ -120,11 +120,13 @@ export interface NameRules {
   origin?: string;
   character?: NameChoice;
   follower?: NameChoice;
+  // The class as a sheet prints it, e.g. "{class} ({me.domain})" for 2E priests (me.cls.line); "{class}" without.
+  class?: NameChoice;
   beast?: string;
   classes?: string;
 }
 // Without a module's formats: the names alone, no words.
-const PLAIN_NAMES: Required<NameRules> = { origin: '{subtype|origin}[ ({form})]', character: '{origin} {class}', follower: '[{origin} ]{class}', beast: '{hd}', classes: ' / ' };
+const PLAIN_NAMES: Required<NameRules> = { origin: '{subtype|origin}[ ({form})]', character: '{origin} {class}', follower: '[{origin} ]{class}', class: '{class}', beast: '{hd}', classes: ' / ' };
 
 export interface CreationStep {
   step: string;
@@ -616,6 +618,10 @@ export interface ResourcePool {
   // slots: a formula giving the list (first tags or entry ids) a slot can be cast as, in order, after what it holds;
   // it reads me and slot (slot.tag, slot.rank, slot.name). Without one a tag slot casts its own tag (slotCasts).
   casts?: string;
+  // slots: a formula over me and entry (entry.id, entry.name, entry.tags, entry.circle, entry.system) saying whether
+  // an entry is offered to prepare; false leaves it off the prepare lists, though it stays known and castable through
+  // "casts" (2E priests: Common and domain miracles come from any prayer strip, so preparing them is a waste).
+  offer?: string;
   // The rules procedure that runs when an entry is used (procedures/*.json): it gets magic, ref, circle, tag, pool
   // and level, rolls and logs, and may answer {"spend": false} to keep the slot. Without one, using just spends.
   use?: string;
@@ -898,7 +904,7 @@ export class Ruleset {
   get names(): Required<NameRules> { return { ...PLAIN_NAMES, ...this.options.names }; }
   // A character's or follower's line, e.g. "Level 3 Human Wizard" (rules.json "names"), for me = what the
   // character is to the formulas (meOf; me.origin is its origin id).
-  characterName(me: Record<string, unknown>, subtype?: string, form?: string, as: 'character' | 'follower' = 'character'): string {
+  characterName(me: Record<string, unknown>, subtype?: string, form?: string, as: 'character' | 'follower' | 'class' = 'character'): string {
     const choice = this.names[as];
     const format = typeof choice === 'string' ? choice
       : choice.find((c) => { try { return !c.when || !!this.value(c.when, me); } catch { return false; } })?.format ?? '';

@@ -164,6 +164,18 @@ export function slotCasts(rules: Ruleset, list: ResourceList, pool: ResourcePool
   return out;
 }
 
+// Whether a slots pool offers an entry to prepare (the pool's "offer" formula; everything when it has none). A
+// formula that fails offers the entry, so a mistake in the rules never hides magic.
+export function offered(rules: Ruleset, pool: ResourcePool | undefined, me: Record<string, unknown>, entry: { ref?: string; magic: string; circle: number }): boolean {
+  if (!pool?.offer || !entry.ref) return true;
+  const m = resolveMagic(entry.ref);
+  try {
+    return !!rules.value(pool.offer, me, { entry: { id: entry.ref, name: m?.name ?? entry.magic, tags: m?.tags ?? [], circle: entry.circle, system: m?.system ?? '' } });
+  } catch {
+    return true;
+  }
+}
+
 // A counter pool's uses so far (read only; setUsed changes it).
 export function usedOf(held: Holdings, id: string): number {
   const h = held[id];
